@@ -2421,22 +2421,22 @@ test("the page header's counter shows its tooltips in the top layer, hovered or 
   test.skip(browserName === "firefox", BACKGROUND_ROUTE_LIMIT);
   await openLauncherCommit(context, page);
   const header = page.locator(".gh-prism-diffstat:not(.gh-prism-file-diffstat)");
-  const tip = page.locator(".gh-prism-tip[popover]:popover-open");
+  const shownTip = page.locator(".gh-prism-tip[popover]:popover-open");
   const pill = header.locator(".gh-prism-pill").first();
   const title = await pill.locator(".gh-prism-tip strong").textContent();
 
   await pill.hover();
-  await expect(tip).toBeVisible();
-  await expect(tip.locator("strong")).toHaveText(title ?? "");
+  await expect(shownTip).toBeVisible();
+  await expect(shownTip.locator("strong")).toHaveText(title ?? "");
 
   await header.click();
   await page.mouse.move(0, 0);
-  await expect(tip).toHaveCount(0);
+  await expect(shownTip).toHaveCount(0);
 
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(header).toBeFocused();
-  await expect(tip.locator(".gh-prism-tip-total")).toBeVisible();
+  await expect(shownTip.locator(".gh-prism-tip-total")).toBeVisible();
 });
 
 /** Opens a commit of two one-line changes, a script and its test, so they land in different sections. */
