@@ -32,7 +32,7 @@ export interface StructuralHarness {
   outcomes(): Record<string, PaintOutcome>;
   /**
    * Range counts in the two highlights, how many are stale (collapsed, or outside a connected
-   * `.diff-text-inner`), and each range's text.
+   * line's text inner, in either markup), and each range's text.
    */
   ranges(): { added: number; removed: number; stale: number; texts: string[] };
   /**
@@ -83,7 +83,10 @@ function sectionsOf(anchors: readonly string[]): FileSection[] {
 function isStale(range: AbstractRange): boolean {
   const node = range.startContainer;
   const element = node instanceof Element ? node : node.parentElement;
-  return range.collapsed || !element?.closest(".diff-text-inner")?.isConnected;
+  return (
+    range.collapsed ||
+    !element?.closest(":is(.diff-text-inner, [data-diff-text-inner])")?.isConnected
+  );
 }
 
 const highlighted = (name: string): AbstractRange[] => [...(CSS.highlights.get(name) ?? [])];

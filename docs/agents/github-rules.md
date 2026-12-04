@@ -389,19 +389,20 @@ on a private one.
   tint show through. Observed on sandbox PR #3's `timeout_ms = 500` row in Chromium 157
   and Firefox 157 on 2026-11-10.
 - **Draw a padded or rounded mark behind a line's text with a masked `::before` on its
-  `.diff-text-inner`, never with `::highlight()`.** A `::highlight()` takes a colour, a
-  background colour, a text decoration, and a text shadow, but no padding, radius, or
-  background image. `.diff-text-inner` is `display: block`, `position: static`, and
-  `overflow: hidden`, on a 20px line, and GitHub gives it no `::before` or `::after`. With
-  `position: relative` and `isolation: isolate` on it, a `::before` at `inset: 0` and
-  `z-index: -1` paints above the `td`'s tint and behind the text, and moves nothing. A
-  `mask` whose image is a `data:image/svg+xml` URL in a custom property, set through
-  `style.setProperty`, passes GitHub's Content Security Policy (CSP). `overflow: hidden`
-  clips the `::before` at the text's first column. A `Range` over a token is 12px tall in
-  Chromium and 13px in Firefox. Observed on sandbox PR #3 and PR #4 in Split, Chromium 156
-  and Firefox 157, 2026-11-11. Re-check: add `structural.css` to the page, set
-  `data-gh-prism-marks` and a `--gh-prism-marks` mask on one `.diff-text-inner`, and read
-  the console for a CSP error and each row's box before and after.
+  `.diff-text-inner` (`[data-diff-text-inner]` in the data-cell markup), never with
+  `::highlight()`.** A `::highlight()` takes a colour, a background colour, a text
+  decoration, and a text shadow, but no padding, radius, or background image.
+  `.diff-text-inner` is `display: block`, `position: static`, and `overflow: hidden`, on a
+  20px line, and GitHub gives it no `::before` or `::after`. With `position: relative` and
+  `isolation: isolate` on it, a `::before` at `inset: 0` and `z-index: -1` paints above
+  the `td`'s tint and behind the text, and moves nothing. A `mask` whose image is a
+  `data:image/svg+xml` URL in a custom property, set through `style.setProperty`, passes
+  GitHub's Content Security Policy (CSP). `overflow: hidden` clips the `::before` at the
+  text's first column. A `Range` over a token is 12px tall in Chromium and 13px in
+  Firefox. Observed on sandbox PR #3 and PR #4 in Split, Chromium 156 and Firefox 157,
+  2026-11-11. Re-check: add `structural.css` to the page, set `data-gh-prism-marks` and a
+  `--gh-prism-marks` mask on one `.diff-text-inner`, and read the console for a CSP error
+  and each row's box before and after.
 - **Expect GitHub to keep its word marks on a selected line.** On a selected row, the
   word-mark span (`.x`) still computes `--diffBlob-additionWord-bgColor` over the `td`'s
   `--bgColor-attention-muted` (Chromium 156, sandbox PR #3 in Split, 2026-11-11).
@@ -448,7 +449,12 @@ on a private one.
   0,4,0) from `--diffBlob-additionWord-bgColor` and `--diffBlob-deletionWord-bgColor`.
   `table[data-x] .syntax-highlighted-line.addition .x { background-color: transparent; }`
   wins; `table[data-x] .diff-text-inner .x` does not (Chromium 157 and Firefox 157,
-  sandbox PR #3, 2026-11-10).
+  sandbox PR #3, 2026-11-10). In the data-cell markup GitHub's rule is
+  `.syntaxHighlightedLine__…[data-diff-type="addition"] .x` and its deletion twin
+  (specificity 0,3,0), and the both-markup
+  `table[data-x] :is(.syntax-highlighted-line:is(.addition, .deletion), code[data-diff-type]) .x`
+  (0,4,1) turns both marks transparent (Chromium, 2026-12-04). Keep `:is()`; `:where()`
+  drops the weight.
 - **Give a word mark its syntax colour back one `.pl-*` class at a time; `color: inherit`
   alone doesn't.** GitHub's word-mark rules set `color` as well as the background:
   `var(--diffBlob-additionWord-fgColor)` and `--diffBlob-deletionWord-fgColor`, both the
@@ -764,16 +770,18 @@ on a private one.
   on a table that hasn't rendered yet first fires once it renders (Chromium and Firefox,
   signed in, 2026-11-14).
 - **Clip a line on its code, not its `td.diff-text-cell`, and make the code a block to do
-  it.** GitHub draws `code.diff-text` inline, so `overflow` set on it does nothing until
-  it is `display: block`. The `td` holds GitHub's absolutely positioned add-comment button
-  at `left: -11px`, its action bar, and its inline markers row, which hang past the cell's
-  edges, so a clip on the `td` cuts all of them. The code ends about 24px inside the cell,
-  the strip the action bar sits in. GitHub sets the `td` to `position: relative`, so it is
-  the offset parent of both the code and its `.diff-text-inner`. Measure a line's reach,
-  the inner's `offsetLeft + offsetWidth`, against the code's `offsetLeft + clientWidth`,
-  not the cell's `clientWidth`. A fixture without GitHub's sheet must position the `td`
-  too: in Firefox, a static `td` is the code's offset parent but not the inner's, which
-  then measures from the table (Chromium and Firefox, signed in, 2026-11-14).
+  it.** GitHub draws a line's code (`code.diff-text`, or the data-cell markup's bare
+  `code` under `td[data-diff-cell="text"]`) inline, so `overflow` set on it does nothing
+  until it is `display: block`. The `td` holds GitHub's absolutely positioned add-comment
+  button at `left: -11px`, its action bar, and its inline markers row, which hang past the
+  cell's edges, so a clip on the `td` cuts all of them. The code ends about 24px inside
+  the cell, the strip the action bar sits in. GitHub sets the `td` to
+  `position: relative`, so it is the offset parent of both the code and its
+  `.diff-text-inner`. Measure a line's reach, the inner's `offsetLeft + offsetWidth`,
+  against the code's `offsetLeft + clientWidth`, not the cell's `clientWidth`. A fixture
+  without GitHub's sheet must position the `td` too: in Firefox, a static `td` is the
+  code's offset parent but not the inner's, which then measures from the table (Chromium
+  and Firefox, signed in, 2026-11-14).
 - **Test the menu against the captured menus:** `tests/fixtures/layout-menu-pr.html` and
   `tests/fixtures/layout-menu-commit.html`, each opened from the gear with Unified saved.
 - **Test the gear against the captured toolbars:**

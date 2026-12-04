@@ -1311,9 +1311,10 @@ and whenever it changes.
   [`diffs/structural-marks.ts`](../entrypoints/content/diffs/structural-marks.ts) joins
   the tokens that have only whitespace between them. A line changed in full gets no mark,
   so GitHub's line tint alone shows it. Each mark is a `Range`.
-- **A mask draws each mark.** A marked line's `.diff-text-inner` carries
-  `data-gh-prism-marks` and a `--gh-prism-marks` custom property: an SVG of padded,
-  rounded rectangles that `maskOf` builds. The sheet,
+- **A mask draws each mark.** A marked line's text inner, `.diff-text-inner` or
+  `[data-diff-text-inner]` in either markup, carries `data-gh-prism-marks` and a
+  `--gh-prism-marks` custom property: an SVG of padded, rounded rectangles that `maskOf`
+  builds. The sheet,
   [`diffs/structural.css`](../entrypoints/content/diffs/structural.css), paints a
   `::before` behind the text in the mark's colour and masks it with that image, so the
   mark adds no node and takes no space.

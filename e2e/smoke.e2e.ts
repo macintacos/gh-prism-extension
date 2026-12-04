@@ -5451,7 +5451,7 @@ test("the Conversation panel's sidebar control scrolls to a sidebar below the ti
   await expect(control).toBeHidden();
 });
 
-type DiffKind = "pr" | "commit";
+type DiffKind = "pr" | "pr-data-cells" | "commit";
 type Layout = "unified" | "split";
 
 const LAYOUT_PAGES = {
@@ -5468,6 +5468,18 @@ const LAYOUT_PAGES = {
       split: readFixture("files-page-diff-split.html"),
     },
   },
+  "pr-data-cells": {
+    url: PR_URL,
+    toolbar: readFixture("files-page-toolbar.html").replace(
+      'aria-haspopup="true" aria-expanded="true"',
+      'aria-haspopup="true" aria-expanded="false"',
+    ),
+    menu: readFixture("layout-menu-pr.html"),
+    tables: {
+      unified: readFixture("files-page-diff-rename-data-cells.html"),
+      split: readFixture("files-page-diff-split-data-cells.html"),
+    },
+  },
   commit: {
     url: COMMIT_URL,
     toolbar: readFixture("commit-page-toolbar.html"),
@@ -5482,7 +5494,7 @@ const LAYOUT_PAGES = {
 /** `kind`'s page with its captured toolbar, gear and all, and one diff table in `layout`. */
 const layoutBody = (kind: DiffKind, layout: Layout) => {
   const { tables } = LAYOUT_PAGES[kind];
-  return kind === "pr"
+  return kind !== "commit"
     ? withPrToolbar(PR_BODY).replace(
         /(<div role="region" id="diff-ff278[^"]*">)/,
         `$1${tables[layout]}`,
@@ -5560,8 +5572,12 @@ const structuralPaint = (page: Page) =>
     STRUCTURAL_ATTRS.map((name) => `[${name}]`).join(", "),
   );
 
-for (const kind of ["pr", "commit"] as const) {
-  const where = kind === "pr" ? "a pull request" : "a commit";
+for (const kind of ["pr", "pr-data-cells", "commit"] as const) {
+  const where = {
+    pr: "a pull request",
+    "pr-data-cells": "a pull request (data cells)",
+    commit: "a commit",
+  }[kind];
 
   test(`the diff view control switches Split, Structural, and Unified on ${where}, agreeing with the gear`, async ({
     context,
@@ -5689,7 +5705,7 @@ for (const kind of ["pr", "commit"] as const) {
     context,
     page,
   }) => {
-    await serve(context, LAYOUT_PAGES[kind].url, kind === "pr" ? PR_BODY : COMMIT_BODY);
+    await serve(context, LAYOUT_PAGES[kind].url, kind === "commit" ? COMMIT_BODY : PR_BODY);
     await page.goto(LAYOUT_PAGES[kind].url);
     const nav = page.getByRole("navigation", { name: "Changed files by section" });
     await expect(nav.getByRole("heading", { name: "Implementation" })).toBeVisible();
