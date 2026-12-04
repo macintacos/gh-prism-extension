@@ -409,6 +409,34 @@ describe("the header's lines-changed counter", () => {
       expect(iconOf(pill)).toBe(iconOf(heading));
     }
   });
+
+  describe("tooltip, in the top layer", () => {
+    const shownTip = () => {
+      const node = document.querySelector<HTMLElement>("body > [popover]");
+      return node && popoversShown.has(node) ? node : null;
+    };
+
+    it("titles a hovered pill's tooltip with its section", async () => {
+      await landed(counted);
+
+      pills()[0]
+        ?.querySelector("svg")
+        ?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+
+      expect(shownTip()?.querySelector("strong")?.textContent).toBe("Implementation");
+      expect(shownTip()?.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("shows the breakdown while the total view is keyboard-focused", async () => {
+      await landed(counted);
+      counter()?.click();
+      counter()?.blur();
+
+      counter()?.focus();
+
+      expect(shownTip()?.querySelector(".gh-prism-tip-total")?.textContent).toBe("Total+1,251−358");
+    });
+  });
 });
 
 describe("each file header's lines-changed counter", () => {
