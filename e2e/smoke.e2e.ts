@@ -2390,24 +2390,7 @@ test("a click on a file header's counts or the page header's switches every coun
   page,
 }) => {
   test.skip(browserName === "firefox", BACKGROUND_ROUTE_LIMIT);
-  const diff = ["bin/caret-launcher", "test/core/commands/install/launcher.test.ts"]
-    .map(
-      (path) => `diff --git a/${path} b/${path}
-index 1111111..2222222 100644
---- a/${path}
-+++ b/${path}
-@@ -1,2 +1,2 @@
- const a = 1;
--const b = 2;
-+const b = 3;
-`,
-    )
-    .join("");
-  await serve(context, COMMIT_URL, COMMIT_BODY);
-  await context.route(`${COMMIT_URL}.diff`, (route) =>
-    route.fulfill({ contentType: "text/plain", body: diff }),
-  );
-  await page.goto(COMMIT_URL);
+  await openLauncherCommit(context, page);
   const header = page.locator(".gh-prism-diffstat:not(.gh-prism-file-diffstat)");
   const files = page.locator(".gh-prism-file-diffstat");
   const squares = page.locator('[class*="diff-file-header__"] [data-testid$=" diffstat"]');
@@ -2429,6 +2412,53 @@ index 1111111..2222222 100644
   await header.click();
   await expectViews("breakout");
 });
+
+test("the page header's counter shows its tooltips in the top layer, hovered or keyboard-focused", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", BACKGROUND_ROUTE_LIMIT);
+  await openLauncherCommit(context, page);
+  const header = page.locator(".gh-prism-diffstat:not(.gh-prism-file-diffstat)");
+  const tip = page.locator(".gh-prism-tip[popover]:popover-open");
+  const pill = header.locator(".gh-prism-pill").first();
+  const title = await pill.locator(".gh-prism-tip strong").textContent();
+
+  await pill.hover();
+  await expect(tip).toBeVisible();
+  await expect(tip.locator("strong")).toHaveText(title ?? "");
+
+  await header.click();
+  await page.mouse.move(0, 0);
+  await expect(tip).toHaveCount(0);
+
+  await header.blur();
+  await header.focus();
+  await expect(tip.locator(".gh-prism-tip-total")).toBeVisible();
+});
+
+/** Opens a commit of two one-line changes, a script and its test, so they land in different sections. */
+async function openLauncherCommit(context: BrowserContext, page: Page) {
+  const diff = ["bin/caret-launcher", "test/core/commands/install/launcher.test.ts"]
+    .map(
+      (path) => `diff --git a/${path} b/${path}
+index 1111111..2222222 100644
+--- a/${path}
++++ b/${path}
+@@ -1,2 +1,2 @@
+ const a = 1;
+-const b = 2;
++const b = 3;
+`,
+    )
+    .join("");
+  await serve(context, COMMIT_URL, COMMIT_BODY);
+  await context.route(`${COMMIT_URL}.diff`, (route) =>
+    route.fulfill({ contentType: "text/plain", body: diff }),
+  );
+  await page.goto(COMMIT_URL);
+}
 
 const COMMIT_WITH_COMMENTS = COMMIT_BODY.replace(
   'aria-label="paths.ts"',
