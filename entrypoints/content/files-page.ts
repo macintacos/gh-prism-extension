@@ -93,6 +93,8 @@ export interface EmptyCell {
   readonly className: string;
   readonly valign?: string;
   readonly style?: string;
+  /** Set in GitHub's data-cell markup, which names each empty cell's role and side. */
+  readonly diffSide?: "left" | "right";
 }
 
 /** An empty side's number cell and code cell. */
@@ -1213,9 +1215,8 @@ const LINE_CONTROL =
  */
 export function diffLineAt(target: EventTarget | null): DiffLine | undefined {
   if (!(target instanceof Element) || target.closest(LINE_CONTROL)) return undefined;
-  const cell = target.closest<HTMLTableCellElement>("td.diff-text-cell");
-  if (!cell || (target !== cell && !target.closest("td.diff-text-cell > code.diff-text")))
-    return undefined;
+  const cell = target.closest<HTMLTableCellElement>(TEXT_CELL);
+  if (!cell || (target !== cell && !target.closest(LINE_CODE))) return undefined;
   if (!cell.hasAttribute("data-line-anchor")) return undefined;
   const row = cell.closest("tr");
   const table = row?.closest("table");
@@ -1233,7 +1234,7 @@ export const addCommentButton = (line: DiffLine): HTMLButtonElement | undefined 
  */
 export function lineNumberCellOf(line: DiffLine): HTMLTableCellElement | undefined {
   let before = line.cell.previousElementSibling;
-  if (before?.matches(".empty-diff-line") || before?.textContent?.trim() === "")
+  if (before?.matches(EMPTY_CELL) || before?.textContent?.trim() === "")
     before = before.previousElementSibling;
   return before instanceof HTMLTableCellElement ? before : undefined;
 }
@@ -1257,7 +1258,7 @@ export function columnSlots(
 }
 
 function slotOf(row: HTMLTableRowElement | undefined, column: number): DiffLine | "gap" | "stop" {
-  if (row?.querySelector("td.diff-hunk-cell")) return "stop";
+  if (row?.querySelector(HUNK_CELL)) return "stop";
   return diffLineAt(row?.cells[column] ?? null) ?? "gap";
 }
 
@@ -1276,8 +1277,18 @@ export interface ChangedCell {
 }
 
 // The child combinator keeps hunk headers and a review thread's own markup out.
-const CHANGED_CODE =
-  "td.diff-text-cell > code.diff-text.addition, td.diff-text-cell > code.diff-text.deletion";
+// GitHub draws a diff line in global classes on a commit and in data-diff-* attributes on a pull
+// request; each role matches both, since a pull request can still serve the classes.
+const TEXT_CELL = 'td:is(.diff-text-cell, [data-diff-cell="text"])';
+const EMPTY_CELL = 'td:is(.empty-diff-line, [data-diff-cell="empty"])';
+const HUNK_CELL = 'td:is(.diff-hunk-cell, [data-diff-cell="hunk"])';
+const LINE_ROW = 'tr:is(.diff-line-row, [class*="diffLineRow__"])';
+const LINE_CODE = `${TEXT_CELL} > code`;
+// A context line's code carries neither class nor data-diff-type.
+const CHANGED =
+  ':is(.addition, .deletion, [data-diff-type="addition"], [data-diff-type="deletion"])';
+const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
+const CHANGED_CODE = `${LINE_CODE}${CHANGED}`;
 
 // The side letter and line number ending a line anchor.
 const ANCHOR_END = /([LR])(\d+)$/;
@@ -1292,7 +1303,7 @@ export function changedCells(root: ParentNode): ChangedCell[] {
     const cell = code.closest("td");
     const anchor = cell?.dataset.lineAnchor ?? "";
     const [, sideLetter, line] = ANCHOR_END.exec(anchor) ?? [];
-    const textRoot = code.querySelector(":scope > .diff-text-inner");
+    const textRoot = code.querySelector(`:scope > ${TEXT_INNER}`);
     const row = cell?.closest("tr");
     return sideLetter && line && textRoot && row
       ? [{ side: sideLetter === "R" ? "new" : "old", line: Number(line), textRoot, row } as const]
@@ -1319,7 +1330,7 @@ export function changedBlocks(table: ParentNode): ChangedBlock[] {
 
   const blocks: BlockRow[][] = [];
   let openBlock: BlockRow[] | undefined;
-  for (const row of table.querySelectorAll<HTMLTableRowElement>("tr.diff-line-row")) {
+  for (const row of table.querySelectorAll<HTMLTableRowElement>(LINE_ROW)) {
     const cells = cellsByRow.get(row);
     if (!cells) {
       openBlock = undefined;
@@ -1351,27 +1362,47 @@ export const pageKindOf = (node: Element): PageKind =>
   PAGE_KINDS.find((kind) => node.closest(kind.diffs)) ?? prPage;
 
 /**
+ * The empty sides `row`'s table draws: its page kind's in GitHub's class markup, and in the
+ * data-cell markup, cells shaped like the page's own empty cells.
+ */
+export function emptySidesOf(row: HTMLTableRowElement): Readonly<Record<DiffSide, EmptySide>> {
+  if (!row.querySelector("td[data-diff-cell]")) return pageKindOf(row).emptySide;
+  // ponytail: a page with no empty cell yet gives fillers no GitHub class; GitHub's sheet then
+  // leaves them unstyled. Read the class from GitHub's CSS module if that shows.
+  const className = row.ownerDocument.querySelector('td[data-diff-cell="empty"]')?.className ?? "";
+  const side = (diffSide: "left" | "right"): EmptySide => [
+    { className, diffSide },
+    { className, diffSide },
+  ];
+  return { old: side("left"), new: side("right") };
+}
+
+/**
  * An empty side's pair shaped as `shape`, marked with `marker`, and with no grid id, line number,
  * or anchor.
  */
 export function fillerCells(doc: Document, shape: EmptySide, marker: string): SideCells {
-  const cell = ({ className, valign, style }: EmptyCell) => {
+  const cell = ({ className, valign, style, diffSide }: EmptyCell) => {
     const td = doc.createElement("td");
     td.className = className;
     td.setAttribute("role", "gridcell");
     td.tabIndex = -1;
     if (valign) td.setAttribute("valign", valign);
     if (style) td.setAttribute("style", style);
+    if (diffSide) {
+      td.setAttribute("data-diff-cell", "empty");
+      td.setAttribute("data-diff-side", diffSide);
+    }
     td.setAttribute(marker, "");
     return td;
   };
   return [cell(shape[0]), cell(shape[1])];
 }
 
-/** An empty diff row marked with `marker`. */
-export function addedRow(doc: Document, marker: string): HTMLTableRowElement {
-  const row = doc.createElement("tr");
-  row.className = "diff-line-row";
+/** An empty diff row shaped like `like`, marked with `marker`. */
+export function addedRow(like: HTMLTableRowElement, marker: string): HTMLTableRowElement {
+  const row = like.ownerDocument.createElement("tr");
+  row.className = like.className;
   row.setAttribute(marker, "");
   return row;
 }
@@ -1411,7 +1442,7 @@ export function showsUnified(
 // A changed cell's code on one side; a line anchor's side letter is its only L or R, the digest
 // being lowercase hex.
 const changedOn = (letter: "L" | "R") =>
-  `td.diff-text-cell[data-line-anchor*="${letter}"] > code.diff-text:is(.addition, .deletion) > .diff-text-inner`;
+  `${TEXT_CELL}[data-line-anchor*="${letter}"] > code${CHANGED} > ${TEXT_INNER}`;
 const CHANGED_OLD = changedOn("L");
 const CHANGED_NEW = changedOn("R");
 
@@ -1470,7 +1501,7 @@ export const fileBox = (table: HTMLTableElement): HTMLElement | null => table.pa
 export const isFileBox = (el: Element): boolean =>
   el.querySelector(":scope > table[data-diff-anchor]") !== null;
 
-/** One line of a diff's code: its text, the `code.diff-text` that holds it, and its side. */
+/** One line of a diff's code: its text, the line's `code`, and its side. */
 export interface CodeLine {
   readonly inner: HTMLElement;
   readonly code: HTMLElement;
@@ -1482,9 +1513,9 @@ export interface CodeLine {
  * `old`: a commit marks Unified deletions `left-side-diff-cell` too.
  */
 export function* codeLines({ table, layout }: DiffTable): Generator<CodeLine> {
-  for (const cell of table.querySelectorAll<HTMLTableCellElement>("td.diff-text-cell")) {
-    const code = cell.querySelector<HTMLElement>(":scope > code.diff-text");
-    const inner = code?.querySelector<HTMLElement>(".diff-text-inner");
+  for (const cell of table.querySelectorAll<HTMLTableCellElement>(TEXT_CELL)) {
+    const code = cell.querySelector<HTMLElement>(":scope > code");
+    const inner = code?.querySelector<HTMLElement>(TEXT_INNER);
     if (!code || !inner) continue;
     yield { inner, code, side: layout === "split" && cell.cellIndex === 1 ? "old" : "new" };
   }

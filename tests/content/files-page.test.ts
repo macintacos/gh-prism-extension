@@ -7,6 +7,7 @@ import type {
   NativeTree,
 } from "../../entrypoints/content/files-page";
 import {
+  addedRow,
   appendToDiffs,
   changedCells,
   codeLines,
@@ -19,6 +20,7 @@ import {
   diffEntryOf,
   diffLineAt,
   diffTables,
+  emptySidesOf,
   fileCountsOf,
   fillerCells,
   findClassicPage,
@@ -2105,5 +2107,66 @@ describe("diff lines", () => {
 
       expect(columnSlots(start.table, start.row, end, 3)[1]).toBe("gap");
     });
+  });
+});
+
+/** The first diff line row in `html`, mounted as the document. */
+const firstLineRow = (html: string): HTMLTableRowElement => {
+  document.body.innerHTML = html;
+  const row = document.querySelector<HTMLTableRowElement>(
+    'tr:is(.diff-line-row, [class*="diffLineRow__"])',
+  );
+  if (!row) throw new Error("no line row");
+  return row;
+};
+
+describe("addedRow", () => {
+  it.each(PR_SPLITS)("shapes a marked row like its table's own ($markup markup)", ({ html }) => {
+    const like = firstLineRow(html);
+
+    const row = addedRow(like, "data-x");
+
+    expect(row.ownerDocument).toBe(like.ownerDocument);
+    expect(row.className).toBe(like.className);
+    expect(row.hasAttribute("data-x")).toBe(true);
+  });
+});
+
+describe("emptySidesOf", () => {
+  it("gives a class-markup pull request row the pull request kind's empty sides", () => {
+    expect(emptySidesOf(firstLineRow(prSplit))).toBe(prPage.emptySide);
+  });
+
+  it("gives a commit row the commit kind's empty sides", () => {
+    const row = firstLineRow(`<div id="diff-content-parent">${commitSplit}</div>`);
+
+    expect(emptySidesOf(row)).toBe(commitPage.emptySide);
+  });
+
+  it("shapes a data-cell row's empty sides like the page's own empty cells", () => {
+    const row = firstLineRow(prSplitDataCells);
+    const github = document.querySelector('td[data-diff-cell="empty"]')?.className;
+
+    const sides = emptySidesOf(row);
+
+    expect(github).toBeTruthy();
+    for (const [side, diffSide] of [
+      ["old", "left"],
+      ["new", "right"],
+    ] as const) {
+      expect(sides[side]).toEqual([
+        { className: github, diffSide },
+        { className: github, diffSide },
+      ]);
+    }
+  });
+
+  it("can give both filler cells one class: GitHub draws every data-cell empty cell alike", () => {
+    document.body.innerHTML = prSplitDataCells;
+    const classes = new Set(
+      [...document.querySelectorAll('td[data-diff-cell="empty"]')].map((cell) => cell.className),
+    );
+
+    expect(classes.size).toBe(1);
   });
 });

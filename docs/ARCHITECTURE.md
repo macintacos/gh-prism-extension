@@ -1074,8 +1074,8 @@ The sheet makes that box scroll sideways over an empty `::after` strip as wide a
 file's larger reach. The table is `position: sticky; left: 0`, so it stays put, and line
 numbers and +/− markers with it. Each line's text shifts left by the smaller of the scroll
 and its own side's reach, and is clipped clear of the +/− marker. The sheet clips each
-line on its `code.diff-text`, not its cell, so GitHub's add-comment button, action bar,
-and inline markers, which hang past the cell's edges, stay whole. In Split and Structural
+line on a line's `code`, not its cell, so GitHub's add-comment button, action bar, and
+inline markers, which hang past the cell's edges, stay whole. In Split and Structural
 mode, both sides of a file share one box, so they scroll together, and a narrower side
 stops at its own end. Hunk headers stay wrapped and don't shift. Structural's notice and
 loading line share the box with the table, and the box is their scroll container, so the

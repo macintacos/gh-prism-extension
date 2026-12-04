@@ -139,6 +139,28 @@ describe.each(MARKUPS)("pairTable ($markup markup)", ({ pairing }) => {
     }
   });
 
+  it("builds empty space and added rows in its table's own markup", () => {
+    const table = tableAt(mountDiffs(pairing));
+    const githubRow = table.querySelector(
+      'tr:is(.diff-line-row, [class*="diffLineRow__"])',
+    )?.className;
+    const dataCells = table.querySelector("td[data-diff-cell]") !== null;
+    pairTable(table, fileWith(table, MATCHES), snapshots);
+
+    for (const filler of table.querySelectorAll<HTMLTableCellElement>(`[${FILLER_ATTR}]`)) {
+      const side = filler.cellIndex < 2 ? "left" : "right";
+      if (dataCells) {
+        expect(filler.getAttribute("data-diff-cell")).toBe("empty");
+        expect(filler.getAttribute("data-diff-side")).toBe(side);
+        expect(filler.classList.contains("empty-diff-line")).toBe(false);
+      } else {
+        expect(filler.classList.contains("empty-diff-line")).toBe(true);
+      }
+    }
+    for (const row of table.querySelectorAll(`tr[${ADDED_ROW_ATTR}]`))
+      expect(row.className).toBe(githubRow);
+  });
+
   it("keeps a line cell found by its anchor and as a changed cell inside an added row", () => {
     const diffs = mountDiffs(pairing);
     const table = tableAt(diffs);
