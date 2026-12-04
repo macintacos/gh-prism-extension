@@ -1509,7 +1509,10 @@ Below 1012px, a pull request's tree toggle opens the file tree as a "Files" over
   `#diff-comparison-viewer-container [class*="PageLayout-SidebarWrapper"]`, a flex item
   beside `[class*="PageLayout-PageLayoutWrapper"]`. Closed, it stays mounted at 0px wide.
   Open, it's 450–768px wide (plus a 3px divider), a per-user width GitHub saves on the
-  server as `docked_panel_width`. Primer also caps it at the viewport less 959px (less
+  server as `docked_panel_width`. Below a 1012px window GitHub hides the panel
+  (`HiddenSidePanel__`, 0px wide) (Chromium, signed in,
+  [sandbox PR #3](https://github.com/macintacos/gh-prism-sandbox/pull/3/changes)
+  `?panel=mergeStatus`, 2026-12-04). Primer also caps it at the viewport less 959px (less
   511px below a 1280px viewport). While it's open, the container sets
   `data-side-panel-open="true"` and drops its right padding. The tree still docks while
   the container's content box is 1012px wide, so the panel counts as room for the tree and
@@ -1529,10 +1532,20 @@ Below 1012px, a pull request's tree toggle opens the file tree as a "Files" over
   `#__primerPortalRoot__` (`z-index: 1000`) included.** Every menu, drawer, dialog, and
   hovercard GitHub opens sits in that one stacking context, so a fixed element in `<body>`
   outside it draws above all of them at any positive `z-index`. `panel.css` sets the
-  wrapper's `isolation` back to `auto` and stacks the panel at
-  `calc(var(--zIndex-sticky) - 1)`, Primer's `--zIndex-sticky` being 100 on `:root`.
-  Nothing in the page outside the portal root stacks between 11 and 100 apart from the
-  hovercard (100).
+  wrapper's `isolation` back to `auto`.
+- **Expect Files changed's header rows to stack from `--zIndex-sticky` up, below
+  `--zIndex-dropdown`.** Primer defines `--zIndex-sticky: 100` and
+  `--zIndex-dropdown: 200` on `:root`. The toolbar (`.stickyHeader__…`,
+  `var(--sticky-header-zIndex, var(--zIndex-sticky))`, sticky) sits at 100, the tab strip
+  (`.navStackingContext__…`, `--zIndex-sticky + 1`, `position: relative`, so it scrolls
+  away and covers the panel only at the top of the page) at 101, the sticky header slot
+  (`[data-testid="diff-comparison-viewer-sticky-header-slot"]`, `--zIndex-sticky + 2`,
+  sticky) at 102, and the hovercard (`.Popover.js-hovercard-content`) at 100 (Chromium,
+  signed in,
+  [sandbox PR #3](https://github.com/macintacos/gh-prism-sandbox/pull/3/changes),
+  2026-12-04). `panel.css` stacks the panel at `calc(var(--zIndex-dropdown) - 1)`, so it
+  depends on these rows staying below `--zIndex-dropdown`, and on GitHub's menus, drawers,
+  and dialogs sitting in the portal root (1000) or the top layer.
 - **Expect GitHub's router to take a link appended to Files changed's `<body>` and clicked
   as a soft navigation.** `panel.ts`'s `follow` relies on it, as the commit card does.
 - **Override the framed page's container, `#diff-comparison-viewer-container`, with
@@ -1571,9 +1584,14 @@ Below 1012px, a pull request's tree toggle opens the file tree as a "Files" over
   request, and compare the sidebar's left edge to the timeline's right edge as you widen
   the panel past 780px. Read the toolbar row's `justify-content` and children, and the
   container's padding and the window at which `RegularTreeToggle` turns `display: none`.
-  With the panel pinned, open the ☰ drawer and use `elementFromPoint` inside it to check
-  that it draws above the panel. Read `#__primerPortalRoot__`'s ancestors for `isolation`,
-  and read `--zIndex-sticky` on `:root`. In Firefox, with the panel open, read
+  Open the panel as the overlay on a window narrower than about 1332px, scroll until the
+  sticky header collapses, and sample `elementFromPoint` over the panel's header, a few
+  pixels below its top edge, since GitHub's invisible page-load bar
+  (`span.progress-pjax-loader`) spans the window's top. Open the quick search dialog or a
+  toolbar menu, not Merge status, and check that it draws above the panel. Scan for
+  `z-index` with menus and a hovercard open, not only at load. Read
+  `#__primerPortalRoot__`'s ancestors for `isolation`, and read `--zIndex-dropdown` and
+  `--zIndex-sticky` on `:root`. In Firefox, with the panel open, read
   `browser.declarativeNetRequest.getSessionRules()` from gh-prism's Inspect console in
   `about:debugging`; leave the pull request by a full load and read it again. For the
   overview, the saved `storageState` serves it: open the panel on the code-owners
