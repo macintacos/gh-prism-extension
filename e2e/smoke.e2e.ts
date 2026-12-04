@@ -5174,11 +5174,11 @@ test("the header counter's hidden tooltips never widen the page, closed or pinne
 
 /**
  * Wraps the page as GitHub does, in an isolated `[data-turbo-body]` with Primer's `--zIndex-sticky`
- * and `--zIndex-dropdown` on `:root`. The dialog stands in for any surface GitHub opens in its
- * z-index 1000 portal root (a menu, a dialog); the row stands in for Files changed's sticky header
+ * and `--zIndex-dropdown` on `:root`. The drawer, a fixed `role="dialog"`, stands in for anything
+ * GitHub opens in its z-index 1000 portal root; the row stands in for Files changed's sticky header
  * slot at `--zIndex-sticky + 2`. The row is fixed across the whole window top, so unlike GitHub's
  * sticky rows it also crosses a pinned column: deliberately stricter than GitHub. Returns whether
- * `elementFromPoint` hits the dialog at its point, and the panel at the row's.
+ * `elementFromPoint` hits the drawer at its point, and the panel at the row's.
  */
 const openGitHubDrawer = (page: Page) =>
   page.evaluate(() => {
@@ -5305,9 +5305,7 @@ test("on a window too narrow for the column, the Conversation panel offers no pi
   await expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-conversation");
   await expect(page.locator("#gh-prism-conversation")).toBeVisible();
   expect((await columns(page)).diffs?.left).toBeLessThan(100);
-  await page
-    .locator("#gh-prism-conversation")
-    .evaluate((panel) => Promise.allSettled(panel.getAnimations().map((slide) => slide.finished)));
+
   expect(await openGitHubDrawer(page)).toEqual({ drawerOnTop: true, panelOverSticky: true });
 });
 
