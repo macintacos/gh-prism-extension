@@ -10,7 +10,9 @@ import commitUnified from "../../fixtures/commit-page-diff-unified.html?raw";
 import commitToolbar from "../../fixtures/commit-page-toolbar.html?raw";
 import { loadCommitFixture, loadFixture } from "../../fixtures/files-page";
 import prUnified from "../../fixtures/files-page-diff-rename.html?raw";
+import prUnifiedDataCells from "../../fixtures/files-page-diff-rename-data-cells.html?raw";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../../fixtures/files-page-diff-split-data-cells.html?raw";
 import prToolbar from "../../fixtures/files-page-toolbar.html?raw";
 import { installLayoutMenu } from "../../fixtures/layout-menu";
 import commitMenu from "../../fixtures/layout-menu-commit.html?raw";
@@ -18,6 +20,14 @@ import prMenu from "../../fixtures/layout-menu-pr.html?raw";
 
 const KINDS = {
   pr: { load: loadFixture, toolbar: prToolbar, menu: prMenu, unified: prUnified, split: prSplit },
+  /** A pull request whose diff tables use GitHub's data-diff-* markup. */
+  "pr-data-cells": {
+    load: loadFixture,
+    toolbar: prToolbar,
+    menu: prMenu,
+    unified: prUnifiedDataCells,
+    split: prSplitDataCells,
+  },
   commit: {
     load: loadCommitFixture,
     toolbar: commitToolbar,

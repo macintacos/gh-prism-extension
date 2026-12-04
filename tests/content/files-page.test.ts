@@ -108,7 +108,9 @@ import {
   VIEWED_LIB_RS,
 } from "../fixtures/files-page";
 import prRename from "../fixtures/files-page-diff-rename.html?raw";
+import prRenameDataCells from "../fixtures/files-page-diff-rename-data-cells.html?raw";
 import prSplit from "../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../fixtures/files-page-diff-split-data-cells.html?raw";
 import prUnified from "../fixtures/files-page-diff-unified.html?raw";
 import prToolbar from "../fixtures/files-page-toolbar.html?raw";
 import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
@@ -131,6 +133,15 @@ const PATHS = [
 ];
 
 const ENGINE_DIFF = "diff-ff278ec599adfd033d35a083ebe8948db8bf177c9817dee8ddc4f3a9e3f5728e";
+
+/** GitHub draws a pull request's diff lines in either of two markups; each case runs on both. */
+const PR_SPLITS = [
+  { markup: "class", html: prSplit },
+  { markup: "data-cell", html: prSplitDataCells },
+];
+const TEXT_CELL = 'td:is(.diff-text-cell, [data-diff-cell="text"])';
+const HUNK_CELL = 'td:is(.diff-hunk-cell, [data-diff-cell="hunk"])';
+const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 
 beforeEach(() => {
   loadFixture();
@@ -1909,40 +1920,46 @@ describe("codeLines", () => {
     return [...codeLines(table)].map(({ side }) => side);
   };
 
-  it("puts a split row's 2nd cell on the old side and its 4th on the new", () => {
-    const sides = sidesOf(prSplit);
+  it.each(PR_SPLITS)(
+    "puts a split row's 2nd cell on the old side and its 4th on the new ($markup markup)",
+    ({ html }) => {
+      const sides = sidesOf(html);
 
-    expect(sides.filter((side) => side === "old")).toHaveLength(20);
-    expect(sides.filter((side) => side === "new")).toHaveLength(24);
-  });
+      expect(sides.filter((side) => side === "old")).toHaveLength(20);
+      expect(sides.filter((side) => side === "new")).toHaveLength(24);
+    },
+  );
 
   it("puts every line of a commit's Unified diff on the new side", () => {
     expect(sidesOf(commitUnified)).toEqual(["new", "new", "new", "new", "new"]);
   });
 
-  it("skips hunk headers", () => {
-    document.body.innerHTML = prSplit;
+  it.each(PR_SPLITS)("skips hunk headers ($markup markup)", ({ html }) => {
+    document.body.innerHTML = html;
     const [table] = diffTables(document.body);
     if (!table) throw new Error("fixture has no table");
 
-    expect([...codeLines(table)].every(({ code }) => !code.closest(".diff-hunk-cell"))).toBe(true);
+    expect([...codeLines(table)].every(({ code }) => !code.closest(HUNK_CELL))).toBe(true);
   });
 
-  it("gives each line the code element that holds its text", () => {
-    document.body.innerHTML = prSplit;
-    const [table] = diffTables(document.body);
-    if (!table) throw new Error("fixture has no table");
+  it.each(PR_SPLITS)(
+    "gives each line the code element that holds its text ($markup markup)",
+    ({ html }) => {
+      document.body.innerHTML = html;
+      const [table] = diffTables(document.body);
+      if (!table) throw new Error("fixture has no table");
 
-    for (const { inner, code } of codeLines(table)) {
-      expect(code.matches("td.diff-text-cell > code.diff-text")).toBe(true);
-      expect(code.contains(inner)).toBe(true);
-    }
-  });
+      for (const { inner, code } of codeLines(table)) {
+        expect(code.matches(`${TEXT_CELL} > code`)).toBe(true);
+        expect(code.contains(inner)).toBe(true);
+      }
+    },
+  );
 });
 
 describe("changedCells row", () => {
-  it("is the row that holds the cell", () => {
-    document.body.innerHTML = prSplit;
+  it.each(PR_SPLITS)("is the row that holds the cell ($markup markup)", ({ html }) => {
+    document.body.innerHTML = html;
 
     for (const { row, textRoot } of changedCells(document)) {
       expect(row).toBe(textRoot.closest("tr"));
@@ -1958,7 +1975,7 @@ describe("diff lines", () => {
   /** The `index`th code cell anchored `anchor` (a split row holds two for a context line). */
   const cell = (anchor: string, index = 0) => {
     const found = document.querySelectorAll<HTMLTableCellElement>(
-      `td.diff-text-cell[data-line-anchor="${anchor}"]`,
+      `${TEXT_CELL}[data-line-anchor="${anchor}"]`,
     )[index];
     if (!found) throw new Error(`no cell ${anchor}`);
     return found;
@@ -1972,11 +1989,12 @@ describe("diff lines", () => {
   describe("diffLineAt", () => {
     it.each([
       { name: "a pull request", html: prSplit, anchor: `${SPLIT}R4` },
+      { name: "a data-cell pull request", html: prSplitDataCells, anchor: `${SPLIT}R4` },
       { name: "a commit", html: commitSplit, anchor: `${COMMIT}R135` },
     ])("finds the line of $name's code text and of the cell itself", ({ html, anchor }) => {
       document.body.innerHTML = html;
       const code = cell(anchor);
-      const text = code.querySelector(".diff-text-inner");
+      const text = code.querySelector(TEXT_INNER);
       if (!text) throw new Error("no code text");
 
       expect(diffLineAt(text)).toEqual({
@@ -1987,41 +2005,50 @@ describe("diff lines", () => {
       expect(diffLineAt(code)?.cell).toBe(code);
     });
 
-    it("rejects a number cell, a press on a hunk row's code, a filler, and a review thread", () => {
-      document.body.innerHTML = prSplit;
-      const code = cell(`${SPLIT}R4`);
-      const [, filler] = fillerCells(document, prPage.emptySide.new, "data-x");
-      code.closest("tr")?.append(filler);
-      const thread = document.createElement("div");
-      thread.innerHTML = '<div data-testid="review-thread"><p>a comment</p></div>';
-      code.append(thread);
+    it.each(PR_SPLITS)(
+      "rejects a number cell, a press on a hunk row's code, a filler, and a review thread ($markup markup)",
+      ({ html }) => {
+        document.body.innerHTML = html;
+        const code = cell(`${SPLIT}R4`);
+        const [, filler] = fillerCells(document, prPage.emptySide.new, "data-x");
+        code.closest("tr")?.append(filler);
+        const thread = document.createElement("div");
+        thread.innerHTML = '<div data-testid="review-thread"><p>a comment</p></div>';
+        code.append(thread);
 
-      expect(diffLineAt(code.previousElementSibling)).toBeUndefined();
-      expect(diffLineAt(document.querySelector("td.diff-hunk-cell code"))).toBeUndefined();
-      expect(diffLineAt(filler)).toBeUndefined();
-      expect(diffLineAt(thread.querySelector("p"))).toBeUndefined();
-    });
+        expect(diffLineAt(code.previousElementSibling)).toBeUndefined();
+        expect(diffLineAt(document.querySelector(`${HUNK_CELL} code`))).toBeUndefined();
+        expect(diffLineAt(filler)).toBeUndefined();
+        expect(diffLineAt(thread.querySelector("p"))).toBeUndefined();
+      },
+    );
 
-    it("rejects a link inside the code", () => {
-      document.body.innerHTML = prSplit;
+    it.each(PR_SPLITS)("rejects a link inside the code ($markup markup)", ({ html }) => {
+      document.body.innerHTML = html;
       const link = document.createElement("a");
-      cell(`${SPLIT}R4`).querySelector(".diff-text-inner")?.append(link);
+      cell(`${SPLIT}R4`).querySelector(TEXT_INNER)?.append(link);
 
       expect(diffLineAt(link)).toBeUndefined();
     });
   });
 
   describe("lineNumberCellOf", () => {
-    it("finds each side's number cell in a split row", () => {
-      document.body.innerHTML = prSplit;
-      const row = cell(`${SPLIT}R4`).closest("tr");
+    it.each(PR_SPLITS)(
+      "finds each side's number cell in a split row ($markup markup)",
+      ({ html }) => {
+        document.body.innerHTML = html;
+        const row = cell(`${SPLIT}R4`).closest("tr");
 
-      expect(lineNumberCellOf(lineOf(cell(`${SPLIT}R4`, 0)))).toBe(row?.cells[0]);
-      expect(lineNumberCellOf(lineOf(cell(`${SPLIT}R4`, 1)))).toBe(row?.cells[2]);
-    });
+        expect(lineNumberCellOf(lineOf(cell(`${SPLIT}R4`, 0)))).toBe(row?.cells[0]);
+        expect(lineNumberCellOf(lineOf(cell(`${SPLIT}R4`, 1)))).toBe(row?.cells[2]);
+      },
+    );
 
-    it("skips a unified deletion's empty new-side number cell", () => {
-      document.body.innerHTML = prRename;
+    it.each([
+      { markup: "class", html: prRename },
+      { markup: "data-cell", html: prRenameDataCells },
+    ])("skips a unified deletion's empty new-side number cell ($markup markup)", ({ html }) => {
+      document.body.innerHTML = html;
       const deletion = cell(`${RENAME}L14`);
 
       expect(lineNumberCellOf(lineOf(deletion))).toBe(deletion.closest("tr")?.cells[0]);
@@ -2043,30 +2070,33 @@ describe("diff lines", () => {
   });
 
   describe("columnSlots", () => {
-    it("walks to a row in either direction and stops at a hunk header", () => {
-      document.body.innerHTML = prSplit;
-      const start = lineOf(cell(`${SPLIT}R2`, 1));
-      const rowOf = (n: number) => cell(`${SPLIT}R${n}`, 1).closest("tr") as HTMLTableRowElement;
-      const hunk = document.querySelector("td.diff-hunk-cell")?.closest("tr");
-      if (!hunk) throw new Error("no hunk");
+    it.each(PR_SPLITS)(
+      "walks to a row in either direction and stops at a hunk header ($markup markup)",
+      ({ html }) => {
+        document.body.innerHTML = html;
+        const start = lineOf(cell(`${SPLIT}R2`, 1));
+        const rowOf = (n: number) => cell(`${SPLIT}R${n}`, 1).closest("tr") as HTMLTableRowElement;
+        const hunk = document.querySelector(HUNK_CELL)?.closest("tr");
+        if (!hunk) throw new Error("no hunk");
 
-      const down = columnSlots(start.table, start.row, rowOf(4), 3);
-      const up = columnSlots(start.table, start.row, hunk, 3);
+        const down = columnSlots(start.table, start.row, rowOf(4), 3);
+        const up = columnSlots(start.table, start.row, hunk, 3);
 
-      expect(down.map((slot) => (typeof slot === "string" ? slot : slot.cell))).toEqual([
-        start.cell,
-        cell(`${SPLIT}R3`, 1),
-        cell(`${SPLIT}R4`, 1),
-      ]);
-      expect(up.map((slot) => (typeof slot === "string" ? slot : slot.cell))).toEqual([
-        start.cell,
-        cell(`${SPLIT}R1`, 1),
-        "stop",
-      ]);
-    });
+        expect(down.map((slot) => (typeof slot === "string" ? slot : slot.cell))).toEqual([
+          start.cell,
+          cell(`${SPLIT}R3`, 1),
+          cell(`${SPLIT}R4`, 1),
+        ]);
+        expect(up.map((slot) => (typeof slot === "string" ? slot : slot.cell))).toEqual([
+          start.cell,
+          cell(`${SPLIT}R1`, 1),
+          "stop",
+        ]);
+      },
+    );
 
-    it("reads a filler as a gap", () => {
-      document.body.innerHTML = prSplit;
+    it.each(PR_SPLITS)("reads a filler as a gap ($markup markup)", ({ html }) => {
+      document.body.innerHTML = html;
       const start = lineOf(cell(`${SPLIT}R2`, 1));
       const end = cell(`${SPLIT}R3`, 1).closest("tr") as HTMLTableRowElement;
       const [numberCell, filler] = fillerCells(document, prPage.emptySide.new, "data-x");

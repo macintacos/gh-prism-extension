@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { followSideScroll, sideReach } from "../../../entrypoints/content/diffs/side-scroll";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../../fixtures/files-page-diff-split-data-cells.html?raw";
 import { stubResizeObserver } from "../../fixtures/resize-observer";
 
 describe("sideReach", () => {
@@ -20,7 +21,10 @@ describe("sideReach", () => {
   });
 });
 
-describe("followSideScroll", () => {
+describe.each([
+  { markup: "class", html: prSplit },
+  { markup: "data-cell", html: prSplitDataCells },
+])("followSideScroll ($markup markup)", ({ html }) => {
   const REACH_PROPS = ["--gh-prism-reach-old", "--gh-prism-reach-new", "--gh-prism-reach"];
   let controller: AbortController;
   let observer: ReturnType<typeof stubResizeObserver>;
@@ -29,7 +33,7 @@ describe("followSideScroll", () => {
   /** Mounts a file's split table in its own box under the page's diffs, and returns the box. */
   function mountFile(): HTMLElement {
     const box = document.createElement("div");
-    box.innerHTML = prSplit;
+    box.innerHTML = html;
     page.diffs.append(box);
     return box;
   }
@@ -42,9 +46,11 @@ describe("followSideScroll", () => {
     box: HTMLElement,
     { width, room, codeLeft = 0 }: { width: number; room: number; codeLeft?: number },
   ) {
-    for (const inner of box.querySelectorAll(".diff-text-inner"))
+    for (const inner of box.querySelectorAll(":is(.diff-text-inner, [data-diff-text-inner])"))
       Object.defineProperty(inner, "offsetWidth", { configurable: true, value: width });
-    for (const code of box.querySelectorAll("td.diff-text-cell > code.diff-text")) {
+    for (const code of box.querySelectorAll(
+      'td:is(.diff-text-cell, [data-diff-cell="text"]) > code',
+    )) {
       Object.defineProperty(code, "offsetLeft", { configurable: true, value: codeLeft });
       Object.defineProperty(code, "clientWidth", { configurable: true, value: room });
     }

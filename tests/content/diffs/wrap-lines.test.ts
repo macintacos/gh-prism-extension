@@ -7,6 +7,11 @@ import prToolbar from "../../fixtures/files-page-toolbar.html?raw";
 import prMenu from "../../fixtures/layout-menu-pr.html?raw";
 import { openMenu, useMenuTest } from "./menu-page";
 
+/** A pull request in each of GitHub's two diff-line markups. */
+const PR_KINDS = ["pr", "pr-data-cells"] as const;
+const LINE_TEXT =
+  'td:is(.diff-text-cell, [data-diff-cell="text"]) :is(.diff-text-inner, [data-diff-text-inner])';
+
 describe("wrapLinesItem", () => {
   const harness = useMenuTest();
   const { pageOf } = harness;
@@ -128,15 +133,18 @@ describe("wrapLinesItem", () => {
     expect(unwrapped()).toBe(true);
   });
 
-  it("keeps a line on one row in a sideways-scrolling box while unwrapped", () => {
-    show(pageOf("pr"), false);
-    const inner = document.querySelector("td.diff-text-cell .diff-text-inner");
-    const box = document.querySelector("table[data-diff-anchor]")?.parentElement;
-    if (!inner || !box) throw new Error("fixture has no line");
+  it.each(PR_KINDS)(
+    "keeps a line on one row in a sideways-scrolling box while unwrapped (%s)",
+    (kind) => {
+      show(pageOf(kind), false);
+      const inner = document.querySelector(LINE_TEXT);
+      const box = document.querySelector("table[data-diff-anchor]")?.parentElement;
+      if (!inner || !box) throw new Error("fixture has no line");
 
-    expect(getComputedStyle(inner).whiteSpace).toBe("pre");
-    expect(getComputedStyle(box).overflowX).toBe("auto");
-  });
+      expect(getComputedStyle(inner).whiteSpace).toBe("pre");
+      expect(getComputedStyle(box).overflowX).toBe("auto");
+    },
+  );
 
   it("holds a file's notice still at the box's left edge while unwrapped", () => {
     show(pageOf("pr"), false);
@@ -151,9 +159,11 @@ describe("wrapLinesItem", () => {
     expect(getComputedStyle(notice).left).toBe("0px");
   });
 
-  it("leaves hunk headers wrapping while unwrapped", () => {
-    show(pageOf("pr"), false);
-    const hunk = document.querySelector(".diff-hunk-cell .diff-text-inner");
+  it.each(PR_KINDS)("leaves hunk headers wrapping while unwrapped (%s)", (kind) => {
+    show(pageOf(kind), false);
+    const hunk = document.querySelector(
+      ':is(.diff-hunk-cell, [data-diff-cell="hunk"]) :is(.diff-text-inner, [data-diff-text-inner])',
+    );
     if (!hunk) throw new Error("fixture has no hunk header");
 
     expect(getComputedStyle(hunk).whiteSpace).not.toBe("pre");
@@ -191,20 +201,23 @@ describe("wrapLinesItem", () => {
     expect(harness.warn).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves lines and their box as GitHub draws them while wrapped", () => {
-    show(pageOf("pr"), true);
-    const inner = document.querySelector("td.diff-text-cell .diff-text-inner");
-    const box = document.querySelector("table[data-diff-anchor]")?.parentElement;
-    if (!inner || !box) throw new Error("fixture has no line");
+  it.each(PR_KINDS)(
+    "leaves lines and their box as GitHub draws them while wrapped (%s)",
+    (kind) => {
+      show(pageOf(kind), true);
+      const inner = document.querySelector(LINE_TEXT);
+      const box = document.querySelector("table[data-diff-anchor]")?.parentElement;
+      if (!inner || !box) throw new Error("fixture has no line");
 
-    expect(getComputedStyle(inner).whiteSpace).not.toBe("pre");
-    expect(getComputedStyle(box).overflowX).not.toBe("auto");
-    expect(
-      [...document.head.querySelectorAll("style")].some((style) =>
-        style.textContent?.includes("data-gh-prism-wrap"),
-      ),
-    ).toBe(false);
-  });
+      expect(getComputedStyle(inner).whiteSpace).not.toBe("pre");
+      expect(getComputedStyle(box).overflowX).not.toBe("auto");
+      expect(
+        [...document.head.querySelectorAll("style")].some((style) =>
+          style.textContent?.includes("data-gh-prism-wrap"),
+        ),
+      ).toBe(false);
+    },
+  );
 
   it("wraps again once the page is torn down", () => {
     show(pageOf("pr"), false);

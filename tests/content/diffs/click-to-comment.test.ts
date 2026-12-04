@@ -12,7 +12,14 @@ import commitSplit from "../../fixtures/commit-page-diff-split.html?raw";
 import commitUnified from "../../fixtures/commit-page-diff-unified.html?raw";
 import { loadCommitFixture, loadFixture } from "../../fixtures/files-page";
 import prUnified from "../../fixtures/files-page-diff-rename.html?raw";
+import prUnifiedDataCells from "../../fixtures/files-page-diff-rename-data-cells.html?raw";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../../fixtures/files-page-diff-split-data-cells.html?raw";
+
+const TEXT_CELL = 'td:is(.diff-text-cell, [data-diff-cell="text"])';
+const EMPTY_CELL = 'td:is(.empty-diff-line, [data-diff-cell="empty"])';
+const HUNK_CELL = 'td:is(.diff-hunk-cell, [data-diff-cell="hunk"])';
+const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 
 const SPLIT = "diff-ff278ec599adfd033d35a083ebe8948db8bf177c9817dee8ddc4f3a9e3f5728e";
 const COMMIT = "diff-cc3fb1ce8d7fcf13784c71a054155c0fcde23acb2ebee6c808198187e6232c6a";
@@ -47,7 +54,10 @@ describe("edgeStep", () => {
   });
 });
 
-describe("clickToCommentItem", () => {
+describe.each([
+  { markup: "class", split: prSplit, unified: prUnified },
+  { markup: "data-cell", split: prSplitDataCells, unified: prUnifiedDataCells },
+])("clickToCommentItem ($markup markup)", ({ split, unified }) => {
   let controller: AbortController;
   let warn: ReturnType<typeof vi.spyOn>;
   /** Every element GitHub's stand-in "+" was clicked in, and every number cell pressed. */
@@ -83,7 +93,7 @@ describe("clickToCommentItem", () => {
     document.addEventListener(
       "mouseover",
       (event) => {
-        const cell = (event.target as Element).closest("td.diff-text-cell");
+        const cell = (event.target as Element).closest(TEXT_CELL);
         if (!mounts) plus.remove();
         else if (cell) requestAnimationFrame(() => cell.append(plus));
       },
@@ -93,7 +103,7 @@ describe("clickToCommentItem", () => {
       "mousedown",
       (event) => {
         const number = event.target as Element;
-        const code = number.nextElementSibling?.matches(".empty-diff-line")
+        const code = number.nextElementSibling?.matches(EMPTY_CELL)
           ? number.nextElementSibling.nextElementSibling
           : number.nextElementSibling;
         log.push(
@@ -120,13 +130,11 @@ describe("clickToCommentItem", () => {
   }
 
   const cell = (anchor: string, index = 0) => {
-    const found = document.querySelectorAll(`td.diff-text-cell[data-line-anchor="${anchor}"]`)[
-      index
-    ];
+    const found = document.querySelectorAll(`${TEXT_CELL}[data-line-anchor="${anchor}"]`)[index];
     if (!found) throw new Error(`no cell ${anchor}`);
     return found;
   };
-  const textOf = (target: Element) => target.querySelector(".diff-text-inner") ?? target;
+  const textOf = (target: Element) => target.querySelector(TEXT_INNER) ?? target;
 
   const pointer = (type: string, init: PointerEventInit = {}) =>
     new PointerEvent(type, {
@@ -167,7 +175,7 @@ describe("clickToCommentItem", () => {
   });
 
   it("offers an unchecked item with its subtitle", () => {
-    const { item } = show(pageOf(prSplit), { on: false });
+    const { item } = show(pageOf(split), { on: false });
 
     expect(item).toMatchObject<Partial<PrismMenuItem>>({
       id: "gh-prism-click-to-comment",
@@ -178,7 +186,7 @@ describe("clickToCommentItem", () => {
   });
 
   it("marks the page and mounts its sheet while checked, and clears both once unchecked", () => {
-    const { item, save } = show(pageOf(prSplit), { on: false });
+    const { item, save } = show(pageOf(split), { on: false });
     const sheets = () => document.head.querySelectorAll("style").length;
     const before = sheets();
 
@@ -196,7 +204,7 @@ describe("clickToCommentItem", () => {
   });
 
   it("listens for no press and marks nothing while unchecked", async () => {
-    const page = pageOf(prSplit);
+    const page = pageOf(split);
     const listen = vi.spyOn(page.diffs, "addEventListener");
     standInGitHub();
     show(page, { on: false });
@@ -217,7 +225,7 @@ describe("clickToCommentItem", () => {
       window.dispatchEvent(new KeyboardEvent(type, { key, shiftKey: type === "keydown" }));
 
     it("follows Shift while the option is on", () => {
-      show(pageOf(prSplit));
+      show(pageOf(split));
 
       key("keydown");
       expect(selecting()).toBe(true);
@@ -227,7 +235,7 @@ describe("clickToCommentItem", () => {
     });
 
     it("leaves select mode when the window loses focus", () => {
-      show(pageOf(prSplit));
+      show(pageOf(split));
       key("keydown");
 
       window.dispatchEvent(new Event("blur"));
@@ -236,7 +244,7 @@ describe("clickToCommentItem", () => {
     });
 
     it("ignores other keys", () => {
-      show(pageOf(prSplit));
+      show(pageOf(split));
 
       key("keydown", "a");
 
@@ -244,7 +252,7 @@ describe("clickToCommentItem", () => {
     });
 
     it("ignores Shift while the option is off", () => {
-      show(pageOf(prSplit), { on: false });
+      show(pageOf(split), { on: false });
 
       key("keydown");
 
@@ -252,7 +260,7 @@ describe("clickToCommentItem", () => {
     });
 
     it("leaves select mode once the option turns off", () => {
-      const { item } = show(pageOf(prSplit));
+      const { item } = show(pageOf(split));
       key("keydown");
 
       item.pick();
@@ -262,7 +270,7 @@ describe("clickToCommentItem", () => {
   });
 
   it("stays off while the menu's gate is given up", () => {
-    const { item } = show(pageOf(prSplit), { on: false, gate: "given up" });
+    const { item } = show(pageOf(split), { on: false, gate: "given up" });
 
     item.pick();
 
@@ -270,8 +278,8 @@ describe("clickToCommentItem", () => {
   });
 
   it.each([
-    { name: "a pull request in Split", table: prSplit, kind: "pr", anchor: `${SPLIT}R4` },
-    { name: "a pull request in Unified", table: prUnified, kind: "pr", anchor: `${RENAME}L14` },
+    { name: "a pull request in Split", table: split, kind: "pr", anchor: `${SPLIT}R4` },
+    { name: "a pull request in Unified", table: unified, kind: "pr", anchor: `${RENAME}L14` },
     { name: "a commit in Split", table: commitSplit, kind: "commit", anchor: `${COMMIT}R135` },
     { name: "a commit in Unified", table: commitUnified, kind: "commit", anchor: `${COMMIT}R135` },
   ] as const)("a click on $name clicks only that line's +", async ({ table, kind, anchor }) => {
@@ -287,7 +295,7 @@ describe("clickToCommentItem", () => {
   it("presses the number cell first while the hash names a line", async () => {
     history.replaceState(null, "", `#${SPLIT}R1-R2`);
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
 
     await hover(cell(`${SPLIT}R4`, 1));
     await drag(textOf(cell(`${SPLIT}R4`, 1)));
@@ -297,7 +305,7 @@ describe("clickToCommentItem", () => {
 
   it("selects a dragged range through the number cells, then clicks the last line's +", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
     start.dispatchEvent(pointer("pointerdown"));
@@ -325,7 +333,7 @@ describe("clickToCommentItem", () => {
       },
       { signal: controller.signal },
     );
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
 
@@ -336,7 +344,7 @@ describe("clickToCommentItem", () => {
 
   it("opens one line's box when the pointer moves within that line before release", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
 
@@ -347,7 +355,7 @@ describe("clickToCommentItem", () => {
 
   it("leaves the marks untouched while the pointer moves within the same row", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
     start.dispatchEvent(pointer("pointerdown"));
@@ -364,7 +372,7 @@ describe("clickToCommentItem", () => {
 
   it("follows only the pointer that pressed, even when a thread stops its release", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
     start.addEventListener("pointerup", (event) => event.stopPropagation());
@@ -380,7 +388,7 @@ describe("clickToCommentItem", () => {
 
   it("cancels a drag on Escape, clearing its marks and opening nothing", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const start = cell(`${SPLIT}R4`, 1);
     await hover(start);
     start.dispatchEvent(pointer("pointerdown"));
@@ -398,14 +406,14 @@ describe("clickToCommentItem", () => {
   it.each([
     { name: "the number cell", target: () => cell(`${SPLIT}R4`, 1).previousElementSibling },
     { name: "the +", target: () => cell(`${SPLIT}R4`, 1).querySelector("button") },
-    { name: "a hunk header", target: () => document.querySelector("td.diff-hunk-cell code") },
+    { name: "a hunk header", target: () => document.querySelector(`${HUNK_CELL} code`) },
     {
       name: "a link in the code",
       target: () => textOf(cell(`${SPLIT}R4`, 1)).appendChild(document.createElement("a")),
     },
   ])("does nothing for a press on $name", async ({ target }) => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     await hover(cell(`${SPLIT}R4`, 1));
     const pressed = target();
     if (!pressed) throw new Error("no target");
@@ -419,7 +427,7 @@ describe("clickToCommentItem", () => {
 
   it("leaves a touch press and a line with no + to GitHub", async () => {
     standInGitHub();
-    show(pageOf(prSplit));
+    show(pageOf(split));
     await hover(cell(`${SPLIT}R4`, 1));
     const touch = pointer("pointerdown", { pointerType: "touch" });
     const bare = pointer("pointerdown");
@@ -433,7 +441,7 @@ describe("clickToCommentItem", () => {
 
   it("gives up for the page with one warning once GitHub's + never mounts", async () => {
     const plus = standInGitHub(false);
-    show(pageOf(prSplit));
+    show(pageOf(split));
     const line = cell(`${SPLIT}R4`, 1);
     line.append(plus);
 
