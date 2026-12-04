@@ -56,12 +56,7 @@ type CountersOptions = DiffstatOptions & {
   readonly signal: AbortSignal;
 };
 
-/** Keeps a hidden source tooltip out of its owner's layout: under its owner, at its end. */
-const IN_FLOW = "tw:absolute tw:top-[calc(100%+6px)] tw:right-0";
-
-const TIP_GAP = 6;
-
-const TIP = `gh-prism-tip ${IN_FLOW} tw:w-max tw:rounded-medium tw:bg-[var(--overlay-bgColor,var(--bgColor-default))] tw:[box-shadow:var(--shadow-floating-small)] tw:text-fg-default tw:font-normal tw:leading-body-small tw:text-start tw:whitespace-normal`;
+const TIP = `gh-prism-tip tw:w-max tw:rounded-medium tw:bg-[var(--overlay-bgColor,var(--bgColor-default))] tw:[box-shadow:var(--shadow-floating-small)] tw:text-fg-default tw:font-normal tw:leading-body-small tw:text-start tw:whitespace-normal`;
 
 /** A tooltip laid out by the `layout` classes, hidden from screen readers. */
 function tip(doc: Document, layout: string, ...children: Node[]): HTMLElement {
@@ -281,10 +276,13 @@ function followFileHeaders(files: FilesPage, landing: Landing, counters: Counter
 const TIP_OWNER =
   ".gh-prism-diffstat[data-view='breakout'] > .gh-prism-pill, .gh-prism-diffstat[data-view='total']";
 
+const TIP_GAP = 6;
+
 /**
  * Shows every stand-in's tooltips in `doc`'s top layer, since GitHub's header rows paint over the
- * header's and a file's region clips a file header's: one popover, holding a copy of the hovered
- * pill's tip, or the total view's breakdown while hovered or focused. It goes once `signal` aborts.
+ * page header's tips and a file's region clips its header's: one popover, holding a copy of the
+ * hovered pill's tip, or the total view's breakdown while hovered or keyboard-focused. It goes once
+ * `signal` aborts.
  */
 function followTips(doc: Document, signal: AbortSignal): void {
   const popover = el(doc, "div", "");
@@ -302,7 +300,6 @@ function followTips(doc: Document, signal: AbortSignal): void {
     const source = owner.querySelector(":scope > .gh-prism-tip");
     if (!source) return hide();
     popover.className = source.className;
-    popover.classList.remove(...IN_FLOW.split(" "));
     popover.replaceChildren(...[...source.childNodes].map((node) => node.cloneNode(true)));
     hide();
     popover.showPopover();
@@ -335,7 +332,7 @@ function followTips(doc: Document, signal: AbortSignal): void {
     "focusin",
     ({ target }) => {
       const owner = ownerAt(target);
-      if (owner?.matches(".gh-prism-diffstat")) show(owner);
+      if (owner?.matches(":focus-visible")) show(owner);
     },
     options,
   );

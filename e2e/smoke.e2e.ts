@@ -2433,8 +2433,9 @@ test("the page header's counter shows its tooltips in the top layer, hovered or 
   await page.mouse.move(0, 0);
   await expect(tip).toHaveCount(0);
 
-  await header.blur();
-  await header.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(header).toBeFocused();
   await expect(tip.locator(".gh-prism-tip-total")).toBeVisible();
 });
 

@@ -60,10 +60,11 @@
     visibility 120ms;
 }
 
-/*
- * A stand-in's own tips never show: GitHub's header rows paint over the header's and a file's
- * region clips a file header's, so the popover below shows a copy.
- */
+/* A template: followTips shows a copy in the top layer. */
+.gh-prism-tip:not([popover]) {
+  display: none;
+}
+
 .gh-prism-tip[popover]:popover-open {
   opacity: 1;
   visibility: visible;
