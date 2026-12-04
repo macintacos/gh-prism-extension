@@ -17,6 +17,7 @@ import commitSplit from "../../fixtures/commit-page-diff-split.html?raw";
 import { anchorOfTable, mountDiffs, sectionsOf, tableAt, tables } from "../../fixtures/diff-tables";
 import prRename from "../../fixtures/files-page-diff-rename.html?raw";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../../fixtures/files-page-diff-split-data-cells.html?raw";
 import prUnified from "../../fixtures/files-page-diff-unified.html?raw";
 import { HighlightStub, stubHighlights } from "../../fixtures/highlights";
 import { stubResizeObserver } from "../../fixtures/resize-observer";
@@ -660,5 +661,35 @@ describe("paintStructural", () => {
     const firstWrite = Math.min(...writes.flatMap((spy) => spy.mock.invocationCallOrder));
     expect(Number.isFinite(firstWrite)).toBe(true);
     expect(Math.max(...read.mock.invocationCallOrder)).toBeLessThan(firstWrite);
+  });
+
+  describe("the unread-table warning", () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    it("warns once, naming the file, when a Split table's lines yield no changed cell", async () => {
+      const diffs = await paintFixtures(
+        () => QUIET,
+        prSplit.replaceAll("diff-text-cell", "other-cell"),
+      );
+      const path = anchorOfTable(tableAt(diffs));
+      diffs.append(document.createElement("div"));
+      await flush();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/^gh-prism:/);
+      expect(String(warn.mock.calls[0]?.[0])).toContain(path);
+    });
+
+    it.each([
+      ["class", prSplit],
+      ["data-cell", prSplitDataCells],
+    ])("stays quiet on a %s-markup Split table", async (_, html) => {
+      await paintFixtures(() => QUIET, html);
+
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 });

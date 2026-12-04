@@ -1282,6 +1282,11 @@ export interface ChangedCell {
 const TEXT_CELL = 'td:is(.diff-text-cell, [data-diff-cell="text"])';
 const EMPTY_CELL = 'td:is(.empty-diff-line, [data-diff-cell="empty"])';
 const HUNK_CELL = 'td:is(.diff-hunk-cell, [data-diff-cell="hunk"])';
+
+/** Whether `table` has mounted lines, hunk headers aside. */
+export const holdsLines = (table: HTMLTableElement): boolean =>
+  table.querySelector(`td[data-line-anchor]:not(${HUNK_CELL})`) !== null;
+
 const LINE_ROW = 'tr:is(.diff-line-row, [class*="diffLineRow__"])';
 const LINE_CODE = `${TEXT_CELL} > code`;
 // A context line's code carries neither class nor data-diff-type.
