@@ -35,6 +35,7 @@ const cases: Record<SectionKey, string[]> = {
     "src/main/java/com/acme/billing/InvoiceTests.java",
     "unit/com/acme/billing/fixture.json",
     "unit/com/acme/billing/README.md",
+    // On purpose: any `unit` dir is a test dir, a units-of-measure package included.
     "src/main/java/com/acme/unit/Meter.java",
   ],
   docs: [
