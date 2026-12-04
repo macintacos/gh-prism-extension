@@ -60,16 +60,16 @@
     visibility 120ms;
 }
 
-/* A file stand-in's own tips never show: its region clips them, so the popover below shows a copy. */
-.gh-prism-diffstat:not(.gh-prism-file-diffstat) > .gh-prism-pill:hover > .gh-prism-tip,
-.gh-prism-diffstat:not(.gh-prism-file-diffstat)[data-view="total"]:is(:hover, :focus-visible)
-  > .gh-prism-tip,
+/*
+ * A stand-in's own tips never show: GitHub's header rows paint over the header's and a file's
+ * region clips a file header's, so the popover below shows a copy.
+ */
 .gh-prism-tip[popover]:popover-open {
   opacity: 1;
   visibility: visible;
 }
 
-/* The file stand-ins' tip, in the top layer: placed by script, so the popover's inset and margin go. */
+/* The stand-ins' tip, in the top layer: placed by script, so the popover's inset and margin go. */
 .gh-prism-tip[popover] {
   inset: auto;
   margin: 0;
