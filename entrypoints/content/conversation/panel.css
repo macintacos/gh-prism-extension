@@ -1,4 +1,4 @@
-/* GitHub hooks: Primer's --prc-dialog-scrollgutter and --zIndex-sticky; --base-size-48, the
+/* GitHub hooks: Primer's --prc-dialog-scrollgutter and --zIndex-dropdown; --base-size-48, the
    height of Files changed's collapsed sticky header ([class*="miniHeaderInner__"]) above its
    --borderWidth-thin divider; [data-turbo-body]'s isolation: isolate, wrapping
    #__primerPortalRoot__; section[class*="toolbar__"], a justify-content: space-between row of
@@ -72,9 +72,11 @@ section[class*="toolbar__"] > .gh-prism-pr-owners:active {
 }
 
 /* GitHub isolates its app, portal root and overlays included, so nothing outside could stack
-   between its content and its overlays. Undone, the panel goes just under Primer's sticky layer:
-   above the page's sticky headers, below its drawers, menus, dialogs, and hovercards. :root
-   outranks GitHub's rule wherever its sheet loads. */
+   between its content and its overlays. Undone, the panel goes just under Primer's dropdown
+   layer, the top of the sticky band GitHub offsets its sticky rows up from (toolbar 100, tab
+   strip 101, sticky header slot 102), so it draws above them. It stays below everything GitHub
+   opens in the portal root (1000) or the top layer: drawers, menus, dialogs. GitHub's hovercard
+   (100) draws under it. :root outranks GitHub's rule wherever its sheet loads. */
 :root [data-turbo-body] {
   isolation: auto;
 }
@@ -84,7 +86,7 @@ section[class*="toolbar__"] > .gh-prism-pr-owners:active {
   position: fixed;
   inset-block: 0;
   inset-inline-start: 0;
-  z-index: calc(var(--zIndex-sticky, 100) - 1);
+  z-index: calc(var(--zIndex-dropdown, 200) - 1);
   display: flex;
   flex-direction: column;
   /* The framed Conversation's own canvas, so the header and frame read as one surface. */
