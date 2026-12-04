@@ -1,7 +1,7 @@
 /**
  * Path rules ported from changeset.nvim's `lua/changeset/sections.lua` at
  * macintacos/changeset.nvim@2b6115db3a5394a207836afdeaa8237225b8de93 — the glob strings are
- * copied verbatim, plus the `e2e` test dir, `*.e2e.*` test files, `*.config.*` tool configs
+ * copied verbatim, plus the `e2e` and `unit` test dirs, `*.e2e.*` and `*Tests.java` test files, `*.config.*` tool configs
  * such as `vite.config.ts`, `*.bazel` build files, `LICENSE*` files, and `man1`–`man9` man page
  * dirs, and `*.pkl` files going to Config ahead of Tests and Docs, so diff that file against this one when syncing. Upstream's labels and icons are not ported; this sidebar's
  * own live in `entrypoints/content/ui/section-catalog.ts`.
@@ -15,9 +15,9 @@ export const SECTIONS = ["implementation", "tests", "docs", "config", "generated
 export type SectionKey = (typeof SECTIONS)[number];
 
 const GENERATED_FILES = glob("{*.lock,*-lock.json,*-lock.yaml,go.sum}");
-const TEST_DIRS = new Set(["tests", "test", "spec", "__tests__", "testdata", "e2e"]);
+const TEST_DIRS = new Set(["tests", "test", "spec", "__tests__", "testdata", "e2e", "unit"]);
 const TEST_FILES = glob(
-  "{*_spec.*,*_test.*,*.test.*,*.spec.*,*.e2e.*,test_*.py,conftest.py,*.bats}",
+  "{*_spec.*,*_test.*,*.test.*,*.spec.*,*.e2e.*,*Tests.java,test_*.py,conftest.py,*.bats}",
 );
 const DOC_FILES = glob("{*.md,*.mdx,*.rst,README*,CHANGELOG*,LICENSE*}");
 const DOC_DIRS = new Set(["doc", "docs"]);
