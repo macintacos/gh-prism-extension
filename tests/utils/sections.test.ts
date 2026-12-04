@@ -30,6 +30,12 @@ const cases: Record<SectionKey, string[]> = {
     "e2e/smoke.e2e.ts",
     "e2e/fixtures.ts",
     "src/login.e2e.ts",
+    "unit/com/acme/billing/InvoiceUnitTests.java",
+    "unit/com/acme/billing/InvoiceFixtures.java",
+    "src/main/java/com/acme/billing/InvoiceTests.java",
+    "unit/com/acme/billing/fixture.json",
+    "unit/com/acme/billing/README.md",
+    "src/main/java/com/acme/unit/Meter.java",
   ],
   docs: [
     "README.md",
@@ -105,6 +111,8 @@ const cases: Record<SectionKey, string[]> = {
     "mydocs/a.txt",
     "src/man/page.ts",
     "src/config.ts",
+    "src/main/java/com/acme/billing/Invoice.java",
+    "src/main/java/com/acme/experiments/ABTest.java",
   ],
 };
 
