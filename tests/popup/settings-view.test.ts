@@ -93,6 +93,7 @@ describe("mountSettingsView", () => {
     await vi.waitFor(async () => {
       expect(await fakeBrowser.storage.sync.get("first")).toEqual({ first: false });
     });
+    document.body.replaceChildren();
     const again = await mount();
     expect(switchOf(again, "First").getAttribute("aria-checked")).toBe("false");
   });

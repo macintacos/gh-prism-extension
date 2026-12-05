@@ -10,8 +10,6 @@ export async function mountSettingsView(
   settings: readonly SwitchSetting[],
 ): Promise<void> {
   const doc = root.ownerDocument;
-  const values = await Promise.all(settings.map(readSetting));
-
   const notice = el(
     doc,
     "p",
@@ -19,8 +17,8 @@ export async function mountSettingsView(
   );
   notice.setAttribute("role", "status");
 
-  const rows = settings.map((setting, index) =>
-    settingRow(doc, setting, values[index] ?? setting.default, notice),
+  const rows = await Promise.all(
+    settings.map(async (setting) => settingRow(doc, setting, await readSetting(setting), notice)),
   );
 
   root.append(
@@ -44,75 +42,73 @@ function settingRow(
   notice: HTMLElement,
 ): HTMLLIElement {
   const id = `gh-prism-setting-${setting.key}`;
-  const label = el(doc, "span", "tw:col-start-1 tw:font-semibold", setting.label);
+  const label = el(doc, "span", "tw:font-semibold", setting.label);
   label.id = `${id}-label`;
-  const row = el(
-    doc,
-    "li",
-    "gh-prism-setting tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-4 tw:gap-y-1 tw:border-b tw:border-border-muted tw:px-4 tw:py-3",
-    label,
-  );
+  const text = el(doc, "div", "tw:flex tw:flex-col tw:gap-1", label);
 
   const state = el(doc, "span", "");
   state.setAttribute("aria-hidden", "true");
   const toggle = el(
     doc,
     "button",
-    "gh-prism-switch tw:col-start-2 tw:row-span-2 tw:row-start-1",
+    "gh-prism-switch tw:inline-flex tw:items-center tw:gap-2 tw:p-0 tw:[border:0] tw:[background:none] tw:text-fg-muted tw:[font-family:inherit] tw:text-body-small tw:cursor-pointer tw:focus-visible:outline-none",
     state,
     switchTrack(doc),
   );
   toggle.type = "button";
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-labelledby", label.id);
-  showValue(toggle, value);
+  const show = (on: boolean): void => {
+    toggle.setAttribute("aria-checked", String(on));
+    state.textContent = on ? "On" : "Off";
+  };
+  show(value);
 
   if (setting.description !== undefined) {
     const description = el(
       doc,
       "p",
-      "tw:col-start-1 tw:m-0 tw:text-body-small tw:leading-body-small tw:text-fg-muted tw:text-pretty",
+      "tw:m-0 tw:text-body-small tw:leading-body-small tw:text-fg-muted tw:text-pretty",
       setting.description,
     );
     description.id = `${id}-description`;
     toggle.setAttribute("aria-describedby", description.id);
-    row.append(description);
+    text.append(description);
   }
 
   toggle.addEventListener("click", () => {
-    void saveFlip(setting, toggle, notice);
+    void saveFlip(setting, toggle, show, notice);
   });
-  row.append(toggle);
-  return row;
+  return el(
+    doc,
+    "li",
+    "gh-prism-setting tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-4 tw:border-b tw:border-border-muted tw:px-4 tw:py-3",
+    text,
+    toggle,
+  );
 }
 
 const switchTrack = (doc: Document): HTMLSpanElement =>
   el(doc, "span", "gh-prism-switch-track", el(doc, "span", "gh-prism-switch-knob"));
 
-/** Sets `toggle`'s state and the On or Off text before its track. */
-function showValue(toggle: HTMLButtonElement, value: boolean): void {
-  toggle.setAttribute("aria-checked", String(value));
-  const state = toggle.firstElementChild;
-  if (state) state.textContent = value ? "On" : "Off";
-}
-
 const SAVE_FAILED = "Couldn't save that change, so the switch is back as it was.";
 
-/** Flips `toggle` and saves it; on failure shows the saved value again and says so. */
+/** Flips `toggle` through `show` and saves it; on failure shows the saved value again and says so. */
 async function saveFlip(
   setting: SwitchSetting,
   toggle: HTMLButtonElement,
+  show: (on: boolean) => void,
   notice: HTMLElement,
 ): Promise<void> {
   const value = toggle.getAttribute("aria-checked") !== "true";
-  showValue(toggle, value);
+  show(value);
   notice.textContent = "";
 
   try {
     await setting.item.setValue(value);
   } catch (error: unknown) {
     console.error(`gh-prism: saving the ${setting.key} setting failed`, error);
-    showValue(toggle, await readSetting(setting));
+    show(await readSetting(setting));
     notice.textContent = SAVE_FAILED;
   }
 }

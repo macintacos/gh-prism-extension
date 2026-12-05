@@ -1,11 +1,13 @@
 <!doctype html>
 <!-- Primer's theme files scope every colour to these attributes; "auto" follows the browser. -->
-<html data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<!-- No <title>: WXT would make it the toolbar button's tooltip, which names gh-prism. -->
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
   </head>
   <body>
+    <!-- wxt-ignore: bundled in dev builds too, so the popup still opens after the dev server stops. -->
     <script type="module" src="./main.ts" wxt-ignore></script>
   </body>
 </html>

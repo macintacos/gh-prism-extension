@@ -20,6 +20,10 @@ test("the page carries the attributes Primer's theme files select on", () => {
   });
 });
 
+test("the page names its language, so screen readers read it in an English voice", () => {
+  expect(page().documentElement.lang).toBe("en");
+});
+
 test("the page's module script is left for the bundler, not WXT", () => {
   const doc = page();
 

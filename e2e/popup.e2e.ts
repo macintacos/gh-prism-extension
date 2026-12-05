@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import { type BrowserContext, test as base, expect } from "@playwright/test";
+import type { WxtBrowser } from "wxt/browser";
 import { launchExtension } from "./harness";
 
 const test = base.extend<{ context: BrowserContext }>({
@@ -22,10 +23,15 @@ test("the settings view follows the browser's light and dark preference", async 
 }) => {
   test.skip(
     browserName === "firefox",
-    "Playwright's Firefox exposes no add-on id, so this test can't open the popup's page",
+    "the popup's moz-extension:// origin is a per-profile UUID, and Playwright's Firefox has no service worker to read it from",
   );
 
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  expect(
+    await worker.evaluate(
+      () => (globalThis as unknown as { chrome: WxtBrowser }).chrome.runtime.getManifest().action,
+    ),
+  ).toEqual({ default_popup: "popup.html" });
   const popup = `chrome-extension://${new URL(worker.url()).host}/popup.html`;
 
   for (const colorScheme of ["light", "dark"] as const) {

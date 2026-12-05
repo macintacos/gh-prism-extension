@@ -1,3 +1,4 @@
+/* No GitHub hooks: an extension page; every rule selects the popup's own markup. */
 @import "@primer/primitives/dist/css/functional/themes/light.css";
 @import "@primer/primitives/dist/css/functional/themes/dark.css";
 @import "@primer/primitives/dist/css/base/typography/typography.css";
@@ -10,10 +11,6 @@
 @import "../content/ui/mark.css";
 @source "./settings-view.ts";
 
-:root {
-  color-scheme: light dark;
-}
-
 /* A fixed width, so the popup doesn't resize when the notice appears. */
 body {
   width: 320px;
@@ -23,21 +20,10 @@ body {
   font: var(--text-body-shorthand-medium);
 }
 
-.gh-prism-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fgColor-muted);
-  font: inherit;
-  font-size: var(--text-body-size-small);
-  cursor: pointer;
-}
-
-.gh-prism-switch:focus-visible {
-  outline: none;
+/* The header sits at the popup's top edge, so the mark's tooltip opens below it. */
+.gh-prism-settings-header > .gh-prism-mark::after {
+  top: calc(100% + 4px);
+  bottom: auto;
 }
 
 .gh-prism-switch:focus-visible .gh-prism-switch-track {
@@ -79,7 +65,7 @@ body {
 .gh-prism-switch[aria-checked="true"] .gh-prism-switch-knob {
   border-color: var(--controlKnob-borderColor-checked);
   background-color: var(--controlKnob-bgColor-checked);
-  transform: translateX(16px);
+  transform: translateX(16px); /* track width − track height */
 }
 
 ::selection {

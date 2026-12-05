@@ -21,9 +21,18 @@ at the top, dated.
     script that sets the mode;
   - a `prefers-contrast: more` variant, against none;
   - the heading "Settings", against "gh-prism settings";
-  - the mark's standard name, "Added by gh-prism", against a name of its own.
+  - the mark's standard name, "Added by gh-prism", against a name of its own;
+  - the focus ring on the track, against one around the whole button;
+  - under reduced motion, stopping only the knob, against stopping the colour fade too;
+  - balanced and pretty text wrapping on the heading, descriptions, and notice, against
+    the browser's default;
+  - `::selection` on `--selection-bgColor`, against the browser's selection colour;
+  - each row's label and description stacked in one column beside the switch, against a
+    two-row grid with the switch spanning both rows.
 - **Won:** `role="switch"`, the On/Off text, `--borderColor-neutral-emphasis` for both off
-  edges, the static attributes, no contrast variant, "Settings", and the standard name.
+  edges, the static attributes, no contrast variant, "Settings", the standard name, the
+  ring on the track, stopping only the knob, balanced and pretty wrapping, Primer's
+  selection colour, and the stacked column.
 - **Why:**
   - **Switch role:** it announces "on" and "off", which reads truer for a setting than
     "pressed".
@@ -38,6 +47,14 @@ at the top, dated.
     can't see, and every pair below already meets its floor.
   - **Heading and mark name:** the mark beside the heading already says whose settings
     these are, and it is the same mark as on every other surface.
+  - **Focus ring:** on the track, 2px out, as Primer's ToggleSwitch places it, so the ring
+    clears the On/Off text.
+  - **Reduced motion:** the knob's slide is the movement; a colour fade moves nothing, and
+    it keeps the state change visible.
+  - **Text wrapping:** a short heading and notice wrap without a lone last word.
+  - **Selection:** Primer's selection colour matches GitHub's pages in both themes.
+  - **Stacked column:** a row centres its switch on the label whether or not it has a
+    description; the two-row grid left a description-less switch 2px low.
 - **Contrast,** from `@primer/primitives` 11.10.0's themes:
 
   | Pair | Light | Dark | Floor |

@@ -1476,8 +1476,10 @@ removed) across 25 mounted split tables, none stale.
 New UI uses Tailwind CSS v4 utilities with a `tw:` prefix. Colors, radii, and type come
 from GitHub's Primer design tokens through
 [`entrypoints/content/ui/tailwind.css`](../entrypoints/content/ui/tailwind.css), so themes
-follow GitHub. Each feature's sheet sits beside its module and is imported with `?inline`,
-then mounted only on the pages that need it. The rules for writing styles are in
+follow GitHub. Each content-script feature's sheet sits beside its module and is imported
+with `?inline`, then mounted only on the pages that need it. The settings view's
+`popup/popup.css` is imported plainly from `popup/main.ts`, since the popup is gh-prism's
+own page. The rules for writing styles are in
 [`docs/agents/styling-rules.md`](agents/styling-rules.md).
 
 The sidebar, the diffstat's tooltips, the code owner details dialog, the classic page
