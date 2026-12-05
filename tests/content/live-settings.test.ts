@@ -1,18 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
-import { followSettings, mountWhileOn } from "@/entrypoints/content/live-settings";
-import { defineSwitch } from "@/utils/settings";
+import { followSettings, mountWhileOn } from "../../entrypoints/content/live-settings";
+import { defineSwitch } from "../../utils/settings";
 
 const standIn = defineSwitch({ key: "standIn", default: true, label: "Stand-in" });
 const other = defineSwitch({ key: "other", default: true, label: "Other" });
 
-/** Lets a storage write reach every watch, for asserting that nothing changed. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+type Mount = (signal: AbortSignal) => void;
+const mountMock = () => vi.fn<Mount>();
 
 /** The signal `mount`'s `call`th call got. */
-const mountSignal = (mount: ReturnType<typeof vi.fn>, call: number): AbortSignal => {
-  const signal: unknown = mount.mock.calls[call]?.[0];
-  if (!(signal instanceof AbortSignal)) throw new Error(`mount call ${call} had no signal`);
+const mountSignal = (mount: Mock<Mount>, call: number): AbortSignal => {
+  const signal = mount.mock.calls[call]?.[0];
+  if (!signal) throw new Error(`mount call ${call} had no signal`);
   return signal;
 };
 
@@ -89,7 +89,6 @@ describe("followSettings", () => {
 
     page.abort();
     await fakeBrowser.storage.sync.set({ standIn: false });
-    await settle();
 
     expect(live.standIn.on).toBe(true);
   });
@@ -99,21 +98,17 @@ describe("followSettings", () => {
     const live = await follow();
 
     await fakeBrowser.storage.sync.set({ standIn: false });
-    await settle();
 
     expect(live.standIn.on).toBe(true);
   });
 });
 
 describe("mountWhileOn", () => {
-  const turn = async (on: boolean) => {
-    await fakeBrowser.storage.sync.set({ standIn: on });
-    await settle();
-  };
+  const turn = (on: boolean) => fakeBrowser.storage.sync.set({ standIn: on });
 
   it("mounts at once while on", async () => {
     const live = await follow();
-    const mount = vi.fn();
+    const mount = mountMock();
 
     mountWhileOn(live.standIn, page.signal, mount);
 
@@ -124,7 +119,7 @@ describe("mountWhileOn", () => {
   it("mounts nothing while off, then mounts on turn-on", async () => {
     await fakeBrowser.storage.sync.set({ standIn: false });
     const live = await follow();
-    const mount = vi.fn();
+    const mount = mountMock();
 
     mountWhileOn(live.standIn, page.signal, mount);
     expect(mount).not.toHaveBeenCalled();
@@ -135,7 +130,7 @@ describe("mountWhileOn", () => {
 
   it("unmounts on turn-off and mounts afresh on turn-on", async () => {
     const live = await follow();
-    const mount = vi.fn();
+    const mount = mountMock();
     mountWhileOn(live.standIn, page.signal, mount);
     const first = mountSignal(mount, 0);
 
@@ -149,10 +144,35 @@ describe("mountWhileOn", () => {
     expect(second.aborted).toBe(false);
   });
 
+  it("reads the setting as off while a mount unmounts", async () => {
+    const live = await follow();
+    const seen: boolean[] = [];
+    mountWhileOn(live.standIn, page.signal, (signal) =>
+      signal.addEventListener("abort", () => seen.push(live.standIn.on)),
+    );
+
+    await turn(false);
+
+    expect(seen).toEqual([false]);
+  });
+
+  it("mounts again on turn-on after the first mount throws", async () => {
+    const live = await follow();
+    const mount = mountMock().mockImplementationOnce(() => {
+      throw new Error("first mount");
+    });
+
+    expect(() => mountWhileOn(live.standIn, page.signal, mount)).toThrow("first mount");
+    await turn(false);
+    await turn(true);
+
+    expect(mount).toHaveBeenCalledTimes(2);
+  });
+
   it("unmounts with the page and mounts nothing after", async () => {
     const live = await follow();
     const mounts = new AbortController();
-    const mount = vi.fn();
+    const mount = mountMock();
     mountWhileOn(live.standIn, mounts.signal, mount);
 
     mounts.abort();
@@ -166,7 +186,7 @@ describe("mountWhileOn", () => {
   it("mounts nothing given an aborted signal", async () => {
     await fakeBrowser.storage.sync.set({ standIn: false });
     const live = await follow();
-    const mount = vi.fn();
+    const mount = mountMock();
 
     mountWhileOn(live.standIn, AbortSignal.abort(), mount);
     await turn(true);
@@ -178,8 +198,8 @@ describe("mountWhileOn", () => {
     const live = await follow();
     const first = new AbortController();
     const second = new AbortController();
-    const mountFirst = vi.fn();
-    const mountSecond = vi.fn();
+    const mountFirst = mountMock();
+    const mountSecond = mountMock();
     mountWhileOn(live.standIn, first.signal, mountFirst);
     mountWhileOn(live.standIn, second.signal, mountSecond);
 

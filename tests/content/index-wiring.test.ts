@@ -1641,10 +1641,6 @@ describe("content script", () => {
       await afterMutations();
       const item = byId("gh-prism-wrap-lines");
       item.focus();
-      if (document.activeElement !== item) {
-        item.tabIndex = 0;
-        item.focus();
-      }
       expect(document.activeElement).toBe(item);
 
       document.documentElement.scrollTop = 300;

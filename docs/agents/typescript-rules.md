@@ -25,8 +25,11 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
   across updates.
 - **Define a setting the settings view shows with `defineSwitch`, as one entry in
   `SETTINGS` in [`utils/settings.ts`](../../utils/settings.ts), and mount a feature that
-  follows it through `mountWhileOn`.** A setting can turn a whole feature off, live in
-  every open tab. Its key never changes once released, as a preference's doesn't.
+  follows it through `mountWhileOn`, passing the `LiveSetting` from `main`'s batched
+  `followSettings` read.** `readSetting` reads a value of another shape as the default,
+  and `mountWhileOn` unmounts and remounts the feature live without touching the rest of
+  the page. Never rename a released key: `defineSwitch` takes no `version` or
+  `migrations`, so a new key resets every user's choice.
 - **List a new kind of stored data in
   [`README.md` § Permissions](../../README.md#permissions) in the same change.** The
   `storage` permission already exists, so that line is the only other change needed.

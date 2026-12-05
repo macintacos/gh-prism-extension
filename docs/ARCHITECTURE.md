@@ -260,12 +260,13 @@ change events drive the watch in every open GitHub tab, so a change in the setti
 reaches them all, with no extra permission.
 
 A feature follows a setting by mounting through `mountWhileOn(setting, signal, mount)`,
-where `signal` is the one the feature already tears down on: its page's, or its visit's.
-It mounts at once while the setting is on, and again each time the setting turns on, for
-as long as `signal` lasts. Each mount's signal joins `signal` with the setting's
-`whileOn`, so turning the setting off unmounts the feature the way GitHub replacing its
-page does. Nothing else on the page hears the change: every other feature keeps its nodes,
-and the page keeps its scroll position, open panels, and focus.
+with its entry from `main`'s `followSettings` result, where `signal` is the one the
+feature already tears down on: its page's, or its visit's. It mounts at once while the
+setting is on, and again each time the setting turns on, for as long as `signal` lasts.
+Each mount's signal joins `signal` with the setting's `whileOn`, so turning the setting
+off unmounts the feature the way GitHub replacing its page does. Nothing else on the page
+hears the change: every other feature keeps its nodes, and the page keeps its scroll
+position, open panels, and focus.
 
 ## The Conversation panel
 

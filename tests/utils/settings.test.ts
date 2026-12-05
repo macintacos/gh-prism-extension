@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
-import * as prefs from "@/utils/prefs";
+import * as prefs from "../../utils/prefs";
 import {
   defineSwitch,
   readSetting,
   SETTINGS,
   type SwitchSetting,
   settingValueOf,
-} from "@/utils/settings";
+} from "../../utils/settings";
 
 const standIn = defineSwitch({ key: "standIn", default: true, label: "Stand-in" });
 
@@ -29,14 +29,13 @@ describe("defineSwitch", () => {
 
 describe("settingValueOf", () => {
   it.each([true, false])("passes %s through", (saved) => {
-    expect(settingValueOf({ default: !saved }, saved)).toBe(saved);
+    expect(settingValueOf({ default: true }, saved)).toBe(saved);
   });
 
   it.each([["on"], ["false"], [1], [0], [null], [undefined], [{}]])(
     "reads %j as the default",
     (saved) => {
       expect(settingValueOf({ default: true }, saved)).toBe(true);
-      expect(settingValueOf({ default: false }, saved)).toBe(false);
     },
   );
 });
@@ -76,13 +75,6 @@ describe("SETTINGS", () => {
   const settings: readonly SwitchSetting[] = SETTINGS;
   const prefKeys: string[] = Object.values(prefs).flatMap((value) =>
     typeof value === "object" && value !== null && "key" in value ? [value.key] : [],
-  );
-
-  it.each(settings.map((setting) => [setting.key, setting] as const))(
-    "%s defaults to on",
-    (_key, setting) => {
-      expect(setting.default).toBe(true);
-    },
   );
 
   it("gives every setting its own key", () => {

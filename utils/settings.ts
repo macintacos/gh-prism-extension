@@ -11,11 +11,15 @@ import { storage, type WxtStorageItem } from "wxt/utils/storage";
 export interface SwitchSetting<K extends string = string> {
   /** Its storage key, under `sync:`; never a key a preference in `prefs.ts` uses. */
   readonly key: K;
-  /** On for every switch, so a new setting changes nothing for current users. */
-  readonly default: boolean;
+  /** A new setting starts on, so it changes nothing for current users. */
+  readonly default: true;
   readonly label: string;
   /** One line the view shows under the label. */
   readonly description?: string;
+  /**
+   * Write through it; read through `readSetting` or `followSettings`, since a stored value of
+   * another shape reads back as is.
+   */
   readonly item: WxtStorageItem<boolean, Record<string, unknown>>;
 }
 

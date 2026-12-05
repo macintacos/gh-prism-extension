@@ -42,8 +42,8 @@ export function mountWhileOn(
   if (signal.aborted) return;
   const run = () => mount(AbortSignal.any([signal, setting.whileOn]));
 
-  if (setting.on) run();
   setting.onTurnOn(run, signal);
+  if (setting.on) run();
 }
 
 async function followSetting(setting: SwitchSetting, signal: AbortSignal): Promise<LiveSetting> {
@@ -52,8 +52,8 @@ async function followSetting(setting: SwitchSetting, signal: AbortSignal): Promi
   // An abort event never replays, so a watch registered now would never stop.
   if (signal.aborted) return live;
 
-  // ponytail: a change landing between the read and the watch is missed until the next change, as
-  // with followOnboarding; watch first and skip a stale read if that ever bites.
+  // ponytail: a change landing between the read and the watch is missed until the next change;
+  // watch first and skip a stale read if that ever bites.
   const unwatch = setting.item.watch((saved) => live.set(settingValueOf(setting, saved)));
   signal.addEventListener("abort", unwatch, { once: true });
   return live;
@@ -61,29 +61,27 @@ async function followSetting(setting: SwitchSetting, signal: AbortSignal): Promi
 
 /** A live setting starting at `on`, changed only through its `set`. */
 function liveSettingOf(on: boolean): LiveSetting & { set(on: boolean): void } {
-  let current = on ? new AbortController() : undefined;
-  let whileOn = current?.signal ?? AbortSignal.abort();
+  let current = new AbortController();
+  if (!on) current.abort();
   const turnedOn = new EventTarget();
 
   return {
     get on() {
-      return current !== undefined;
+      return !current.signal.aborted;
     },
     get whileOn() {
-      return whileOn;
+      return current.signal;
     },
     onTurnOn(mount, signal) {
       turnedOn.addEventListener("on", mount, { signal });
     },
     set(next) {
-      if (next === (current !== undefined)) return;
+      if (next === !current.signal.aborted) return;
       if (next) {
         current = new AbortController();
-        whileOn = current.signal;
         turnedOn.dispatchEvent(new Event("on"));
       } else {
-        current?.abort();
-        current = undefined;
+        current.abort();
       }
     },
   };

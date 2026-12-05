@@ -129,7 +129,8 @@ export default defineContentScript({
       generatedOf: (diff) => readGeneratedPaths(document, diff),
     } satisfies IntentSources;
     const release = releaseOf(import.meta.env.WXT_RELEASE_NOTES, version);
-    // Read before watching, so a saved side, view, dismissal, or setting never shows its default first.
+    // Read before watching, so a saved side, view, dismissal, or setting never shows its
+    // default first.
     const [
       savedSide,
       savedDiffstat,
