@@ -1681,12 +1681,11 @@ describe("content script", () => {
             cancelable: true,
           }),
         );
-      const buttons = () => document.querySelectorAll(".gh-prism-conversation-button");
+      const conversationButtons = () => document.querySelectorAll(".gh-prism-conversation-button");
       const shownPanel = () => document.getElementById("gh-prism-conversation");
       const pinnedAttribute = () =>
         document.documentElement.getAttribute("data-gh-prism-conversation");
-      const turn = (conversationPanel: boolean) =>
-        fakeBrowser.storage.sync.set({ conversationPanel });
+      const turn = (on: boolean) => fakeBrowser.storage.sync.set({ conversationPanel: on });
 
       beforeEach(async () => {
         const actual = await vi.importActual<
@@ -1708,7 +1707,7 @@ describe("content script", () => {
         await afterMutations();
 
         expect(conversationPanel).not.toHaveBeenCalled();
-        expect(buttons()).toHaveLength(0);
+        expect(conversationButtons()).toHaveLength(0);
         expect(shownPanel()).toBeNull();
         expect(pressShiftBackslash()).toBe(false);
       });
@@ -1730,11 +1729,11 @@ describe("content script", () => {
         await afterMutations();
         expect(pinnedAttribute()).toBe("pinned");
         expect(html.style.getPropertyValue("--gh-prism-conversation-width")).not.toBe("");
-        expect(buttons()).toHaveLength(1);
+        expect(conversationButtons()).toHaveLength(1);
 
         await turn(false);
         await vi.waitFor(async () => {
-          expect(buttons()).toHaveLength(0);
+          expect(conversationButtons()).toHaveLength(0);
           expect(shownPanel()).toBeNull();
           expect(pinnedAttribute()).toBeNull();
           expect(html.style.getPropertyValue("--gh-prism-conversation-width")).toBe("");
@@ -1748,11 +1747,11 @@ describe("content script", () => {
 
         await turn(true);
         await vi.waitFor(() => {
-          expect(buttons()).toHaveLength(1);
-          expect(buttons()[0]?.getAttribute("aria-expanded")).toBe("true");
+          expect(conversationButtons()).toHaveLength(1);
+          expect(conversationButtons()[0]?.getAttribute("aria-expanded")).toBe("true");
           expect(pinnedAttribute()).toBe("pinned");
         });
-        (buttons()[0] as HTMLElement).click();
+        (conversationButtons()[0] as HTMLElement).click();
         expect(shownPanel()?.hidden).toBe(true);
       });
 
@@ -1788,17 +1787,17 @@ describe("content script", () => {
         await afterMutations();
         const owners = row().querySelector(":scope > .gh-prism-pr-owners");
         expect(owners).not.toBeNull();
-        expect(buttons()[0]?.nextElementSibling).toBe(owners);
+        expect(conversationButtons()[0]?.nextElementSibling).toBe(owners);
 
         await turn(false);
-        await vi.waitFor(() => expect(buttons()).toHaveLength(0));
+        await vi.waitFor(() => expect(conversationButtons()).toHaveLength(0));
         expect(owners?.isConnected).toBe(true);
         expect(row().firstElementChild).toBe(owners);
 
         await turn(true);
-        await vi.waitFor(() => expect(buttons()).toHaveLength(1));
-        expect(row().firstElementChild).toBe(buttons()[0]);
-        expect(buttons()[0]?.nextElementSibling).toBe(owners);
+        await vi.waitFor(() => expect(conversationButtons()).toHaveLength(1));
+        expect(row().firstElementChild).toBe(conversationButtons()[0]);
+        expect(conversationButtons()[0]?.nextElementSibling).toBe(owners);
       });
     });
   });
