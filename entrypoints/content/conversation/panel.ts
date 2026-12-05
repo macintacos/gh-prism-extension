@@ -51,6 +51,9 @@ export interface ConversationPanel {
   readonly name: PrPageName;
 }
 
+const BUTTON_CLASS = "gh-prism-conversation-button";
+/** Selects the toolbar's Conversation button. */
+export const CONVERSATION_BUTTON = `.${BUTTON_CLASS}`;
 const PANEL_ID = "gh-prism-conversation";
 const ORIGIN = "https://github.com";
 // The pinned column's width, read by panel.css's padding on <html>, which makes its room. The
@@ -693,14 +696,14 @@ export function showConversationButton(
 
   // Like "All commits" beside it.
   const button = shiftBackslashButton(doc, {
-    className: "gh-prism-conversation-button",
+    className: BUTTON_CLASS,
     label: panel.name,
     path: COMMENT_DISCUSSION,
   });
   button.addEventListener("click", () => panel.toggle());
 
   // A DOM clone of the toolbar, such as a restored snapshot, can carry an earlier button.
-  for (const stale of doc.querySelectorAll(".gh-prism-conversation-button")) stale.remove();
+  for (const stale of doc.querySelectorAll(CONVERSATION_BUTTON)) stale.remove();
   toolbar.prepend(button);
   panel.attach(button);
   signal.addEventListener("abort", () => button.remove());
