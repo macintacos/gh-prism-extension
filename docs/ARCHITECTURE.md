@@ -251,6 +251,16 @@ gh-prism version synced, as the default, and nothing writes it back. The choices
 reviewer makes on the page itself, such as the sidebar's side or Wrap lines, stay
 preferences in `utils/prefs.ts`.
 
+The settings view is the popup gh-prism's toolbar icon opens, in
+[`entrypoints/popup/`](../entrypoints/popup/): `index.html` is its page, `main.ts` its
+entry, `settings-view.ts` draws it, and `popup.css` styles it. `mountSettingsView` reads
+every setting before it draws, so each switch opens at its saved value. A flip writes
+through the setting's item at once. If the write fails, the view reads the saved value
+back, shows it, and says so in one sentence. The sheet takes Primer's published tokens
+from `@primer/primitives`, and the page's `<html>` sets `data-color-mode="auto"` with
+`data-light-theme="light"` and `data-dark-theme="dark"`, so the view follows the browser's
+light or dark preference.
+
 The content script reads every setting in the same `Promise.all` as the saved preferences,
 through `followSettings` in
 [`entrypoints/content/live-settings.ts`](../entrypoints/content/live-settings.ts), so no
@@ -1466,8 +1476,10 @@ removed) across 25 mounted split tables, none stale.
 New UI uses Tailwind CSS v4 utilities with a `tw:` prefix. Colors, radii, and type come
 from GitHub's Primer design tokens through
 [`entrypoints/content/ui/tailwind.css`](../entrypoints/content/ui/tailwind.css), so themes
-follow GitHub. Each feature's sheet sits beside its module and is imported with `?inline`,
-then mounted only on the pages that need it. The rules for writing styles are in
+follow GitHub. Each content-script feature's sheet sits beside its module and is imported
+with `?inline`, then mounted only on the pages that need it. The settings view's
+`popup/popup.css` is imported plainly from `popup/main.ts`, since the popup is gh-prism's
+own page. The rules for writing styles are in
 [`docs/agents/styling-rules.md`](agents/styling-rules.md).
 
 The sidebar, the diffstat's tooltips, the code owner details dialog, the classic page
@@ -1488,6 +1500,7 @@ entrypoints/
   structural-engine.ts   the structural engine's dedicated Worker script
   structural-offscreen/  Chrome only: the offscreen document that owns the engine's Worker and answers the service worker's relayed requests
   conversation-frame.content.ts  content script in the Conversation panel's frame
+  popup/                 the settings view, the toolbar icon's popup: its page, its entry, the view that draws and saves each switch, and its sheet
   content/
     index.ts             content script entry: wires the watchers, intent, and views
     live-settings.ts     each setting's live value in the tab, and mountWhileOn, which mounts a feature while its setting is on

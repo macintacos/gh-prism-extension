@@ -1,0 +1,79 @@
+/* No GitHub hooks: an extension page; every rule selects the popup's own markup. */
+@import "@primer/primitives/dist/css/functional/themes/light.css";
+@import "@primer/primitives/dist/css/functional/themes/dark.css";
+@import "@primer/primitives/dist/css/base/typography/typography.css";
+@import "@primer/primitives/dist/css/functional/typography/typography.css";
+@import "@primer/primitives/dist/css/base/size/size.css";
+@import "@primer/primitives/dist/css/functional/size/size.css";
+@import "@primer/primitives/dist/css/functional/size/border.css";
+@import "@primer/primitives/dist/css/functional/size/radius.css";
+@import "../content/ui/tailwind.css" prefix(tw);
+@import "../content/ui/mark.css";
+@source "./settings-view.ts";
+
+/* A fixed width, so the popup doesn't resize when the notice appears. */
+body {
+  width: 320px;
+  margin: 0;
+  background-color: var(--bgColor-default);
+  color: var(--fgColor-default);
+  font: var(--text-body-shorthand-medium);
+}
+
+/* The header sits at the popup's top edge, so the mark's tooltip opens below it. */
+.gh-prism-settings-header > .gh-prism-mark::after {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+.gh-prism-switch:focus-visible .gh-prism-switch-track {
+  outline: var(--focus-outline);
+  outline-color: var(--focus-outlineColor);
+  outline-offset: 2px;
+}
+
+/* Primer's small ToggleSwitch. Its own rest edges fall short of 3:1, so off takes the neutral
+   emphasis border. */
+.gh-prism-switch-track {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 40px;
+  height: 24px;
+  border: var(--borderWidth-thin) solid var(--borderColor-neutral-emphasis);
+  border-radius: var(--borderRadius-full);
+  background-color: var(--controlTrack-bgColor-rest);
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.gh-prism-switch-knob {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: var(--borderWidth-thin) solid var(--borderColor-neutral-emphasis);
+  border-radius: var(--borderRadius-full);
+  background-color: var(--controlKnob-bgColor-rest);
+  transition: transform 150ms ease-out;
+}
+
+.gh-prism-switch[aria-checked="true"] .gh-prism-switch-track {
+  border-color: var(--bgColor-accent-emphasis);
+  background-color: var(--bgColor-accent-emphasis);
+}
+
+.gh-prism-switch[aria-checked="true"] .gh-prism-switch-knob {
+  border-color: var(--controlKnob-borderColor-checked);
+  background-color: var(--controlKnob-bgColor-checked);
+  transform: translateX(16px); /* track width − track height */
+}
+
+::selection {
+  background-color: var(--selection-bgColor);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-switch-knob {
+    transition: none;
+  }
+}
