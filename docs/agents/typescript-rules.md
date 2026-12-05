@@ -23,6 +23,10 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
 - **Keep preferences in [`utils/prefs.ts`](../../utils/prefs.ts), and change a stored key
   or value only through the item's `version` and `migrations`.** Stored values persist
   across updates.
+- **Define a setting the settings view shows with `defineSwitch`, as one entry in
+  `SETTINGS` in [`utils/settings.ts`](../../utils/settings.ts), and mount a feature that
+  follows it through `mountWhileOn`.** A setting can turn a whole feature off, live in
+  every open tab. Its key never changes once released, as a preference's doesn't.
 - **List a new kind of stored data in
   [`README.md` § Permissions](../../README.md#permissions) in the same change.** The
   `storage` permission already exists, so that line is the only other change needed.

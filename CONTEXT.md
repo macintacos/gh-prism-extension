@@ -149,6 +149,13 @@ tree. _Avoid_: file tree, which is GitHub's
 
 **Side**: The edge the sidebar docks on, left or right. _Avoid_: position
 
+**Setting**: An on/off switch in gh-prism's settings view, such as one that turns a whole
+feature off. A feature that follows a setting mounts and unmounts on open pages as it
+changes. _Avoid_: option, preference
+
+**Preference**: A choice the reviewer makes on the page itself, which gh-prism remembers,
+such as the sidebar's side or Wrap lines. _Avoid_: setting
+
 **Slide**: The sidebar's animated move when it switches sides, collapses, or expands.
 _Avoid_: glide
 

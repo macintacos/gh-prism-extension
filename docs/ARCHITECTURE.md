@@ -239,6 +239,34 @@ request shows that breakout while its own read runs, so moving between Files cha
 header tab never flashes GitHub's total, and its own breakout replaces it once the read
 lands. A commit and a commit filter hold none.
 
+## Settings and the feature lifecycle
+
+[`utils/settings.ts`](../utils/settings.ts) defines the settings the settings view shows.
+Each is an on/off switch with a key, a default, a label, and an optional one-line
+description, defined once with `defineSwitch` and listed in `SETTINGS` in the order the
+view shows them. Each keeps its own item at `sync:<key>`, so a write never overwrites
+another setting. Every switch defaults to on, so a new setting changes nothing for current
+users. `settingValueOf` reads a stored value of any other shape, such as one another
+gh-prism version synced, as the default, and nothing writes it back. The choices a
+reviewer makes on the page itself, such as the sidebar's side or Wrap lines, stay
+preferences in `utils/prefs.ts`.
+
+The content script reads every setting in the same `Promise.all` as the saved preferences,
+through `followSettings` in
+[`entrypoints/content/live-settings.ts`](../entrypoints/content/live-settings.ts), so no
+page draws before each setting is known. `followSettings` keeps each setting's
+`LiveSetting` current through its item's `watch` until the content script ends. Storage
+change events drive the watch in every open GitHub tab, so a change in the settings view
+reaches them all, with no extra permission.
+
+A feature follows a setting by mounting through `mountWhileOn(setting, signal, mount)`,
+where `signal` is the one the feature already tears down on: its page's, or its visit's.
+It mounts at once while the setting is on, and again each time the setting turns on, for
+as long as `signal` lasts. Each mount's signal joins `signal` with the setting's
+`whileOn`, so turning the setting off unmounts the feature the way GitHub replacing its
+page does. Nothing else on the page hears the change: every other feature keeps its nodes,
+and the page keeps its scroll position, open panels, and focus.
+
 ## The Conversation panel
 
 On a pull request's Files changed tab,
@@ -1461,6 +1489,7 @@ entrypoints/
   conversation-frame.content.ts  content script in the Conversation panel's frame
   content/
     index.ts             content script entry: wires the watchers, intent, and views
+    live-settings.ts     each setting's live value in the tab, and mountWhileOn, which mounts a feature while its setting is on
     files-page.ts        every GitHub Files view selector; page kinds; the classic page; the header tabs' counter slot; a file header's lines-changed counts; the filter-options menu; the Reviewers lists' rows and code-owner shields; Conversation and Files changed comments' authors; a commit's message box and the row its message column joins; the toolbar row the Conversation button or a commit's message toggle starts; a diff's changed cells, its layout, and the layout gear; the diff settings menu and its Compact line height item
     commit/              a commit's message rendered as Markdown in GitHub's box's place, or in a resizable column beside the diffs, with its switch back to GitHub's box and the toolbar toggle that hides it; a conventional title's type label
     classic/             dialog on a pull request's classic Files changed page
@@ -1477,6 +1506,7 @@ utils/
   hunk-rules/            the docstring and inline-test rules, and the generator-marker scan; a head is line-scanned, or built from a head outline when one is given
   structural/            rebuilding a changed file's old text from its patch; the tree-sitter token-diff engine, its grammar table, and the rules that pair a named value and drop a diff's chance pairings; outlining a head file's multi-line comments, strings, and test blocks from a parse; mapping an engine's structural changes onto diff lines; the request shape a message carries, the runner that compiles the packaged WebAssembly, the one-at-a-time host, the engine Worker's message channel, Chrome's offscreen relay, the engine thread the host runs requests on, and the list of packaged files; building and caching a file's structural changes for the port; reading changed regions from hunks; the engine's default limits
   sections.ts            path rules for the five sections
+  settings.ts            the settings the settings view shows, each an on/off switch
   prefs.ts               saved preferences
   whats-new.ts           when the what's-new block shows
 tests/                   Vitest unit tests, mirroring the source tree
