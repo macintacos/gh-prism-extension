@@ -319,13 +319,6 @@ toggle, because a sibling moves and mutates nothing React renders. `side.css` an
 keycap over the toggle's end padding and gives it no pointer events. gh-prism also sets
 `aria-keyshortcuts` on GitHub's toggles, an attribute React doesn't own.
 
-In the narrow layout `dockSidebar` also puts `columnSeparator` on the Files overlay's
-inner edge: its start when the tree is docked right, its end when docked left. The
-separator is appended inside GitHub's dialog, so Primer's focus trap reaches it. It sets
-`--gh-prism-files-overlay-width` on `<html>`, which `side.css` reads in an unlayered rule
-from 768px up. The width holds between 256px and the window less 64px, Primer's cap, and
-saves as `filesOverlayWidth` in [`utils/prefs.ts`](../utils/prefs.ts).
-
 These close the overlay:
 
 - the toolbar button, its Shift+\, or the panel's ✕;
@@ -355,6 +348,15 @@ animates it from its old width with the Web Animations API, timed to the panel's
 in `panel.css`, so the panel and the page move as one. A view transition would snapshot
 the page and cross-fade it between two places, drawing GitHub's header and the diffs
 twice.
+
+The narrow layout's Files overlay, GitHub's own dialog, takes the same separator.
+`dockSidebar` puts `columnSeparator` on the Files overlay's inner edge: its start when the
+tree is docked right, its end when docked left. The separator is appended inside GitHub's
+dialog, so Primer's focus trap reaches it. It sets `--gh-prism-files-overlay-width` on the
+dialog, which `side.css` reads in an unlayered rule from 768px up, and the width is
+re-applied on the window's `resize` while the Files overlay is open. The width holds
+between 256px and the window less 64px, Primer's cap, and saves as `filesOverlayWidth` in
+[`utils/prefs.ts`](../utils/prefs.ts).
 
 A tab-wide `ConversationChoice` object carries whether the panel is open and pinned and
 its width, so a soft navigation to another pull request's Files changed opens the new

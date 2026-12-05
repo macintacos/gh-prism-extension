@@ -238,7 +238,9 @@ describe("content script", () => {
 
   it("saves the file tree overlay width the user picks", async () => {
     await run();
+
     docked()[0]?.saveOverlayWidth(700);
+
     await vi.waitFor(async () =>
       expect(await fakeBrowser.storage.local.get("filesOverlayWidth")).toEqual({
         filesOverlayWidth: 700,

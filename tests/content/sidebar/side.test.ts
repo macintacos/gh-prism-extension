@@ -269,8 +269,7 @@ describe("the narrow layout's file tree overlay", () => {
 
   const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
   const separators = () => document.querySelectorAll<HTMLElement>('[role="separator"]');
-  const overlayWidth = () =>
-    document.documentElement.style.getPropertyValue("--gh-prism-files-overlay-width");
+  const overlayWidth = () => dialog()?.style.getPropertyValue("--gh-prism-files-overlay-width");
   const delivered = () => new Promise((resolve) => setTimeout(resolve));
   const openOverlay = async () => {
     document.body.insertAdjacentHTML("afterbegin", overlayFixture);
@@ -279,9 +278,11 @@ describe("the narrow layout's file tree overlay", () => {
 
   it("puts a separator on the inner edge of the overlay docked right, at the chosen width", async () => {
     dock("right");
+
     await openOverlay();
-    const separator = dialog()?.lastElementChild;
-    expect(separator?.getAttribute("role")).toBe("separator");
+
+    const separator = separators()[0];
+    expect(separator && dialog()?.contains(separator)).toBe(true);
     expect(separator?.getAttribute("aria-label")).toBe("Resize file tree");
     expect(separator?.getAttribute("data-edge")).toBe("start");
     expect(separators()).toHaveLength(1);
@@ -290,22 +291,38 @@ describe("the narrow layout's file tree overlay", () => {
 
   it("puts the separator on the overlay's end edge docked left", async () => {
     dock("left");
+
     await openOverlay();
+
     expect(separators()[0]?.dataset.edge).toBe("end");
   });
 
   it("holds the overlay to the window less Primer's 64px gutter", async () => {
     dock("right", prPage, 1000);
+
     await openOverlay();
+
     expect(overlayWidth()).toBe("836px");
+  });
+
+  it("resizes the open overlay as the window widens", async () => {
+    dock("right", prPage, 1000);
+    await openOverlay();
+
+    setViewport({ width: 1200, height: 900 });
+    window.dispatchEvent(new Event("resize"));
+
+    expect(overlayWidth()).toBe("1000px");
   });
 
   it("widens the overlay docked right on ArrowLeft, keeping and saving the width", async () => {
     const { overlayWidth: choice, saveOverlayWidth } = dock("right");
     await openOverlay();
+
     separators()[0]?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
     );
+
     expect(overlayWidth()).toBe("643px");
     expect(choice.width).toBe(643);
     expect(saveOverlayWidth).toHaveBeenCalledWith(643);
@@ -314,25 +331,31 @@ describe("the narrow layout's file tree overlay", () => {
   it("keeps one separator in an overlay closed and opened again", async () => {
     dock("right");
     await openOverlay();
+
     document.getElementById("__primerPortalRoot__")?.remove();
     await delivered();
     await openOverlay();
+
+    const separator = separators()[0];
     expect(separators()).toHaveLength(1);
-    expect(dialog()?.lastElementChild).toBe(separators()[0]);
+    expect(separator && dialog()?.contains(separator)).toBe(true);
   });
 
-  it("takes the separator and the width away once the signal aborts", async () => {
+  it("takes the separator away once the signal aborts", async () => {
     dock("right");
     await openOverlay();
+
     controller.abort();
+
     expect(separators()).toHaveLength(0);
-    expect(overlayWidth()).toBe("");
   });
 
   it("leaves a commit page's overlay alone", async () => {
     document.body.innerHTML = COMMIT_TOOLBAR;
     dock("right", commitPage);
+
     await openOverlay();
+
     expect(separators()).toHaveLength(0);
   });
 });

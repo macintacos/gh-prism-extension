@@ -2571,6 +2571,49 @@ test("the narrow overlay shows the sections in place of GitHub's tree", async ({
   await expect(overlay(page).locator('ul[role="tree"]')).toBeHidden();
 });
 
+test("the narrow overlay resizes from its inner edge by mouse and keyboard, beside the page only", async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize(NARROW);
+  await serve(context, PR_URL, PR_BODY);
+  await page.goto(PR_URL);
+  // Stands in for Primer's flex backdrop, which the fixture lacks, so the dialog docks right.
+  await page.addStyleTag({ content: '[class*="prc-Dialog-Backdrop"] { display: flex; }' });
+  await openOverlay(page);
+  const dialog = page.locator('[class*="prc-Dialog-Dialog-"]:has(#pr-file-tree)');
+  const separator = page.getByRole("separator", { name: "Resize file tree" });
+  const box = await dialog.boundingBox();
+  if (!box) throw new Error("no dialog box");
+  const y = box.y + 200;
+  // Docked right, the target reaches outward over the backdrop, and leaves the tree's rows alone.
+  const hits = (offset: number) =>
+    dialog.evaluate(
+      (el, [dx, top]) => {
+        const point = el.getBoundingClientRect().left + dx;
+        return el.ownerDocument.elementFromPoint(point, top)?.getAttribute("role") ?? null;
+      },
+      [offset, y] as const,
+    );
+  expect(await hits(-10)).toBe("separator");
+  expect(await hits(8)).not.toBe("separator");
+
+  await page.mouse.move(box.x - 10, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 70, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toHaveCSS("width", "700px");
+  await expect(separator).toHaveAttribute("aria-valuenow", "700");
+
+  await separator.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog).toHaveCSS("width", "703px");
+  await expect(separator).toHaveAttribute("aria-valuenow", "703");
+
+  await page.setViewportSize({ width: 700, height: 720 });
+  await expect(separator).toBeHidden();
+});
+
 test("the narrow overlay opens from the chosen side", async ({ context, page }) => {
   await page.setViewportSize(NARROW);
   await serve(context, PR_URL, PR_BODY);

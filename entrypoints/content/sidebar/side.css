@@ -3,10 +3,10 @@
    [class*="toolbar__"], [class*="RegularTreeToggle"], [class*="MobileTreeToggle"],
    [class*="prc-Dialog-Backdrop"], [class*="prc-Dialog-Dialog-"], Dialog's 768px fullscreen
    breakpoint, Dialog's static position, its layered width and min-width rules, and its max-width
-   of the window less 64px, [class*="TreeToggle"], [data-component="Stack"], [aria-controls="diff_file_tree"],
-   #pr-file-tree, #diff_file_tree, #diff-content-parent, the filter row's pr-lg-3, a pull
-   request's diffComparisonViewer container (this sheet names a commit's), and PageLayout's
-   --region-order-pane-end custom property. */
+   of the window less 64px, [class*="TreeToggle"], [data-component="Stack"],
+   [aria-controls="diff_file_tree"], #pr-file-tree, #diff_file_tree, #diff-content-parent, the
+   filter row's pr-lg-3, a pull request's diffComparisonViewer container (this sheet names a
+   commit's), and PageLayout's --region-order-pane-end custom property. */
 @import "../ui/tailwind.css" prefix(tw);
 @import "../ui/keycap.css";
 @import "../ui/column-width.css";
@@ -87,10 +87,11 @@ section[class*="toolbar__"]:has([class*="MobileTreeToggle"]) .gh-prism-side-swit
   }
 }
 
-/* The overlay at the width its separator sets on <html>, and the separator's containing block.
+/* The overlay at the width its separator sets on the dialog, and the separator's containing block.
    Unlayered, so it outranks Primer's layered Dialog rules; narrower, Primer's fullscreen sheet
-   keeps its own size. */
-@media (min-width: 768px) {
+   keeps its own size. min-width: 0 drops Primer's 296px, so the separator's 256px pane minimum
+   bounds it. */
+@media (width >= 768px) {
   [class*="prc-Dialog-Dialog-"]:has(#pr-file-tree) {
     position: relative;
     width: var(--gh-prism-files-overlay-width);
@@ -98,7 +99,7 @@ section[class*="toolbar__"]:has([class*="MobileTreeToggle"]) .gh-prism-side-swit
   }
 }
 
-@media (max-width: 767px) {
+@media (width < 768px) {
   [class*="prc-Dialog-Dialog-"]:has(#pr-file-tree) > .gh-prism-column-separator {
     display: none;
   }

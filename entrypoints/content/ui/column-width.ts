@@ -32,12 +32,13 @@ export interface ColumnWidthChoice {
 }
 
 /**
- * Builds the separator for a column's inner edge, its end by default or its start. `size` sizes
- * the column to `choice.width` held to the window's bounds, through `onSize`, which sizes the
- * column to each width it takes. Dragging the separator, or its arrow keys, records the width in
- * `choice` and `saveWidth`s it: a drag once on release, a key at each press. On a `"start"` edge
- * a drag or key toward the start widens the column. `widest` overrides the column's upper bound.
- * The separator's rules are in `column-width.css`, which the column's sheet imports.
+ * Builds the separator for a column's inner edge: its end by default, or its start, where a drag
+ * or arrow key toward the start widens the column. It never sizes the column: `onSize` applies
+ * each width it picks, and `size` calls it with `choice.width` held to the window's bounds. The
+ * caller appends `separator` inside the column, which must be positioned. Dragging the separator,
+ * or its arrow keys, records the width in `choice` and `saveWidth`s it: a drag once on release, a
+ * key at each press. `widest` overrides the column's upper bound. The separator's rules are in
+ * `column-width.css`, which the column's sheet imports.
  */
 export function columnSeparator(
   doc: Document,

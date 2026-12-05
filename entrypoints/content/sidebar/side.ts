@@ -2,8 +2,9 @@
  * Docks the Files changed tab's file sidebar on the right or the left, with a switch beside
  * GitHub's file-tree toggle, glides the sidebar when it switches sides, collapses, or expands, and
  * makes the narrow layout's file tree overlay resizable. The stylesheet moves GitHub's own pane and
- * toggle, keyed on attributes on `<html>`: nothing React renders is moved or mutated. The narrow
- * layout's overlay, which GitHub mounts afresh on every open, gains a separator as its last child.
+ * toggle, keyed on attributes on `<html>`. Apart from a separator and a width property added to
+ * the narrow layout's overlay, which GitHub mounts afresh on every open, nothing React renders is
+ * moved or mutated.
  */
 
 import type { Side } from "@/utils/prefs";
@@ -31,7 +32,10 @@ export interface SideChoice {
   side: Side;
 }
 
-/** The tab's side choice for `dockSidebar` to apply, and how to persist a switch. */
+/**
+ * The tab's sidebar choices for `dockSidebar` to apply, the side and the Files overlay's width,
+ * and how to persist each.
+ */
 export interface SideOptions {
   readonly choice: SideChoice;
   /** Remembers a side the switch picked. */
@@ -177,44 +181,50 @@ const DIALOG_GUTTER = 64;
 
 /**
  * Puts a separator on the inner edge of each narrow-layout overlay of `page`'s tree as it opens,
- * until `signal` aborts. It sizes the overlay through `OVERLAY_WIDTH` on `<html>`, since React
- * owns the dialog.
+ * until `signal` aborts. It sizes the overlay through `OVERLAY_WIDTH` set inline on the dialog,
+ * on open and again whenever the window resizes while the overlay is open.
  */
 function resizeOverlay(
   page: FilesPage,
-  { choice, overlayWidth, saveOverlayWidth }: Omit<SideOptions, "save">,
+  {
+    choice,
+    overlayWidth,
+    saveOverlayWidth,
+  }: Pick<SideOptions, "choice" | "overlayWidth" | "saveOverlayWidth">,
   signal: AbortSignal,
 ): void {
   const doc = page.sidebar.ownerDocument;
-  const root = doc.documentElement;
+
   followOverlay(
     page,
     (overlay, closed) => {
       const dialog = overlayDialogOf(overlay);
       if (!dialog) return;
-      // ponytail: sized on open, drag, and key only; a window narrowed while the overlay is open
-      // keeps Primer's max-width cap but a stale aria-valuemax until the next drag or key.
+
       const { separator, size } = columnSeparator(doc, {
         choice: overlayWidth,
         saveWidth: saveOverlayWidth,
         label: "Resize file tree",
         edge: choice.side === "right" ? "start" : "end",
-        onSize: (width) => root.style.setProperty(OVERLAY_WIDTH, `${width}px`),
+        onSize: (width) => dialog.style.setProperty(OVERLAY_WIDTH, `${width}px`),
         widest: (viewport) => viewport - DIALOG_GUTTER,
       });
+
       size();
       dialog.append(separator);
+      doc.defaultView?.addEventListener("resize", size, { signal: closed });
       closed.addEventListener("abort", () => separator.remove());
     },
     { signal },
   );
-  signal.addEventListener("abort", () => root.style.removeProperty(OVERLAY_WIDTH));
 }
 
 /**
  * Docks the sidebar on `choice.side` and adds the switch just after GitHub's tree toggle, until
  * `signal` aborts. A click docks it on the other side, records that in `choice`, and `save`s it.
- * Without the toggle, GitHub's layout is left alone, since there's nowhere to switch it back.
+ * Without the toggle, GitHub's layout is left alone, since there's nowhere to switch it back. On a
+ * pull request it also puts a separator in each narrow-layout Files overlay, sized from
+ * `overlayWidth` and saved through `saveOverlayWidth`.
  */
 export function dockSidebar(
   page: FilesPage,

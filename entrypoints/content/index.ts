@@ -488,6 +488,20 @@ const saveSide = (picked: Side) =>
     .setValue(picked)
     .catch((error: unknown) => console.error("gh-prism: saving the sidebar side failed", error));
 
+/** The stored file tree overlay width, unchecked, or the default when storage won't read. */
+const readSavedFilesOverlayWidth = (): Promise<unknown> =>
+  filesOverlayWidth.getValue().catch((error: unknown) => {
+    console.error("gh-prism: reading the file tree overlay's width failed", error);
+    return filesOverlayWidth.fallback;
+  });
+
+const saveFilesOverlayWidth = (width: number) =>
+  filesOverlayWidth
+    .setValue(width)
+    .catch((error: unknown) =>
+      console.error("gh-prism: saving the file tree overlay's width failed", error),
+    );
+
 /** The stored diffstat view, unchecked, or the default when storage won't read. */
 const readSavedDiffstat = (): Promise<unknown> =>
   diffstatView.getValue().catch((error: unknown) => {
@@ -607,20 +621,6 @@ const savePinned = (pinned: boolean) =>
     .setValue(pinned)
     .catch((error: unknown) =>
       console.error("gh-prism: saving the Conversation panel's pin failed", error),
-    );
-
-/** The stored file tree overlay width, unchecked, or the default when storage won't read. */
-const readSavedFilesOverlayWidth = (): Promise<unknown> =>
-  filesOverlayWidth.getValue().catch((error: unknown) => {
-    console.error("gh-prism: reading the file tree overlay's width failed", error);
-    return filesOverlayWidth.fallback;
-  });
-
-const saveFilesOverlayWidth = (width: number) =>
-  filesOverlayWidth
-    .setValue(width)
-    .catch((error: unknown) =>
-      console.error("gh-prism: saving the file tree overlay's width failed", error),
     );
 
 const saveConversationWidth = (width: number) =>
