@@ -84,17 +84,17 @@ export interface PageKind {
    * a virtualized list's row. Only a pull request's, since a commit's regions have no id.
    */
   readonly hiddenDiffSelectors?: (anchor: string) => string;
-  /** The number cell and code cell GitHub draws for each empty side of a split row. */
+  /**
+   * The number cell and code cell GitHub draws for each empty side of a split row in GitHub's
+   * class markup. Read it through `emptySidesOf`, which shapes the data-cell markup's from the page.
+   */
   readonly emptySide: Readonly<Record<DiffSide, EmptySide>>;
 }
 
-/** The attributes of one empty cell GitHub draws, beside its role and tab index. */
+/** One empty cell GitHub draws: its class and every other attribute beside its role and tab index. */
 export interface EmptyCell {
   readonly className: string;
-  readonly valign?: string;
-  readonly style?: string;
-  /** Set in GitHub's data-cell markup, which names each empty cell's role and side. */
-  readonly diffSide?: "left" | "right";
+  readonly attributes?: Readonly<Record<string, string>>;
 }
 
 /** An empty side's number cell and code cell. */
@@ -104,8 +104,7 @@ const PR_EMPTY: EmptyCell = { className: "focusable-grid-cell empty-diff-line le
 
 const COMMIT_EMPTY: EmptyCell = {
   className: "focusable-grid-cell empty-diff-line left-side",
-  valign: "top",
-  style: "user-select: none; position: relative;",
+  attributes: { valign: "top", style: "user-select: none; position: relative;" },
 };
 
 // A diff list's entry holds its file's diff; nothing else in the list does.
@@ -1276,24 +1275,26 @@ export interface ChangedCell {
   readonly row: HTMLTableRowElement;
 }
 
-// The child combinator keeps hunk headers and a review thread's own markup out.
 // GitHub draws a diff line in global classes on a commit and in data-diff-* attributes on a pull
 // request; each role matches both, since a pull request can still serve the classes.
+// structural.css, wrap-lines.css, and click-to-comment.css spell these roles too; change them
+// together.
 const TEXT_CELL = 'td:is(.diff-text-cell, [data-diff-cell="text"])';
 const EMPTY_CELL = 'td:is(.empty-diff-line, [data-diff-cell="empty"])';
 const HUNK_CELL = 'td:is(.diff-hunk-cell, [data-diff-cell="hunk"])';
 
-/** Whether `table` has mounted lines, hunk headers aside. */
-export const holdsLines = (table: HTMLTableElement): boolean =>
-  table.querySelector(`td[data-line-anchor]:not(${HUNK_CELL})`) !== null;
-
 const LINE_ROW = 'tr:is(.diff-line-row, [class*="diffLineRow__"])';
+// The child combinator keeps hunk headers and a review thread's own markup out.
 const LINE_CODE = `${TEXT_CELL} > code`;
 // A context line's code carries neither class nor data-diff-type.
 const CHANGED =
   ':is(.addition, .deletion, [data-diff-type="addition"], [data-diff-type="deletion"])';
 const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 const CHANGED_CODE = `${LINE_CODE}${CHANGED}`;
+
+/** Whether `table` has mounted lines, hunk headers aside. */
+export const holdsLines = (table: HTMLTableElement): boolean =>
+  table.querySelector(`td[data-line-anchor]:not(${HUNK_CELL})`) !== null;
 
 // The side letter and line number ending a line anchor.
 const ANCHOR_END = /([LR])(\d+)$/;
@@ -1363,22 +1364,38 @@ export function sideCellsOf(
 }
 
 /** The page kind whose diffs hold `node`, or a pull request's when none does. */
-export const pageKindOf = (node: Element): PageKind =>
+const pageKindOf = (node: Element): PageKind =>
   PAGE_KINDS.find((kind) => node.closest(kind.diffs)) ?? prPage;
+
+// GitHub's own data-cell empty cell, by its CSS module's local name, which an unclassed filler
+// lacks.
+const GITHUB_EMPTY_CELL = 'td[data-diff-cell="empty"][class*="emptyDiffLine__"]';
 
 /**
  * The empty sides `row`'s table draws: its page kind's in GitHub's class markup, and in the
- * data-cell markup, cells shaped like the page's own empty cells.
+ * data-cell markup, cells with the class of a split table's own empty cells, its table's first.
  */
 export function emptySidesOf(row: HTMLTableRowElement): Readonly<Record<DiffSide, EmptySide>> {
   if (!row.querySelector("td[data-diff-cell]")) return pageKindOf(row).emptySide;
-  // ponytail: a page with no empty cell yet gives fillers no GitHub class; GitHub's sheet then
-  // leaves them unstyled. Read the class from GitHub's CSS module if that shows.
-  const className = row.ownerDocument.querySelector('td[data-diff-cell="empty"]')?.className ?? "";
-  const side = (diffSide: "left" | "right"): EmptySide => [
-    { className, diffSide },
-    { className, diffSide },
-  ];
+
+  // A Unified empty number cell also carries the number cell's class, so only split tables serve.
+  // ponytail: with no split table's empty cell on the page, fillers get no GitHub class and
+  // GitHub's sheet leaves them unstyled. Read the class from GitHub's CSS module if that shows.
+  const classOf = (table: Element | null) => table?.querySelector(GITHUB_EMPTY_CELL)?.className;
+  const className =
+    classOf(row.closest("table")) ??
+    diffTables(row.ownerDocument)
+      .filter(({ layout }) => layout === "split")
+      .map(({ table }) => classOf(table))
+      .find(Boolean) ??
+    "";
+  const side = (diffSide: "left" | "right"): EmptySide => {
+    const cell = {
+      className,
+      attributes: { "data-diff-cell": "empty", "data-diff-side": diffSide },
+    };
+    return [cell, cell];
+  };
   return { old: side("left"), new: side("right") };
 }
 
@@ -1387,24 +1404,19 @@ export function emptySidesOf(row: HTMLTableRowElement): Readonly<Record<DiffSide
  * or anchor.
  */
 export function fillerCells(doc: Document, shape: EmptySide, marker: string): SideCells {
-  const cell = ({ className, valign, style, diffSide }: EmptyCell) => {
+  const cell = ({ className, attributes }: EmptyCell) => {
     const td = doc.createElement("td");
     td.className = className;
     td.setAttribute("role", "gridcell");
     td.tabIndex = -1;
-    if (valign) td.setAttribute("valign", valign);
-    if (style) td.setAttribute("style", style);
-    if (diffSide) {
-      td.setAttribute("data-diff-cell", "empty");
-      td.setAttribute("data-diff-side", diffSide);
-    }
+    for (const [name, value] of Object.entries(attributes ?? {})) td.setAttribute(name, value);
     td.setAttribute(marker, "");
     return td;
   };
   return [cell(shape[0]), cell(shape[1])];
 }
 
-/** An empty diff row shaped like `like`, marked with `marker`. */
+/** An empty diff row with `like`'s class, marked with `marker`. */
 export function addedRow(like: HTMLTableRowElement, marker: string): HTMLTableRowElement {
   const row = like.ownerDocument.createElement("tr");
   row.className = like.className;

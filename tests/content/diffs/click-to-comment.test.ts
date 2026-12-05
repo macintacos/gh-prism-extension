@@ -57,7 +57,7 @@ describe("edgeStep", () => {
 describe.each([
   { markup: "class", split: prSplit, unified: prUnified },
   { markup: "data-cell", split: prSplitDataCells, unified: prUnifiedDataCells },
-])("clickToCommentItem ($markup markup)", ({ split, unified }) => {
+])("clickToCommentItem ($markup markup)", ({ markup, split, unified }) => {
   let controller: AbortController;
   let warn: ReturnType<typeof vi.spyOn>;
   /** Every element GitHub's stand-in "+" was clicked in, and every number cell pressed. */
@@ -280,8 +280,23 @@ describe.each([
   it.each([
     { name: "a pull request in Split", table: split, kind: "pr", anchor: `${SPLIT}R4` },
     { name: "a pull request in Unified", table: unified, kind: "pr", anchor: `${RENAME}L14` },
-    { name: "a commit in Split", table: commitSplit, kind: "commit", anchor: `${COMMIT}R135` },
-    { name: "a commit in Unified", table: commitUnified, kind: "commit", anchor: `${COMMIT}R135` },
+    // A commit has no data-cell markup, so its rows run once.
+    ...(markup === "class"
+      ? ([
+          {
+            name: "a commit in Split",
+            table: commitSplit,
+            kind: "commit",
+            anchor: `${COMMIT}R135`,
+          },
+          {
+            name: "a commit in Unified",
+            table: commitUnified,
+            kind: "commit",
+            anchor: `${COMMIT}R135`,
+          },
+        ] as const)
+      : []),
   ] as const)("a click on $name clicks only that line's +", async ({ table, kind, anchor }) => {
     standInGitHub();
     show(pageOf(table, kind));

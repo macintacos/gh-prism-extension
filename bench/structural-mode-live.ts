@@ -218,7 +218,8 @@ async function modeOn(page: Page): Promise<void> {
   }
   check("notices", wrongNotices === 0, `(${wrongNotices} wrong)`);
 
-  // A new tab: GitHub restores a tab's scroll on a revisit, and the scan above left this tab at the bottom.
+  // A new tab: a goto to a URL this tab already visited comes back at its old scroll, and
+  // the scan above left this tab at the bottom.
   const short = await page.context().newPage();
   await short.setViewportSize({ width: page.viewportSize()?.width ?? 1600, height: 300 });
   await load(short, mostFiles.url);

@@ -33,8 +33,19 @@ const MATCHES = [
 
 /** The pairing fixture and a Unified table in each of GitHub's two diff-line markups. */
 const MARKUPS = [
-  { markup: "class", pairing: pairingSplit, unified: prUnified },
-  { markup: "data-cell", pairing: pairingSplitDataCells, unified: prUnifiedDataCells },
+  {
+    markup: "class",
+    pairing: pairingSplit,
+    unified: prUnified,
+    filler: (_side: string) => ".empty-diff-line:not([data-diff-cell])",
+  },
+  {
+    markup: "data-cell",
+    pairing: pairingSplitDataCells,
+    unified: prUnifiedDataCells,
+    filler: (side: string) =>
+      `[class*="emptyDiffLine__"][data-diff-cell="empty"][data-diff-side="${side}"]:not(.empty-diff-line)`,
+  },
 ];
 
 /** A file whose text is `table`'s mounted changed lines, with `matches`. */
@@ -68,7 +79,7 @@ const cellOf = (table: HTMLTableElement, suffix: string) => {
   return cell;
 };
 
-describe.each(MARKUPS)("pairTable ($markup markup)", ({ pairing }) => {
+describe.each(MARKUPS)("pairTable ($markup markup)", ({ pairing, filler: fillerOn }) => {
   let snapshots: PairingSnapshots;
 
   beforeEach(() => {
@@ -144,19 +155,10 @@ describe.each(MARKUPS)("pairTable ($markup markup)", ({ pairing }) => {
     const githubRow = table.querySelector(
       'tr:is(.diff-line-row, [class*="diffLineRow__"])',
     )?.className;
-    const dataCells = table.querySelector("td[data-diff-cell]") !== null;
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
-    for (const filler of table.querySelectorAll<HTMLTableCellElement>(`[${FILLER_ATTR}]`)) {
-      const side = filler.cellIndex < 2 ? "left" : "right";
-      if (dataCells) {
-        expect(filler.getAttribute("data-diff-cell")).toBe("empty");
-        expect(filler.getAttribute("data-diff-side")).toBe(side);
-        expect(filler.classList.contains("empty-diff-line")).toBe(false);
-      } else {
-        expect(filler.classList.contains("empty-diff-line")).toBe(true);
-      }
-    }
+    for (const filler of table.querySelectorAll<HTMLTableCellElement>(`[${FILLER_ATTR}]`))
+      expect(filler.matches(fillerOn(filler.cellIndex < 2 ? "left" : "right"))).toBe(true);
     for (const row of table.querySelectorAll(`tr[${ADDED_ROW_ATTR}]`))
       expect(row.className).toBe(githubRow);
   });

@@ -5454,27 +5454,24 @@ test("the Conversation panel's sidebar control scrolls to a sidebar below the ti
 type DiffKind = "pr" | "pr-data-cells" | "commit";
 type Layout = "unified" | "split";
 
-const LAYOUT_PAGES = {
-  pr: {
-    url: PR_URL,
-    toolbar: readFixture("files-page-toolbar.html").replace(
-      'aria-haspopup="true" aria-expanded="true"',
-      'aria-haspopup="true" aria-expanded="false"',
-    ),
-    menu: readFixture("layout-menu-pr.html"),
-    tables: {
-      // Changes both sides, so its three columns can only be Unified.
-      unified: readFixture("files-page-diff-rename.html"),
-      split: readFixture("files-page-diff-split.html"),
-    },
+const PR_LAYOUT_PAGE = {
+  url: PR_URL,
+  toolbar: readFixture("files-page-toolbar.html").replace(
+    'aria-haspopup="true" aria-expanded="true"',
+    'aria-haspopup="true" aria-expanded="false"',
+  ),
+  menu: readFixture("layout-menu-pr.html"),
+  tables: {
+    // Changes both sides, so its three columns can only be Unified.
+    unified: readFixture("files-page-diff-rename.html"),
+    split: readFixture("files-page-diff-split.html"),
   },
+};
+
+const LAYOUT_PAGES = {
+  pr: PR_LAYOUT_PAGE,
   "pr-data-cells": {
-    url: PR_URL,
-    toolbar: readFixture("files-page-toolbar.html").replace(
-      'aria-haspopup="true" aria-expanded="true"',
-      'aria-haspopup="true" aria-expanded="false"',
-    ),
-    menu: readFixture("layout-menu-pr.html"),
+    ...PR_LAYOUT_PAGE,
     tables: {
       unified: readFixture("files-page-diff-rename-data-cells.html"),
       split: readFixture("files-page-diff-split-data-cells.html"),

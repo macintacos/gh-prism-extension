@@ -18,16 +18,18 @@ import { installLayoutMenu } from "../../fixtures/layout-menu";
 import commitMenu from "../../fixtures/layout-menu-commit.html?raw";
 import prMenu from "../../fixtures/layout-menu-pr.html?raw";
 
+const PR = {
+  load: loadFixture,
+  toolbar: prToolbar,
+  menu: prMenu,
+  unified: prUnified,
+  split: prSplit,
+};
+
 const KINDS = {
-  pr: { load: loadFixture, toolbar: prToolbar, menu: prMenu, unified: prUnified, split: prSplit },
-  /** A pull request whose diff tables use GitHub's data-diff-* markup. */
-  "pr-data-cells": {
-    load: loadFixture,
-    toolbar: prToolbar,
-    menu: prMenu,
-    unified: prUnifiedDataCells,
-    split: prSplitDataCells,
-  },
+  pr: PR,
+  /** A pull request whose diff tables use GitHub's data-cell markup. */
+  "pr-data-cells": { ...PR, unified: prUnifiedDataCells, split: prSplitDataCells },
   commit: {
     load: loadCommitFixture,
     toolbar: commitToolbar,

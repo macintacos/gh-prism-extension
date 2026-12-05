@@ -25,6 +25,11 @@ changed tab's header, so gh-prism shows the diffstat there. _Avoid_: other tab
 **Page kind**: Which Files view shows the diff: a pull request's Files changed tab or a
 commit's page. _Avoid_: page type, view type
 
+**Diff-line markup**: How GitHub draws a diff table's rows: the **class markup** (global
+classes such as `td.diff-text-cell`; commit pages) or the **data-cell markup** (hashed
+classes and `data-diff-*` attributes; signed-in pull requests). Not a page kind: one pull
+request can serve either. _Avoid_: new markup, React markup, data-diff markup
+
 **Visit**: One stay on a Files view's address, or on one pull request's header tabs.
 Changing the address ends it, except a move between those header tabs; changing only the
 hash never does.

@@ -245,55 +245,65 @@ test("on a commit's unified view, every line shifts by the same scroll once it p
   expect(new Set(shifts)).toEqual(new Set([200]));
 });
 
+test("Wrap lines is a checked item in the gh-prism group that Space unchecks from the keyboard", async ({
+  context,
+  page,
+}) => {
+  await openPage(context, page, MARKUPS["class markup"]);
+  await gear(page).click();
+  await expect(page.locator("#__primerPortalRoot__ :focus")).toHaveCount(1);
+  const items = await page.locator('#__primerPortalRoot__ [role^="menuitem"]').count();
+
+  const onWrap = () => wrapItem(page).evaluate((item) => item === document.activeElement);
+  for (let n = 0; n < items && !(await onWrap()); n++) await page.keyboard.press("ArrowDown");
+
+  await expect(wrapItem(page)).toBeFocused();
+  await expect(wrapItem(page)).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("group", { name: "gh-prism" }).locator(wrapItem(page))).toHaveCount(
+    1,
+  );
+
+  await page.keyboard.press(" ");
+
+  await expect(wrapItem(page)).toHaveCount(0);
+  await expect(gear(page)).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-gh-prism-wrap", "off");
+});
+
+test("Wrap lines sits after a divider in a group whose heading shows gh-prism's glyph", async ({
+  context,
+  page,
+}) => {
+  await openPage(context, page, MARKUPS["class markup"]);
+
+  await gear(page).click();
+
+  const item = page.getByRole("menuitemcheckbox", { name: "Wrap lines", exact: true });
+  await expect(item).toHaveCount(1);
+  await expect(item.locator('[data-component="ActionList.TrailingVisual"]')).toHaveCount(0);
+  const group = page.locator(
+    '[data-component="ActionList.Group"]:has(> ul[aria-label="gh-prism"])',
+  );
+  await expect(group.locator('[data-component="GroupHeadingWrap"] svg')).toBeVisible();
+  expect(
+    await group.evaluate((el) =>
+      el.previousElementSibling?.matches('[data-component="ActionList.Divider"]'),
+    ),
+  ).toBe(true);
+});
+
+test("toggling Wrap lines never saves GitHub's diff settings", async ({ context, page }) => {
+  const diffviews = await openPage(context, page, MARKUPS["class markup"]);
+
+  await unwrap(page);
+  await toggleWrap(page);
+  await expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-wrap");
+
+  expect(diffviews).toEqual([]);
+});
+
 for (const [markup, tables] of Object.entries(MARKUPS))
   test.describe(markup, () => {
-    test("Wrap lines is a checked item in the gh-prism group that Space unchecks from the keyboard", async ({
-      context,
-      page,
-    }) => {
-      await openPage(context, page, tables);
-      await gear(page).click();
-      await expect(page.locator("#__primerPortalRoot__ :focus")).toHaveCount(1);
-      const items = await page.locator('#__primerPortalRoot__ [role^="menuitem"]').count();
-
-      const onWrap = () => wrapItem(page).evaluate((item) => item === document.activeElement);
-      for (let n = 0; n < items && !(await onWrap()); n++) await page.keyboard.press("ArrowDown");
-
-      await expect(wrapItem(page)).toBeFocused();
-      await expect(wrapItem(page)).toHaveAttribute("aria-checked", "true");
-      await expect(
-        page.getByRole("group", { name: "gh-prism" }).locator(wrapItem(page)),
-      ).toHaveCount(1);
-
-      await page.keyboard.press(" ");
-
-      await expect(wrapItem(page)).toHaveCount(0);
-      await expect(gear(page)).toBeFocused();
-      await expect(page.locator("html")).toHaveAttribute("data-gh-prism-wrap", "off");
-    });
-
-    test("Wrap lines sits after a divider in a group whose heading shows gh-prism's glyph", async ({
-      context,
-      page,
-    }) => {
-      await openPage(context, page, tables);
-
-      await gear(page).click();
-
-      const item = page.getByRole("menuitemcheckbox", { name: "Wrap lines", exact: true });
-      await expect(item).toHaveCount(1);
-      await expect(item.locator('[data-component="ActionList.TrailingVisual"]')).toHaveCount(0);
-      const group = page.locator(
-        '[data-component="ActionList.Group"]:has(> ul[aria-label="gh-prism"])',
-      );
-      await expect(group.locator('[data-component="GroupHeadingWrap"] svg')).toBeVisible();
-      expect(
-        await group.evaluate((el) =>
-          el.previousElementSibling?.matches('[data-component="ActionList.Divider"]'),
-        ),
-      ).toBe(true);
-    });
-
     test("unchecking Wrap lines keeps every code line on one row, and an overflowing file scrolls sideways", async ({
       context,
       page,
@@ -506,16 +516,6 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       await expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-wrap");
       expect(new Set(await whiteSpaces(page))).toEqual(new Set(["normal"]));
       expect(Math.max(...(await scrollRanges(page)))).toBeLessThanOrEqual(0);
-    });
-
-    test("toggling Wrap lines never saves GitHub's diff settings", async ({ context, page }) => {
-      const diffviews = await openPage(context, page, tables);
-
-      await unwrap(page);
-      await toggleWrap(page);
-      await expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-wrap");
-
-      expect(diffviews).toEqual([]);
     });
 
     test("Structural's marked lines stay as wide as their text and shift with their row while unwrapped", async ({

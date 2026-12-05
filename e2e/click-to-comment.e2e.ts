@@ -19,19 +19,20 @@ const PLUS = 'button[aria-label="Add comment"]';
 const readFixture = (name: string) =>
   readFileSync(join(import.meta.dirname, "../tests/fixtures", name), "utf8");
 
-const PAGES = {
-  pr: {
-    url: PR_URL,
-    menu: readFixture("layout-menu-pr.html"),
-    tables: {
-      // Changes both sides, so its three columns can only be Unified.
-      unified: readFixture("files-page-diff-rename.html"),
-      split: readFixture("files-page-diff-split.html"),
-    },
+const PR_PAGE = {
+  url: PR_URL,
+  menu: readFixture("layout-menu-pr.html"),
+  tables: {
+    // Changes both sides, so its three columns can only be Unified.
+    unified: readFixture("files-page-diff-rename.html"),
+    split: readFixture("files-page-diff-split.html"),
   },
+} as const;
+
+const PAGES = {
+  pr: PR_PAGE,
   "pr (data cells)": {
-    url: PR_URL,
-    menu: readFixture("layout-menu-pr.html"),
+    ...PR_PAGE,
     tables: {
       unified: readFixture("files-page-diff-rename-data-cells.html"),
       split: readFixture("files-page-diff-split-data-cells.html"),
@@ -53,7 +54,7 @@ const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 
 /**
  * The fixture loads no GitHub sheet, so this stands in for the rules that fit a table to its file
- * and position a code cell and the "+" it hangs (a data-cell capture holds one), and for its
+ * and position a code cell and the "+" it hangs (the engine.rs data-cell twins carry the "+" GitHub left on R22), and for its
  * smooth-scrolling `html`.
  */
 const FIT_TABLES =
@@ -219,32 +220,32 @@ test("a click on a commit's line opens GitHub's box on that line", async ({ cont
   await expect.poll(() => opens(page)).toEqual([expect.stringMatching(/^plus 0:R135$/)]);
 });
 
+test("the gh-prism group offers click to comment unchecked after Wrap lines, and Space checks it for good", async ({
+  context,
+  page,
+}) => {
+  await openPage(context, page, "pr");
+  await gear(page).click();
+
+  const group = page.getByRole("group", { name: "gh-prism" });
+  await expect(group.getByRole("menuitemcheckbox")).toHaveText([
+    /Wrap lines/,
+    new RegExp(ITEM),
+    /Mark files viewed when collapsed/,
+  ]);
+  await expect(item(page)).toContainText("Hold Shift to select text");
+  await expect(item(page)).toHaveAttribute("aria-checked", "false");
+  await item(page).focus();
+  await page.keyboard.press(" ");
+
+  await expect(page.locator("html")).toHaveAttribute("data-gh-prism-click-comment");
+  await page.reload();
+  await settle(page);
+  await expect(page.locator("html")).toHaveAttribute("data-gh-prism-click-comment");
+});
+
 for (const kind of PR_KINDS)
   test.describe(kind, () => {
-    test("the gh-prism group offers click to comment unchecked after Wrap lines, and Space checks it for good", async ({
-      context,
-      page,
-    }) => {
-      await openPage(context, page, kind);
-      await gear(page).click();
-
-      const group = page.getByRole("group", { name: "gh-prism" });
-      await expect(group.getByRole("menuitemcheckbox")).toHaveText([
-        /Wrap lines/,
-        new RegExp(ITEM),
-        /Mark files viewed when collapsed/,
-      ]);
-      await expect(item(page)).toContainText("Hold Shift to select text");
-      await expect(item(page)).toHaveAttribute("aria-checked", "false");
-      await item(page).focus();
-      await page.keyboard.press(" ");
-
-      await expect(page.locator("html")).toHaveAttribute("data-gh-prism-click-comment");
-      await page.reload();
-      await settle(page);
-      await expect(page.locator("html")).toHaveAttribute("data-gh-prism-click-comment");
-    });
-
     test("a click on a line's code opens GitHub's box on that line", async ({ context, page }) => {
       await openPage(context, page, kind);
       await turnOn(page);

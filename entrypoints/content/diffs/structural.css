@@ -1,11 +1,12 @@
-/* GitHub hooks, each in its class form and its data-cell form: a split row's td by position (old
-   number, old code, new number, new code), td.empty-diff-line or td[data-diff-cell="empty"],
-   td[data-selected="true"], code.addition and code.deletion or code[data-diff-type="addition"]
-   and "deletion" over .diff-text-inner or [data-diff-text-inner], GitHub's word marks
-   (.diff-text-cell .syntax-highlighted-line.addition .x and .deletion .x at (0,4,0), and
-   .syntaxHighlightedLine__…[data-diff-type] .x at (0,3,0)), the .pl-* syntax classes and their
-   --color-prettylights-syntax-* variables, the --diffBlob-* variables, and --bgColor-default.
-   Keep in sync with files-page.ts's role constants. structural.ts writes
+/* GitHub hooks, each diff-line role in its class form and its data-cell form: a split row's td
+   by position (old number, old code, new number, new code), td.empty-diff-line or
+   td[data-diff-cell="empty"], td[data-selected="true"], code.addition and
+   code.deletion or code[data-diff-type="addition"] and "deletion" over .diff-text-inner or
+   [data-diff-text-inner], GitHub's word marks (.diff-text-cell
+   .syntax-highlighted-line.addition .x and .deletion .x at (0,4,0), and
+   .syntaxHighlightedLine__…[data-diff-type] .x at (0,3,0)), the .pl-* syntax classes and
+   their --color-prettylights-syntax-* variables, the --diffBlob-* variables, and
+   --bgColor-default. Keep in sync with files-page.ts's role constants. structural.ts writes
    data-gh-prism-structural on a painted table, data-gh-prism-quiet on a quiet row,
    data-gh-prism-part on a row with a marked line, and data-gh-prism-marks with the
    --gh-prism-marks mask on a marked line's text inner. */

@@ -114,6 +114,7 @@ import prRenameDataCells from "../fixtures/files-page-diff-rename-data-cells.htm
 import prSplit from "../fixtures/files-page-diff-split.html?raw";
 import prSplitDataCells from "../fixtures/files-page-diff-split-data-cells.html?raw";
 import prUnified from "../fixtures/files-page-diff-unified.html?raw";
+import pairingSplitDataCells from "../fixtures/files-page-pairing-split-data-cells.html?raw";
 import prToolbar from "../fixtures/files-page-toolbar.html?raw";
 import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
 import prLayoutMenu from "../fixtures/layout-menu-pr.html?raw";
@@ -2012,8 +2013,10 @@ describe("diff lines", () => {
       ({ html }) => {
         document.body.innerHTML = html;
         const code = cell(`${SPLIT}R4`);
-        const [, filler] = fillerCells(document, prPage.emptySide.new, "data-x");
-        code.closest("tr")?.append(filler);
+        const row = code.closest("tr");
+        if (!row) throw new Error("no row");
+        const [, filler] = fillerCells(document, emptySidesOf(row).new, "data-x");
+        row.append(filler);
         const thread = document.createElement("div");
         thread.innerHTML = '<div data-testid="review-thread"><p>a comment</p></div>';
         code.append(thread);
@@ -2101,7 +2104,7 @@ describe("diff lines", () => {
       document.body.innerHTML = html;
       const start = lineOf(cell(`${SPLIT}R2`, 1));
       const end = cell(`${SPLIT}R3`, 1).closest("tr") as HTMLTableRowElement;
-      const [numberCell, filler] = fillerCells(document, prPage.emptySide.new, "data-x");
+      const [numberCell, filler] = fillerCells(document, emptySidesOf(end).new, "data-x");
       end.cells[2]?.replaceWith(numberCell);
       end.cells[3]?.replaceWith(filler);
 
@@ -2154,11 +2157,39 @@ describe("emptySidesOf", () => {
       ["old", "left"],
       ["new", "right"],
     ] as const) {
-      expect(sides[side]).toEqual([
-        { className: github, diffSide },
-        { className: github, diffSide },
-      ]);
+      const cell = {
+        className: github,
+        attributes: { "data-diff-cell": "empty", "data-diff-side": diffSide },
+      };
+      expect(sides[side]).toEqual([cell, cell]);
     }
+  });
+
+  it("reads the class from the row's own split table before a Unified table above it", () => {
+    document.body.innerHTML = prRenameDataCells + pairingSplitDataCells;
+    const table = [...document.querySelectorAll("table")].at(-1);
+    const row = table?.querySelector<HTMLTableRowElement>('tr[class*="diffLineRow__"]');
+    const own = table?.querySelector('td[data-diff-cell="empty"]')?.className;
+    if (!row || !own) throw new Error("no pairing row or empty cell");
+
+    const sides = emptySidesOf(row);
+
+    expect([...sides.old, ...sides.new].map((cell) => cell.className)).toEqual([
+      own,
+      own,
+      own,
+      own,
+    ]);
+  });
+
+  it("never copies a classless filler sitting first in the document", () => {
+    const row = firstLineRow(prSplitDataCells);
+    const github = document.querySelector('td[data-diff-cell="empty"]')?.className;
+    const filler = document.createElement("td");
+    filler.setAttribute("data-diff-cell", "empty");
+    row.prepend(filler);
+
+    expect(emptySidesOf(row).new[0].className).toBe(github);
   });
 
   it("can give both filler cells one class: GitHub draws every data-cell empty cell alike", () => {
