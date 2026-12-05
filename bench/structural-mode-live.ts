@@ -220,11 +220,11 @@ async function modeOn(page: Page): Promise<void> {
 
   // A new tab: a goto to a URL this tab already visited comes back at its old scroll, and
   // the scan above left this tab at the bottom.
-  const short = await page.context().newPage();
-  await short.setViewportSize({ width: page.viewportSize()?.width ?? 1600, height: 300 });
-  await load(short, mostFiles.url);
-  const fold = await belowFold(short);
-  await short.close();
+  const shortTab = await page.context().newPage();
+  await shortTab.setViewportSize({ width: page.viewportSize()?.width ?? 1600, height: 300 });
+  await load(shortTab, mostFiles.url);
+  const fold = await belowFold(shortTab);
+  await shortTab.close();
   check(
     `unscrolled ${mostFiles.url}`,
     fold.below > 0 && fold.painted === 0,
