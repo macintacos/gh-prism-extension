@@ -131,6 +131,67 @@ test("the code owners switch takes the code owners button off an open Files view
   await expect(button).toBeVisible();
 });
 
+/** The file-tree toggle's and the Conversation button's widths, to 0.01 px. */
+function controlWidths(page: Page) {
+  return page.evaluate(() =>
+    ['[class*="RegularTreeToggle"]', ".gh-prism-conversation-button"].map((selector) => {
+      const width = document.querySelector(selector)?.getBoundingClientRect().width ?? Number.NaN;
+      return Math.round(width * 100) / 100;
+    }),
+  );
+}
+
+test("the keycap hints switch hides every keycap on open and new Files views, leaving each control at its touch-screen width", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+  await context.route("https://github.com/**", (route) => route.fulfill({ status: 404 }));
+  await context.route(PR_URL, (route) =>
+    route.fulfill({ contentType: "text/html", body: PR_BODY }),
+  );
+  const keys = page.locator(".gh-prism-key");
+  const treeKey = page.locator(".gh-prism-tree-key");
+  await page.goto(PR_URL);
+  await expect(treeKey).toBeVisible();
+  const restWidths = await controlWidths(page);
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await expect(treeKey).toBeHidden();
+  for (const key of await keys.all()) await expect(key).toBeHidden();
+  const touchWidths = await controlWidths(page);
+  for (const [i, width] of touchWidths.entries()) expect(width).toBeLessThan(restWidths[i] ?? 0);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await expect(treeKey).toBeVisible();
+
+  const popup = await context.newPage();
+  await popup.goto(await popupUrlOf(context));
+  const toggle = popup.getByRole("switch", { name: "Keycap hints" });
+  await toggle.click();
+
+  await expect(toggle).not.toBeChecked();
+  await expect(treeKey).toBeHidden();
+  for (const key of await keys.all()) await expect(key).toBeHidden();
+  expect(await controlWidths(page)).toEqual(touchWidths);
+  await expect(page.locator('[class*="RegularTreeToggle"]')).toHaveAttribute(
+    "aria-keyshortcuts",
+    "\\",
+  );
+
+  const fresh = await context.newPage();
+  await fresh.goto(PR_URL);
+  await expect(fresh.locator(".gh-prism-tree-key")).toHaveCount(1);
+  await expect(fresh.locator(".gh-prism-tree-key")).toBeHidden();
+
+  await toggle.click();
+
+  await expect(toggle).toBeChecked();
+  await expect(treeKey).toBeVisible();
+  expect(await controlWidths(page)).toEqual(restWidths);
+});
+
 /**
  * Flips the "gh-prism on GitHub" switch in the settings view and accepts its reload offer,
  * resolving once `pr` reloads.
