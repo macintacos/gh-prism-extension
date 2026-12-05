@@ -107,7 +107,8 @@ them (`N/M`).
 
 ### Lines changed by section
 
-The lines-changed count in the header splits into one count per section.
+The lines-changed count in the header splits into one count per section. The Lines changed
+by section switch in gh-prism's settings turns these counts off and leaves GitHub's own.
 
 - It shows on Files changed and commit pages, and on a pull request's Conversation,
   Commits, and Checks tabs.
@@ -331,7 +332,8 @@ It also uses the browser's extension storage. When Chrome sync or Firefox Sync i
 syncs these to your other computers:
 
 - Which side the sidebar is on.
-- Whether the header shows lines changed by section or GitHub's total.
+- Whether lines changed by section is on, and whether the header shows it or GitHub's
+  total.
 - Whether a commit's message shows as Markdown or plain text.
 - Whether the Conversation panel is on, whether it's pinned, and whether it's open.
 - Whether you hid the commit message.
