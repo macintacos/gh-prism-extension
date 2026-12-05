@@ -337,9 +337,9 @@ other switch in the settings view is `aria-disabled="true"`, not natively `disab
 it stays in the tab order and a screen reader still hears its saved value. It keeps that
 value's `aria-checked` and On/Off text, and a click neither flips nor saves it. Its row's
 label, description, and On/Off text take `--fgColor-disabled`. The track takes
-`--controlTrack-bgColor-disabled` for its fill and edge, the knob
-`--controlKnob-bgColor-disabled` and `--controlKnob-borderColor-disabled`, and the cursor
-is `not-allowed`.
+`--controlTrack-bgColor-disabled` for its fill and `--controlTrack-borderColor-disabled`
+for its edge, the knob `--controlKnob-bgColor-disabled` and
+`--controlKnob-borderColor-disabled`, and the cursor is `not-allowed`.
 
 ## Tags
 
@@ -703,7 +703,10 @@ A call to act, such as "Sign in" or "Start reviewing", is Primer's medium primar
 Three modules copy its classes by hand, `entrypoints/content/classic/notice.ts`
 (`PRIMARY`), `entrypoints/content/sidebar/onboarding.ts`, and
 `entrypoints/popup/settings-view.ts` (`PRIMARY`, with the default Button's `BUTTON`); a
-change to one is a change to all three.
+change to one is a change to all three. `notice.ts`'s copy is the `<a>` form, which
+already shows a pointer cursor and inherits the page font. The settings view's copy is the
+`<button>` form: the popup's stylesheet does not reset the browser's button styles, so it
+adds `cursor-pointer` and `[font-family:inherit]`.
 
 ## Menu items
 

@@ -114,7 +114,7 @@ test("turning gh-prism off in the settings view leaves a reloaded pull request w
   await expect(pr.locator(".gh-prism-sections")).toBeVisible();
 
   await flipAndReload(popup, pr);
-  // Nothing marks gh-prism's absence, so wait as long as it needs to draw.
+  // No event marks gh-prism's absence; on a routed page its head sheets mount well within a second.
   await pr.waitForTimeout(1_000);
   await expect(pr.locator("[class*='gh-prism'], [id^='gh-prism']")).toHaveCount(0);
   expect(

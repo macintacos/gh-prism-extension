@@ -1,4 +1,4 @@
-/** The settings view: gh-prism's mark, then one on/off switch per setting, saved on click. */
+/** The settings view: gh-prism's mark, then one on/off switch per setting, saved on click; while the master switch is off, the others disabled, and after it flips, an offer to reload GitHub's tabs. */
 
 import { readSetting, type SwitchSetting } from "../../utils/settings";
 import { el } from "../content/ui/dom";
@@ -9,7 +9,7 @@ export interface SettingsViewOptions {
   readonly settings: readonly SwitchSetting[];
   /** One of `settings`. While it is off, the others are disabled. Each landed flip offers to reload GitHub's tabs. */
   readonly master: SwitchSetting;
-  /** The two `browser.tabs` calls the view makes, narrowed past their callback overloads. */
+  /** The promise forms of `browser.tabs.query` and `.reload`, without their callback overloads, so a test can stub them. */
   readonly tabs: {
     query(queryInfo: { url: string }): Promise<readonly { id?: number }[]>;
     reload(tabId: number): Promise<void>;
@@ -19,45 +19,42 @@ export interface SettingsViewOptions {
 const SENTENCE =
   "tw:m-0 tw:px-4 tw:text-body-small tw:leading-body-small tw:text-fg-muted tw:text-pretty tw:not-empty:py-3";
 
-// Primer's medium Button, default and primary, copied from classic/notice.ts.
-const BUTTON =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-const PRIMARY =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:no-underline tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:hover:no-underline tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-
 /** Draws `settings` into `root` at their saved values, read before anything is drawn. */
 export async function mountSettingsView(
   root: HTMLElement,
   { settings, master, tabs }: SettingsViewOptions,
 ): Promise<void> {
+  const saved = await Promise.all(settings.map((setting) => readSetting(setting)));
+
   const doc = root.ownerDocument;
   const notice = el(doc, "p", `gh-prism-settings-notice ${SENTENCE}`);
   notice.setAttribute("role", "status");
   const off = el(doc, "p", `gh-prism-settings-off ${SENTENCE}`);
   const offer = reloadOffer(doc, tabs);
 
-  const toggles: HTMLButtonElement[] = [];
+  const others: HTMLButtonElement[] = [];
   const showMaster = (on: boolean): void => {
     off.textContent = on ? "" : OFF;
-    for (const toggle of toggles) {
+    for (const toggle of others) {
       if (on) toggle.removeAttribute("aria-disabled");
       else toggle.setAttribute("aria-disabled", "true");
     }
   };
-  const rows = await Promise.all(
-    settings.map(async (setting) => {
-      const isMaster = setting === master;
-      const row = settingRow(doc, setting, await readSetting(setting), {
-        notice,
-        onShow: isMaster ? showMaster : undefined,
-        onSaved: isMaster ? (toggle) => void offer.show(toggle) : undefined,
-      });
-      if (!isMaster) toggles.push(row.toggle);
+  const rows = settings.map((setting, i) => {
+    const value = saved[i] ?? setting.default;
+    if (setting !== master) {
+      const row = settingRow(doc, setting, value, { notice });
+      others.push(row.toggle);
       return row;
-    }),
-  );
-  // The master's row may draw before the others exist, so apply its state once all are drawn.
-  showMaster(rows[settings.indexOf(master)]?.toggle.getAttribute("aria-checked") === "true");
+    }
+    return settingRow(doc, setting, value, {
+      notice,
+      onShow: showMaster,
+      onSaved: (toggle) => void offer.show(toggle),
+    });
+  });
+  // Fails open, as readSetting does.
+  showMaster(saved[settings.indexOf(master)] ?? master.default);
 
   root.append(
     el(
@@ -79,18 +76,24 @@ const OFFER = "Open GitHub tabs keep what they show until they reload.";
 const RELOAD = "Reload GitHub tabs";
 const NOT_NOW = "Not now";
 
+// Primer's medium Button, default and primary, as <button>s; classic/notice.ts's PRIMARY is the <a> form.
+const BUTTON =
+  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
+const PRIMARY =
+  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
+
 /** The offer to reload GitHub's open tabs: an announced sentence over two Buttons, empty until `show`. */
 function reloadOffer(
   doc: Document,
   tabs: SettingsViewOptions["tabs"],
-): { root: HTMLElement; show: (master: HTMLButtonElement) => Promise<void> } {
+): { root: HTMLElement; show: (masterToggle: HTMLButtonElement) => Promise<void> } {
   const sentence = el(doc, "p", `gh-prism-settings-offer ${SENTENCE}`);
   sentence.setAttribute("role", "status");
   const reload = el(doc, "button", PRIMARY, RELOAD);
   const notNow = el(doc, "button", BUTTON, NOT_NOW);
   reload.type = "button";
   notNow.type = "button";
-  // `hidden` sits on a wrapper with no display class, which would override it.
+  // `hidden` goes on a bare wrapper: the inner row's `tw:flex` would override it.
   const buttons = el(
     doc,
     "div",
@@ -100,38 +103,61 @@ function reloadOffer(
   buttons.hidden = true;
 
   let ids: number[] = [];
-  let master: HTMLButtonElement | undefined;
-  const clear = (): void => {
+  let masterToggle: HTMLButtonElement | undefined;
+  const withdraw = (): void => {
     sentence.textContent = "";
     buttons.hidden = true;
-    master?.focus();
+  };
+  const close = (): void => {
+    withdraw();
+    masterToggle?.focus();
   };
   reload.addEventListener("click", () => {
-    void Promise.allSettled(ids.map((id) => tabs.reload(id)));
-    clear();
+    void reloadTabs(tabs, ids);
+    close();
   });
-  notNow.addEventListener("click", clear);
+  notNow.addEventListener("click", close);
 
   return {
     root: el(doc, "div", "", sentence, buttons),
     show: async (toggle) => {
-      master = toggle;
-      ids = (await tabs.query({ url: "https://github.com/*" })).flatMap((tab) =>
-        tab.id === undefined ? [] : [tab.id],
-      );
-      if (ids.length === 0) return;
+      masterToggle = toggle;
+      try {
+        // Matches through the github.com host permission alone; gh-prism asks for no `tabs` permission.
+        const found = await tabs.query({ url: "https://github.com/*" });
+        ids = found.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
+      } catch (error: unknown) {
+        console.error("gh-prism: finding open GitHub tabs failed", error);
+        ids = [];
+      }
+
+      if (ids.length === 0) {
+        withdraw();
+        return;
+      }
       sentence.textContent = OFFER;
       buttons.hidden = false;
     },
   };
 }
 
+/** Reloads each tab, warning for any that won't, such as one closed since the offer showed. */
+async function reloadTabs(
+  tabs: SettingsViewOptions["tabs"],
+  ids: readonly number[],
+): Promise<void> {
+  for (const result of await Promise.allSettled(ids.map((id) => tabs.reload(id)))) {
+    if (result.status === "rejected")
+      console.warn("gh-prism: reloading a GitHub tab failed", result.reason);
+  }
+}
+
 interface RowHooks {
   readonly notice: HTMLElement;
-  /** Hears every value the switch shows. */
-  readonly onShow: ((on: boolean) => void) | undefined;
+  /** Hears every value the switch shows after it is drawn. */
+  readonly onShow?: (on: boolean) => void;
   /** Hears each flip whose save landed. */
-  readonly onSaved: ((toggle: HTMLButtonElement) => void) | undefined;
+  readonly onSaved?: (toggle: HTMLButtonElement) => void;
 }
 
 /** One setting's row: its label, its description when it has one, and its switch. */
@@ -158,12 +184,15 @@ function settingRow(
   toggle.type = "button";
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-labelledby", label.id);
-  const show = (on: boolean): void => {
+  const render = (on: boolean): void => {
     toggle.setAttribute("aria-checked", String(on));
     state.textContent = on ? "On" : "Off";
+  };
+  const show = (on: boolean): void => {
+    render(on);
     hooks.onShow?.(on);
   };
-  show(saved);
+  render(saved);
 
   if (setting.description !== undefined) {
     const description = el(

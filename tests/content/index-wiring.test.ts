@@ -1977,8 +1977,7 @@ describe("while gh-prism is turned off", () => {
   });
 
   it.each([
-    { page: "the pull request Files view", path: PR, load: () => loadFixture() },
-    { page: "a commit", path: "/o/r/commit/dd95cdc", load: () => loadCommitFixture() },
+    ...FILES_PAGES,
     { page: "a header tab", path: "/o/r/pull/3", load: () => loadHeaderFixture() },
     { page: "the classic page", path: "/o/r/pull/1/files", load: () => loadClassicFixture("") },
   ])("draws, binds, observes, and listens to nothing on $page", async ({ path, load }) => {

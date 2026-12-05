@@ -17,16 +17,16 @@ at the top, dated.
     sentence;
   - the offer's buttons as Primer's primary and default Buttons, against two default
     Buttons or a link.
-- **Picked:**
-  - `aria-disabled`, so a disabled switch stays focusable and a screen reader still hears
-    its saved value.
-  - The off sentence after the list, unannounced, because the master switch already
-    announces its state through `aria-checked`.
-  - "Reload GitHub tabs" as the primary Button, because it is the call to act, beside a
-    default "Not now".
-
-  Every disabled token `patterns.md` § Switches names exists in `@primer/primitives`, so
-  none was substituted.
+- **Won:** `aria-disabled` on the other switches; the off sentence after the list,
+  unannounced; "Reload GitHub tabs" as the primary Button beside a default "Not now".
+- **Why:**
+  - **`aria-disabled`:** a disabled switch stays focusable, and a screen reader still
+    hears its saved value.
+  - **Unannounced sentence:** the master switch already announces its state through
+    `aria-checked`.
+  - **Primary Button:** reloading is the call to act.
+- **Checked:** every disabled token `patterns.md` § Switches names exists in
+  `@primer/primitives`, so the switch uses them without substitutes.
 
 ## 2026-12-05: The Conversation panel switch's wording
 
