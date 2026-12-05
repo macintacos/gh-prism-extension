@@ -193,6 +193,7 @@ badge. _Avoid_: tag; pill, which names the diffstat's per-section labels
 
 **Diffstat**: A lines-changed counter gh-prism stands in for, the header's or a file
 header's, shown as a breakout or a total. One view applies to every diffstat on the page.
+A setting turns the stand-in off, leaving GitHub's counter.
 
 **Breakout**: The diffstat view with one pill per section.
 

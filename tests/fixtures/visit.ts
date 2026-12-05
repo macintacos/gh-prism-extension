@@ -4,12 +4,20 @@ import type { StructuralMode } from "../../entrypoints/content/diffs/structural-
 import { visitViewed } from "../../entrypoints/content/diffs/viewed";
 import { findFilesPage } from "../../entrypoints/content/files-page";
 import type { DiffstatOptions } from "../../entrypoints/content/header/diffstat-view";
+import type { LiveSetting } from "../../entrypoints/content/live-settings";
 import { type SidebarOptions, showVisit } from "../../entrypoints/content/visit/land";
 import type { IntentResult, PendingIntent } from "../../utils/intent/read";
 import { byId, loadFixture } from "./files-page";
 import { landedWith } from "./intent";
 
 type VisitOptions = Parameters<typeof showVisit>[2];
+
+/** A setting that is on and never turns off. */
+export const alwaysOn: LiveSetting = {
+  on: true,
+  whileOn: new AbortController().signal,
+  onTurnOn: () => {},
+};
 
 /** The sections view, or `null` while none is mounted. */
 export const view = () => document.querySelector<HTMLElement>(".gh-prism-sections");
@@ -71,7 +79,11 @@ export function mountsVisit() {
    */
   const remountWith = (
     intent: PendingIntent = () => landedWith(),
-    diffstat: DiffstatOptions = { choice: { view: "breakout" }, save: () => {} },
+    diffstat: DiffstatOptions = {
+      choice: { view: "breakout" },
+      save: () => {},
+      setting: alwaysOn,
+    },
     {
       owner,
       codeOwners,

@@ -19,7 +19,7 @@ import {
   viewed,
   withCommentLines,
 } from "../../fixtures/sections-view";
-import { afterDebounce, mountsVisit, view } from "../../fixtures/visit";
+import { afterDebounce, alwaysOn, mountsVisit, view } from "../../fixtures/visit";
 
 // Spied so tests can reach the hooks of the sidebar showSidebar mounted.
 vi.mock(import("../../../entrypoints/content/sidebar/sections-view"), async (importOriginal) => {
@@ -71,7 +71,7 @@ describe("showSections in the narrow layout's overlay", () => {
     onTestFinished(() => visit.abort());
     showVisit(page, visit.signal, {
       intent: () => landedWith(),
-      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
       viewed: visitViewed(undefined),
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,

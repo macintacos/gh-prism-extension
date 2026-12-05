@@ -54,6 +54,7 @@ import { rowIn } from "../../fixtures/sections-view";
 import {
   addNativeFile,
   afterDebounce,
+  alwaysOn,
   filesIn,
   mountsVisit,
   progressBar,
@@ -612,7 +613,7 @@ describe("a visit's sidebar shown on its own signal", () => {
     landHash = vi.fn<() => void>();
     return showVisit(page, controller.signal, {
       intent,
-      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
       viewed: visitViewed(undefined),
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,
@@ -795,7 +796,7 @@ describe("showHeaderTab", () => {
     new Map([["src/lib.rs", whole("docs")]]),
     new Map([["src/lib.rs", { added: 3, removed: 1 }]]),
   );
-  const diffstat = { choice: { view: "breakout" as const }, save: () => {} };
+  const diffstat = { choice: { view: "breakout" as const }, save: () => {}, setting: alwaysOn };
   const counter = () => document.querySelector(".gh-prism-diffstat");
   const headerPage = () => {
     const found = findHeaderPage(document);
@@ -832,7 +833,7 @@ describe("showHeaderTab", () => {
 
     showHeaderTab(headerPage(), controller.signal, {
       intent: pendingIntent().intent,
-      diffstat: { choice, save: () => {}, pr: "o/r#1" },
+      diffstat: { choice, save: () => {}, setting: alwaysOn, pr: "o/r#1" },
     });
 
     expect(counter()).not.toBeNull();

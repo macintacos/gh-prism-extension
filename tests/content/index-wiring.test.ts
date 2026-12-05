@@ -60,6 +60,7 @@ import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
 import prLayoutMenu from "../fixtures/layout-menu-pr.html?raw";
 import { stubResizeObserver } from "../fixtures/resize-observer";
 import { setViewport } from "../fixtures/viewport";
+import { sheetsStyling } from "../fixtures/visit";
 
 // happy-dom has no Popover API.
 HTMLElement.prototype.showPopover = () => {};
@@ -1967,6 +1968,102 @@ describe("content script", () => {
           expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull();
         },
       );
+    });
+
+    describe("Lines changed by section", () => {
+      const turn = (on: boolean) => fakeBrowser.storage.sync.set({ diffstat: on });
+      const headerStandIn = () =>
+        document.querySelector<HTMLElement>(".gh-prism-diffstat:not(.gh-prism-file-diffstat)");
+      const fileStandIns = () => [
+        ...document.querySelectorAll<HTMLElement>(".gh-prism-file-diffstat"),
+      ];
+      const expectStandInsIn = (view: string, { fileHeaders }: Page) => {
+        expect(headerStandIn()?.dataset.view).toBe(view);
+        expect(fileStandIns()).toHaveLength(fileHeaders);
+        for (const standIn of fileStandIns()) expect(standIn.dataset.view).toBe(view);
+      };
+      type Page = typeof COMMIT;
+      const COMMIT = {
+        page: "a commit",
+        path: "/o/r/commit/dd95cdc",
+        load: loadCommitFixture,
+        fileHeaders: 1,
+      };
+      // The signed-in Viewed fixture has no header counter, and this one no file header counts.
+      const PULL_FILES = {
+        page: "a pull request's Files view",
+        path: "/o/r/pull/1/changes",
+        load: loadFixture,
+        fileHeaders: 0,
+      };
+      const open = async ({ path, load }: Page) => {
+        history.replaceState(null, "", path);
+        load();
+        await run();
+        await vi.advanceTimersByTimeAsync(100);
+      };
+
+      beforeEach(() => {
+        vi.mocked(intentFor).mockResolvedValue(
+          landedWith(new Map(), new Map([["bin/caret-launcher", { added: 36, removed: 8 }]])),
+        );
+        vi.stubGlobal("requestIdleCallback", vi.fn());
+      });
+
+      it("hands every visit's diffstat the one setting", async () => {
+        await run();
+        for (const [path, load] of [
+          ["/o/r/pull/3", loadHeaderFixture],
+          ["/o/r/commit/dd95cdc", loadCommitFixture],
+        ] as const) {
+          history.pushState(null, "", path);
+          load();
+          document.dispatchEvent(new Event("soft-nav:end"));
+          await afterMutations();
+        }
+
+        const live = await vi.mocked(followSettings).mock.results[0]?.value;
+        const settings = [
+          ...vi.mocked(showVisit).mock.calls.map(([, , options]) => options.diffstat.setting),
+          ...vi.mocked(showHeaderTab).mock.calls.map(([, , options]) => options.diffstat.setting),
+        ];
+        expect(showHeaderTab).toHaveBeenCalled();
+        expect(vi.mocked(showVisit).mock.calls.length).toBeGreaterThan(1);
+        for (const setting of settings) expect(setting).toBe(live?.diffstat);
+      });
+
+      it.each([COMMIT, PULL_FILES])(
+        "gives GitHub's counters back on $page while off, and stands in again once on, in the saved view",
+        async (page) => {
+          // Raw key on purpose, so the test outlives a move to typed storage items.
+          await fakeBrowser.storage.sync.set({ diffstatView: "total" });
+          await useRealShowVisit();
+          await open(page);
+          expectStandInsIn("total", page);
+
+          await turn(false);
+          await vi.waitFor(() => expect(document.querySelector(".gh-prism-diffstat")).toBeNull());
+          expect(sheetsStyling("gh-prism-diffstat")).toHaveLength(0);
+          expect(await fakeBrowser.storage.sync.get("diffstatView")).toEqual({
+            diffstatView: "total",
+          });
+
+          await turn(true);
+          await vi.waitFor(() => expectStandInsIn("total", page));
+        },
+      );
+
+      it("opens with GitHub's counters when off at load", async () => {
+        await turn(false);
+        await useRealShowVisit();
+        await open(COMMIT);
+
+        expect(showVisit).toHaveBeenCalled();
+        expect(document.querySelector(".gh-prism-diffstat")).toBeNull();
+
+        await turn(true);
+        await vi.waitFor(() => expectStandInsIn("breakout", COMMIT));
+      });
     });
   });
 });

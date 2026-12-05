@@ -61,6 +61,12 @@ export const SETTINGS = [
     label: "File sidebar",
     description: "Groups changed files into sections and orders the diffs to match.",
   }),
+  defineSwitch({
+    key: "diffstat",
+    default: true,
+    label: "Lines changed by section",
+    description: "Splits the lines-changed count in the header and each file header by section.",
+  }),
 ] as const satisfies readonly SwitchSetting[];
 
 /**
