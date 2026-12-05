@@ -64,10 +64,13 @@ describe("readSetting", () => {
   it("reads the default and logs when storage won't read", async () => {
     const failure = new Error("storage down");
     vi.spyOn(fakeBrowser.storage.sync, "get").mockRejectedValue(failure);
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect(await readSetting(standIn)).toBe(true);
-    expect(error).toHaveBeenCalledWith("gh-prism: reading the standIn setting failed", failure);
+    expect(consoleError).toHaveBeenCalledWith(
+      "gh-prism: reading the standIn setting failed",
+      failure,
+    );
   });
 });
 
