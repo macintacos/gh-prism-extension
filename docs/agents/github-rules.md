@@ -1481,9 +1481,18 @@ Below 1012px, a pull request's tree toggle opens the file tree as a "Files" over
   Override the edge in CSS instead.
 - **Expect no dialog on a commit page.** Its narrow overlay is the same `#diff_file_tree`,
   repositioned.
+- **Size the dialog with an unlayered rule.** Primer's Dialog rules all sit in `@layer`
+  blocks (`width: var(--dialog-width, 640px)`, `min-width: 296px`,
+  `max-width: calc(100dvw - 64px)`, and below 768px `width: 100%`), so any unlayered rule
+  outranks them. The dialog is `position: static` and `overflow: visible`: a child placed
+  on its edge needs the dialog made `position: relative`, and nothing clips it past the
+  edge. A press on a child of the dialog never closes it; only one on the bare backdrop
+  does. Its side panel spans 768px–1075px windows (Chromium, 2026-12-04).
 - **Re-check:** signed in with the saved `storageState`, load a pull request's Files
   changed tab below 1012px wide, click `[class*="MobileTreeToggle"]`, and read
-  `#__primerPortalRoot__`'s markup.
+  `#__primerPortalRoot__`'s markup. Read the open dialog's computed `position`,
+  `overflow`, `width`, `min-width`, and `max-width`, and walk `document.styleSheets`, into
+  its `CSSLayerBlockRule`s, for the rules that set them.
 
 ## The Conversation frame
 

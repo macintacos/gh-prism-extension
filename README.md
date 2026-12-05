@@ -323,6 +323,7 @@ It keeps these on this computer only:
 
 - The width of the commit message column.
 - The width of the pinned Conversation panel.
+- The width of the file tree's overlay in the narrow layout.
 - Whether you closed the dialog on GitHub's classic Files changed tab.
 - Whether you closed the popup announcing Structural diffs.
 - Whether gh-prism was installed on this computer after its first-run introduction
