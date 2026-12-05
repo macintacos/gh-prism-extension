@@ -1,8 +1,9 @@
 /**
  * Docks the Files changed tab's file sidebar on the right or the left, with a switch beside
- * GitHub's file-tree toggle, and glides the sidebar when it switches sides, collapses, or expands.
- * The stylesheet moves GitHub's own pane and toggle, keyed on attributes on `<html>`: nothing
- * React renders is moved or mutated.
+ * GitHub's file-tree toggle, glides the sidebar when it switches sides, collapses, or expands, and
+ * makes the narrow layout's file tree overlay resizable. The stylesheet moves GitHub's own pane and
+ * toggle, keyed on attributes on `<html>`: nothing React renders is moved or mutated. The narrow
+ * layout's overlay, which GitHub mounts afresh on every open, gains a separator as its last child.
  */
 
 import type { Side } from "@/utils/prefs";
@@ -10,9 +11,12 @@ import {
   dragHandleOf,
   type FilesPage,
   findTreeToggle,
+  followOverlay,
+  overlayDialogOf,
   startPaneOf,
   treeToggleButtonOf,
 } from "../files-page";
+import { type ColumnWidthChoice, columnSeparator } from "../ui/column-width";
 import { el, icon } from "../ui/dom";
 import { glide, glides } from "../ui/glide";
 import { keycap } from "../ui/keycap";
@@ -32,6 +36,10 @@ export interface SideOptions {
   readonly choice: SideChoice;
   /** Remembers a side the switch picked. */
   readonly save: (side: Side) => void;
+  /** The overlay's width the reader picked, shared by every page in the tab. */
+  readonly overlayWidth: ColumnWidthChoice;
+  /** Remembers a width the overlay's separator picked. */
+  readonly saveOverlayWidth: (width: number) => void;
 }
 
 /** Octicons 19.15.0 (MIT, GitHub Inc.): arrow-switch. */
@@ -162,6 +170,47 @@ function mirrorPaneDrag(doc: Document, signal: AbortSignal): void {
   );
 }
 
+// Read by side.css, which sizes the overlay from it.
+const OVERLAY_WIDTH = "--gh-prism-files-overlay-width";
+// Primer caps a Dialog at the window less 64px.
+const DIALOG_GUTTER = 64;
+
+/**
+ * Puts a separator on the inner edge of each narrow-layout overlay of `page`'s tree as it opens,
+ * until `signal` aborts. It sizes the overlay through `OVERLAY_WIDTH` on `<html>`, since React
+ * owns the dialog.
+ */
+function resizeOverlay(
+  page: FilesPage,
+  { choice, overlayWidth, saveOverlayWidth }: Omit<SideOptions, "save">,
+  signal: AbortSignal,
+): void {
+  const doc = page.sidebar.ownerDocument;
+  const root = doc.documentElement;
+  followOverlay(
+    page,
+    (overlay, closed) => {
+      const dialog = overlayDialogOf(overlay);
+      if (!dialog) return;
+      // ponytail: sized on open, drag, and key only; a window narrowed while the overlay is open
+      // keeps Primer's max-width cap but a stale aria-valuemax until the next drag or key.
+      const { separator, size } = columnSeparator(doc, {
+        choice: overlayWidth,
+        saveWidth: saveOverlayWidth,
+        label: "Resize file tree",
+        edge: choice.side === "right" ? "start" : "end",
+        onSize: (width) => root.style.setProperty(OVERLAY_WIDTH, `${width}px`),
+        widest: (viewport) => viewport - DIALOG_GUTTER,
+      });
+      size();
+      dialog.append(separator);
+      closed.addEventListener("abort", () => separator.remove());
+    },
+    { signal },
+  );
+  signal.addEventListener("abort", () => root.style.removeProperty(OVERLAY_WIDTH));
+}
+
 /**
  * Docks the sidebar on `choice.side` and adds the switch just after GitHub's tree toggle, until
  * `signal` aborts. A click docks it on the other side, records that in `choice`, and `save`s it.
@@ -170,7 +219,7 @@ function mirrorPaneDrag(doc: Document, signal: AbortSignal): void {
 export function dockSidebar(
   page: FilesPage,
   signal: AbortSignal,
-  { choice, save }: SideOptions,
+  { choice, save, overlayWidth, saveOverlayWidth }: SideOptions,
 ): void {
   const toggle = findTreeToggle(page);
   if (!toggle) return;
@@ -207,6 +256,7 @@ export function dockSidebar(
   glideTreeToggle(page, toggle, signal);
   followTreeKey(page, toggle, signal);
   mirrorPaneDrag(doc, signal);
+  resizeOverlay(page, { choice, overlayWidth, saveOverlayWidth }, signal);
   doc.head.append(style);
   signal.addEventListener("abort", () => {
     button.remove();

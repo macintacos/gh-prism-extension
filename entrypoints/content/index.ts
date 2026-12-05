@@ -40,6 +40,7 @@ import {
   conversationWidth,
   type DiffstatView,
   diffstatView,
+  filesOverlayWidth,
   markViewedOnCollapse,
   onboarded,
   sidebarSide,
@@ -91,6 +92,7 @@ import { showOwnerSection } from "./sidebar/owner-section";
 import { showReportLink } from "./sidebar/report";
 import { dockSidebar, type Side, type SideChoice } from "./sidebar/side";
 import type { WhatsNew } from "./sidebar/whats-new";
+import type { ColumnWidthChoice } from "./ui/column-width";
 import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners";
 import { pressGuard } from "./ui/press-guard";
 import { showHeaderTab, showVisit } from "./visit/land";
@@ -135,6 +137,7 @@ export default defineContentScript({
       savedPinned,
       savedOpen,
       savedConversationWidth,
+      savedFilesOverlayWidth,
       dismissed,
       savedStructural,
       savedWrap,
@@ -152,6 +155,7 @@ export default defineContentScript({
       readSavedPinned(),
       readSavedOpen(),
       readSavedConversationWidth(),
+      readSavedFilesOverlayWidth(),
       readNoticeDismissed(),
       readSavedStructural(),
       readSavedWrap(),
@@ -162,6 +166,10 @@ export default defineContentScript({
       followOnboarding(ctx),
     ]);
     const side = sideChoiceOf(savedSide);
+    // Shared by every visit, so a width set on one page carries to the next in the tab.
+    const overlayWidth: ColumnWidthChoice = {
+      width: knownWidth(savedFilesOverlayWidth, filesOverlayWidth.fallback),
+    };
     const commitMessage = commitMessageChoiceOf(savedCommitMessage, savedColumnWidth);
     // Shared by every visit, so a soft navigation to another commit opens as the reader last left it.
     const messageHidden = { hidden: savedHidden === true };
@@ -341,7 +349,12 @@ export default defineContentScript({
               visit: messageVisit,
             });
             if (steps) showStepLinks(page, signal, steps);
-            dockSidebar(page, signal, { choice: side, save: saveSide });
+            dockSidebar(page, signal, {
+              choice: side,
+              save: saveSide,
+              overlayWidth,
+              saveOverlayWidth: saveFilesOverlayWidth,
+            });
             if (panel) {
               const conversationButton = showConversationButton(page, signal, panel);
               if (conversationButton && prOwnersGuard)
@@ -594,6 +607,20 @@ const savePinned = (pinned: boolean) =>
     .setValue(pinned)
     .catch((error: unknown) =>
       console.error("gh-prism: saving the Conversation panel's pin failed", error),
+    );
+
+/** The stored file tree overlay width, unchecked, or the default when storage won't read. */
+const readSavedFilesOverlayWidth = (): Promise<unknown> =>
+  filesOverlayWidth.getValue().catch((error: unknown) => {
+    console.error("gh-prism: reading the file tree overlay's width failed", error);
+    return filesOverlayWidth.fallback;
+  });
+
+const saveFilesOverlayWidth = (width: number) =>
+  filesOverlayWidth
+    .setValue(width)
+    .catch((error: unknown) =>
+      console.error("gh-prism: saving the file tree overlay's width failed", error),
     );
 
 const saveConversationWidth = (width: number) =>
