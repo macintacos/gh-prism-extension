@@ -272,6 +272,14 @@ page draws before each setting is known. `followSettings` keeps each setting's
 change events drive the watch in every open GitHub tab, so a change in the settings view
 reaches them all, with no extra permission.
 
+The master switch, `MASTER_SWITCH`, is `SETTINGS`' first entry. Both content scripts,
+[`entrypoints/content/index.ts`](../entrypoints/content/index.ts) and
+[`entrypoints/conversation-frame.content.ts`](../entrypoints/conversation-frame.content.ts),
+read it with `readSetting` before anything else and return while it is off, so they draw,
+bind, observe, and listen to nothing. Every stylesheet reaches the page through script, so
+none does while it is off. It applies on a page's next load. While it is on,
+`followSettings` follows it like any other setting, but nothing mounts through it.
+
 A feature follows a setting by mounting through `mountWhileOn(setting, signal, mount)`,
 with its entry from `main`'s `followSettings` result, where `signal` is the one the
 feature already tears down on: its page's, or its visit's. It mounts at once while the

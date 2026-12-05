@@ -49,7 +49,7 @@ import {
   whatsNewSeen,
   wrapLines,
 } from "@/utils/prefs";
-import { SETTINGS } from "@/utils/settings";
+import { MASTER_SWITCH, readSetting, SETTINGS } from "@/utils/settings";
 import {
   dismissWhatsNew,
   type WhatsNewState,
@@ -116,13 +116,16 @@ const CACHED_DIFFS = 50;
  * from the shield beside their comments. On a commit's page, shows its message rendered as
  * Markdown, above the diffs or in a column beside them, with a switch to its plain text and a
  * toolbar toggle that hides it. On a pull request's classic Files changed page, explains why
- * gh-prism is off there, and shields its review comment authors.
+ * gh-prism is off there, and shields its review comment authors. While gh-prism is turned off in
+ * its settings, none of this runs.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.
   matches: ["https://github.com/*"],
   runAt: "document_start",
   async main(ctx) {
+    if (!(await readSetting(MASTER_SWITCH))) return;
+
     const version = browser.runtime.getManifest().version;
     const sources = {
       connect: connectPrData,

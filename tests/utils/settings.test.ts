@@ -3,6 +3,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import * as prefs from "../../utils/prefs";
 import {
   defineSwitch,
+  MASTER_SWITCH,
   readSetting,
   SETTINGS,
   type SwitchSetting,
@@ -79,6 +80,13 @@ describe("SETTINGS", () => {
   const prefKeys: string[] = Object.values(prefs).flatMap((value) =>
     typeof value === "object" && value !== null && "key" in value ? [value.key] : [],
   );
+
+  it("lists the master switch first, on by default", async () => {
+    expect(settings[0]).toBe(MASTER_SWITCH);
+    expect(MASTER_SWITCH.key).toBe("enabled");
+    expect(MASTER_SWITCH.default).toBe(true);
+    expect(await readSetting(MASTER_SWITCH)).toBe(true);
+  });
 
   it("gives every setting its own key", () => {
     const keys = settings.map((setting) => `sync:${setting.key}`);

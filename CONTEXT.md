@@ -266,7 +266,10 @@ of the page over instead of covering it. _Avoid_: docked, which is the sidebar's
 
 **Setting**: An on/off switch in gh-prism's settings view, such as one that turns a whole
 feature off. A feature that follows a setting mounts and unmounts on open pages as it
-changes. _Avoid_: option, preference
+changes; only the master switch waits for a page's next load. _Avoid_: option, preference
+
+**Master switch**: The settings view's first setting, which turns gh-prism off on every
+GitHub page from its next load. _Avoid_: kill switch, global toggle
 
 **Settings view**: The popup gh-prism's toolbar icon opens, listing every setting as a
 switch. _Avoid_: options page

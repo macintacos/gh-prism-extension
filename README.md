@@ -218,8 +218,9 @@ links to example pull requests.
 
 ### Settings
 
-Click gh-prism's icon in the browser toolbar to open its settings. A switch there applies
-to every open GitHub tab at once, with no reload.
+Click gh-prism's icon in the browser toolbar to open its settings. The first switch turns
+gh-prism off on every GitHub page, and applies when a page next loads. Every other switch
+applies to every open GitHub tab at once, with no reload.
 
 ## Install
 
@@ -327,6 +328,7 @@ syncs these to your other computers:
 - Whether clicking a line opens a comment box.
 - Whether collapsing a file marks it Viewed.
 - Whether the file sidebar is on.
+- Whether gh-prism is on.
 
 It keeps these on this computer only:
 

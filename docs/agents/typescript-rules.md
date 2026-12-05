@@ -30,6 +30,10 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
   and `mountWhileOn` unmounts and remounts the feature live without touching the rest of
   the page. Never rename a released key: `defineSwitch` takes no `version` or
   `migrations`, so a new key resets every user's choice.
+- **Return from every content script's `main` before it draws, binds, observes, or listens
+  when `readSetting(MASTER_SWITCH)` reads off, and do the same in a new content script.**
+  `tests/content/index-wiring.test.ts` § while gh-prism is turned off and
+  `tests/conversation-frame-script.test.ts` hold the check.
 - **List a new kind of stored data in
   [`README.md` § Permissions](../../README.md#permissions) in the same change.** The
   `storage` permission already exists, so that line is the only other change needed.
