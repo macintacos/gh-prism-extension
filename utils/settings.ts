@@ -34,7 +34,10 @@ export function defineSwitch<const K extends string>(
   };
 }
 
-/** Off, every content script returns before it draws, binds, observes, or listens: gh-prism is off on every GitHub page from its next load. */
+/**
+ * Off, every content script returns before it draws, binds, observes, or listens: gh-prism is off
+ * on every GitHub page from its next load.
+ */
 export const MASTER_SWITCH = defineSwitch({
   key: "enabled",
   default: true,

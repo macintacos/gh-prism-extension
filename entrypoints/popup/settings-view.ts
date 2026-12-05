@@ -1,4 +1,7 @@
-/** The settings view: gh-prism's mark, then one on/off switch per setting, saved on click; while the master switch is off, the others disabled, and after it flips, an offer to reload GitHub's tabs. */
+/**
+ * The settings view: gh-prism's mark, then one on/off switch per setting, saved on click; while the
+ * master switch is off, the others disabled, and after it flips, an offer to reload GitHub's tabs.
+ */
 
 import { readSetting, type SwitchSetting } from "../../utils/settings";
 import { el } from "../content/ui/dom";
@@ -7,9 +10,15 @@ import { prismMark } from "../content/ui/mark";
 /** What the settings view draws, and the tab API it reloads GitHub's tabs through. */
 export interface SettingsViewOptions {
   readonly settings: readonly SwitchSetting[];
-  /** One of `settings`. While it is off, the others are disabled. Each landed flip offers to reload GitHub's tabs. */
+  /**
+   * One of `settings`. While it is off, the others are disabled. Each landed flip offers to reload
+   * GitHub's tabs.
+   */
   readonly master: SwitchSetting;
-  /** The promise forms of `browser.tabs.query` and `.reload`, without their callback overloads, so a test can stub them. */
+  /**
+   * The promise forms of `browser.tabs.query` and `.reload`, without their callback overloads, so a
+   * test can stub them.
+   */
   readonly tabs: {
     query(queryInfo: { url: string }): Promise<readonly { id?: number }[]>;
     reload(tabId: number): Promise<void>;
@@ -76,13 +85,16 @@ const OFFER = "Open GitHub tabs keep what they show until they reload.";
 const RELOAD = "Reload GitHub tabs";
 const NOT_NOW = "Not now";
 
-// Primer's medium Button, default and primary, as <button>s; classic/notice.ts's PRIMARY is the <a> form.
+// Primer's medium Button, default and primary, as <button>s; classic/notice.ts's PRIMARY is the <a>
+// form.
 const BUTTON =
   "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
 const PRIMARY =
   "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
 
-/** The offer to reload GitHub's open tabs: an announced sentence over two Buttons, empty until `show`. */
+/**
+ * The offer to reload GitHub's open tabs: an announced sentence over two Buttons, empty until `show`.
+ */
 function reloadOffer(
   doc: Document,
   tabs: SettingsViewOptions["tabs"],
@@ -123,7 +135,8 @@ function reloadOffer(
     show: async (toggle) => {
       masterToggle = toggle;
       try {
-        // Matches through the github.com host permission alone; gh-prism asks for no `tabs` permission.
+        // Matches through the github.com host permission alone; gh-prism asks for no `tabs`
+        // permission.
         const found = await tabs.query({ url: "https://github.com/*" });
         ids = found.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
       } catch (error: unknown) {
@@ -227,7 +240,10 @@ const switchTrack = (doc: Document): HTMLSpanElement =>
 
 const SAVE_FAILED = "Couldn't save that change, so the switch is back as it was.";
 
-/** Flips `toggle` through `show` and saves it; on failure shows the saved value again and says so. Resolves whether the save landed. */
+/**
+ * Flips `toggle` through `show` and saves it; on failure shows the saved value again and says so.
+ * Resolves whether the save landed.
+ */
 async function saveFlip(
   setting: SwitchSetting,
   toggle: HTMLButtonElement,
