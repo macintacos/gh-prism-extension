@@ -4,6 +4,7 @@ import {
   changedCells,
   type DiffSide,
   diffTables,
+  holdsLines,
   observeDiffs,
 } from "../files-page";
 import type { LandingView } from "../visit/land";
@@ -263,6 +264,14 @@ export function paintStructural(
   const reported = new Map<string, PaintOutcome>();
   let paths: ReadonlyMap<string, string> = new Map();
   let frame: number | undefined;
+  const warned = new Set<string>();
+  const warnUnread = (path: string) => {
+    if (warned.has(path)) return;
+    warned.add(path);
+    console.warn(
+      `gh-prism: Structural mode found no changed lines in ${path}'s Split table; GitHub's diff markup may have changed`,
+    );
+  };
 
   /** Each mounted split table the mode has a file for. */
   const splitFiles = () =>
@@ -285,6 +294,7 @@ export function paintStructural(
     const fresh = new Set<HTMLTableElement>();
     for (const { table, path, file } of tables) {
       const cells = changedCells(table);
+      if (cells.length === 0 && holdsLines(table)) warnUnread(path);
       const lastPaint = painted.get(table);
       if (!paired.has(table) && isFresh(lastPaint, file, cells)) fresh.add(table);
       else plans.push(planTable(table, path, file, cells, lastPaint));

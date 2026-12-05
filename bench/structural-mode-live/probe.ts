@@ -47,7 +47,8 @@ function paint(): ProbePaint {
     CSS.highlights.get(name)?.forEach((range) => {
       const node = range.startContainer;
       if (!node.isConnected) stale++;
-      if (!node.parentElement?.closest("code.addition, code.deletion")) outsideChanged++;
+      if (!node.parentElement?.closest("code:is(.addition, .deletion, [data-diff-type])"))
+        outsideChanged++;
       const anchor =
         node.parentElement?.closest("table[data-diff-anchor]")?.getAttribute("data-diff-anchor") ??
         "";

@@ -262,9 +262,33 @@ on a private one.
 
 ## Diff lines
 
+- **Expect two markups for a diff line.** Commit pages draw it in global classes, the
+  class markup. Signed-in pull requests draw it in hashed CSS-module classes and
+  `data-diff-*` attributes, the data-cell markup (first seen 2026-12-04, Chromium and
+  Firefox). The role constants in `files-page.ts` match both, since a pull request may
+  still serve either. A rule that names only a class-markup hook holds for the data-cell
+  markup through this table. A rule names the data-cell form itself where a reader acts on
+  it, or where the markup differs beyond the table, as GitHub's word-mark rule and the
+  filler shape do:
+
+  | role | class markup | data-cell markup |
+  | -- | -- | -- |
+  | row | `tr.diff-line-row` | `tr[class*="diffLineRow__"]` |
+  | text cell | `td.diff-text-cell` | `td[data-diff-cell="text"]` |
+  | number | `td.new-diff-line-number` / commit `td.diff-line-number` | `td[data-diff-cell="line-number"]` |
+  | empty | `td.empty-diff-line` | `td[data-diff-cell="empty"]` |
+  | hunk | `td.diff-hunk-cell` | `td[data-diff-cell="hunk"]` |
+  | change | `code.diff-text.addition\|deletion` | `code[data-diff-type="addition\|deletion"]` |
+  | text | `.diff-text-inner` after `span.diff-text-marker` | `div[data-diff-text-inner]` after `span[data-diff-text-marker]` |
+
+  In the data-cell markup a context line's `code` has no `data-diff-type`, and a review
+  thread mounts collapsed behind a comment indicator
+  (`[class*="commentIndicatorContainer__"]`).
 - **Find a changed cell as `td.diff-text-cell` holding `code.diff-text.addition` or
-  `code.diff-text.deletion`.** A context cell is the same `td` whose `code.diff-text`
-  carries neither class. Each hunk header is a `td.diff-hunk-cell`.
+  `code.diff-text.deletion`, or as `td[data-diff-cell="text"]` holding
+  `code[data-diff-type="addition|deletion"]`.** A context cell is the same `td` whose
+  `code` carries neither. Each hunk header is a `td.diff-hunk-cell` or
+  `td[data-diff-cell="hunk"]`.
 - **Read a cell's line from the `data-line-anchor` suffix on the `td`:**
   `diff-<sha256 of the path>R<n>` for the new side, `…L<n>` for the old. On a pull
   request, context cells anchor as `R<n>`, the left cell of a split row included. On a
@@ -281,14 +305,15 @@ on a private one.
   starting at line 1, or context expanded to the top, gives `R0`. That anchor passes
   `isLineAnchor`. A commit's hunk header carries no anchor, as on
   [sandbox commit `8d807ee`](https://github.com/macintacos/gh-prism-sandbox/commit/8d807ee).
-  On both pages the hunk cell holds `code.diff-text-cell.hunk > div.diff-text-inner`, so a
-  bare `.diff-text-cell` or `.diff-text-inner` also matches hunk headers.
+  On both pages the hunk cell holds `code.diff-text-cell.hunk > div.diff-text-inner`, or
+  `code.diffHunkText__… > div[data-diff-text-inner]` in the data-cell markup, so a bare
+  `.diff-text-cell` or text-inner selector also matches hunk headers.
 - **Read `data-grid-cell-id` as `diff-<hash>-<old>-<new>-<column>`** on both pages, where
   a split row's missing opposite line reads `empty`.
-- **Find the code text in `.diff-text-inner`, after `span.diff-text-marker`,** the two
-  being the `code`'s only children. A context line has `.diff-text-inner` and no marker.
-  GitHub's word marks are `.x.x-first.x-last` on the syntax span inside
-  `.diff-text-inner`.
+- **Find the code text in `.diff-text-inner`, after `span.diff-text-marker`,** or in
+  `div[data-diff-text-inner]` after `span[data-diff-text-marker]`, the two being the
+  `code`'s only children. A context line has the inner and no marker. GitHub's word marks
+  are `.x.x-first.x-last` on the syntax span inside `.diff-text-inner`.
 - **Scope a line's text reads to its `code`, not its `td`.** A mounted review thread sits
   inside the line's `td.diff-text-cell`, as the `code`'s next sibling
   (`div.d-flex.pt-1 > div[class*="markersWrapper__"] > … [data-testid="review-thread"]`),
@@ -297,10 +322,10 @@ on a private one.
 - **Expect up to two text cells per row in split, and one in unified, but don't read the
   layout from that count.** A commit's one-sided split table holds at most one
   `td.diff-text-cell` per row; read the layout from the columns instead (see
-  [§ Diff layout](#diff-layout)). On a pull request, a one-sided split row holds one
-  `td.diff-text-cell`, and its other side holds `td.empty-diff-line` cells. A pull
-  request's unified cells carry `left-side` alone, whatever their side, so don't read the
-  side from a class there.
+  [§ Diff layout](#diff-layout)). On a pull request, a one-sided split row holds one text
+  cell, and its other side holds two empty cells (`td.empty-diff-line`, or
+  `td[data-diff-cell="empty"][data-diff-side]`). A pull request's unified cells carry
+  `left-side` alone, whatever their side, so don't read the side from a class there.
 - **Expect a focused code cell's ring to be a `::before` border, not an outline.**
   GitHub's `.diff-text-cell:focus::before` draws
   `var(--borderWidth-thick) solid var(--focus-outlineColor)` at `inset: 0`, and
@@ -366,19 +391,20 @@ on a private one.
   tint show through. Observed on sandbox PR #3's `timeout_ms = 500` row in Chromium 157
   and Firefox 157 on 2026-11-10.
 - **Draw a padded or rounded mark behind a line's text with a masked `::before` on its
-  `.diff-text-inner`, never with `::highlight()`.** A `::highlight()` takes a colour, a
-  background colour, a text decoration, and a text shadow, but no padding, radius, or
-  background image. `.diff-text-inner` is `display: block`, `position: static`, and
-  `overflow: hidden`, on a 20px line, and GitHub gives it no `::before` or `::after`. With
-  `position: relative` and `isolation: isolate` on it, a `::before` at `inset: 0` and
-  `z-index: -1` paints above the `td`'s tint and behind the text, and moves nothing. A
-  `mask` whose image is a `data:image/svg+xml` URL in a custom property, set through
-  `style.setProperty`, passes GitHub's Content Security Policy (CSP). `overflow: hidden`
-  clips the `::before` at the text's first column. A `Range` over a token is 12px tall in
-  Chromium and 13px in Firefox. Observed on sandbox PR #3 and PR #4 in Split, Chromium 156
-  and Firefox 157, 2026-11-11. Re-check: add `structural.css` to the page, set
-  `data-gh-prism-marks` and a `--gh-prism-marks` mask on one `.diff-text-inner`, and read
-  the console for a CSP error and each row's box before and after.
+  `.diff-text-inner` (`[data-diff-text-inner]` in the data-cell markup), never with
+  `::highlight()`.** A `::highlight()` takes a colour, a background colour, a text
+  decoration, and a text shadow, but no padding, radius, or background image.
+  `.diff-text-inner` is `display: block`, `position: static`, and `overflow: hidden`, on a
+  20px line, and GitHub gives it no `::before` or `::after`. With `position: relative` and
+  `isolation: isolate` on it, a `::before` at `inset: 0` and `z-index: -1` paints above
+  the `td`'s tint and behind the text, and moves nothing. A `mask` whose image is a
+  `data:image/svg+xml` URL in a custom property, set through `style.setProperty`, passes
+  GitHub's Content Security Policy (CSP). `overflow: hidden` clips the `::before` at the
+  text's first column. A `Range` over a token is 12px tall in Chromium and 13px in
+  Firefox. Observed on sandbox PR #3 and PR #4 in Split, Chromium 156 and Firefox 157,
+  2026-11-11. Re-check: add `structural.css` to the page, set `data-gh-prism-marks` and a
+  `--gh-prism-marks` mask on one `.diff-text-inner`, and read the console for a CSP error
+  and each row's box before and after.
 - **Expect GitHub to keep its word marks on a selected line.** On a selected row, the
   word-mark span (`.x`) still computes `--diffBlob-additionWord-bgColor` over the `td`'s
   `--bgColor-attention-muted` (Chromium 156, sandbox PR #3 in Split, 2026-11-11).
@@ -400,8 +426,8 @@ on a private one.
   kinds: old number, old code, new number, new code, so `td:nth-child(-n+2)` is the old
   side and `td:nth-child(n+3)` the new, and `td:nth-child(1)` to `(4)` address one cell
   each. Number cells carry no side marker that works on both page kinds. A one-sided pull
-  request row fills its empty side with two `td.empty-diff-line` (Chromium 157 and Firefox
-  157, sandbox PR #3 and cli/cli@aac4387 in Split, 2026-11-10).
+  request row fills its empty side with two empty cells (Chromium 157 and Firefox 157,
+  sandbox PR #3 and cli/cli@aac4387 in Split, 2026-11-10).
 - **Override a changed cell's background only with `!important`.** GitHub sets each
   add/delete cell's background inline on the `td`, as
   `background-color: var(--diffBlob-additionLine-bgColor, …)` and
@@ -410,10 +436,10 @@ on a private one.
   and Firefox 157, sandbox PR #3 and cli/cli@aac4387, 2026-11-10).
 - **Expect a selected line to set `data-selected="true"` on its row's non-empty `td`s and
   remove their inline background.** A two-sided row has four selected cells; a one-sided
-  row's `td.empty-diff-line` cells never get the attribute, so it has two.
-  `.diff-text-cell[data-selected="true"]` and the number-cell rules then paint
-  `--bgColor-attention-muted`. Selection is an attribute change, so `observeDiffs` does
-  not report it. A click on a number cell,
+  row's empty cells (`td.empty-diff-line` or `td[data-diff-cell="empty"]`) never get the
+  attribute, so it has two. `.diff-text-cell[data-selected="true"]` and the number-cell
+  rules then paint `--bgColor-attention-muted`. Selection is an attribute change, so
+  `observeDiffs` does not report it. A click on a number cell,
   `td.new-diff-line-number[data-diff-side][data-line-number]` (the same class on both
   sides, so tell them apart by `data-diff-side`), selects one line and sets the hash to
   `#<anchor>R<n>`. A pointer drag across number cells, or a click and then a Shift-click,
@@ -425,7 +451,12 @@ on a private one.
   0,4,0) from `--diffBlob-additionWord-bgColor` and `--diffBlob-deletionWord-bgColor`.
   `table[data-x] .syntax-highlighted-line.addition .x { background-color: transparent; }`
   wins; `table[data-x] .diff-text-inner .x` does not (Chromium 157 and Firefox 157,
-  sandbox PR #3, 2026-11-10).
+  sandbox PR #3, 2026-11-10). In the data-cell markup GitHub's rule is
+  `.syntaxHighlightedLine__…[data-diff-type="addition"] .x` and its deletion twin
+  (specificity 0,3,0), and the both-markup
+  `table[data-x] :is(.syntax-highlighted-line:is(.addition, .deletion), code[data-diff-type]) .x`
+  (0,4,1) turns both marks transparent (Chromium, 2026-12-04). Keep `:is()`; `:where()`
+  drops the weight.
 - **Give a word mark its syntax colour back one `.pl-*` class at a time; `color: inherit`
   alone doesn't.** GitHub's word-mark rules set `color` as well as the background:
   `var(--diffBlob-additionWord-fgColor)` and `--diffBlob-deletionWord-fgColor`, both the
@@ -459,12 +490,19 @@ on a private one.
   `td.focusable-grid-cell.empty-diff-line.left-side`; on a commit, both also carry
   `valign="top"` and `style="user-select: none; position: relative;"`, and the old side's
   code cell keeps `border-right`, the divider. A commit's empty new side is assumed the
-  same without `border-right`, since no page observed shows one. A filler carries no
-  `data-grid-cell-id`, line number, or anchor. `changedBlocks`, `sideCellsOf`,
-  `fillerCells`, and `addedRow` in `files-page.ts` hold the selectors. Re-check: on a
-  sandbox pull request in Split, move a changed row's `td:nth-child(n+3)` pair into the
-  next changed row, comment on the moved line, and read the posted comment's line and
-  side; then expand the hunk and count `table` nodes.
+  same without `border-right`, since no page observed shows one. In the data-cell markup,
+  `emptySidesOf` copies the class of a GitHub empty cell (`td[data-diff-cell="empty"]`,
+  matched by its `emptyDiffLine__` local name) from the filler's own table, else from
+  another split table on the page. A split table's empty cells share one class; a Unified
+  table's empty number cell also carries the number cell's class (`newDiffLineNumber__…`),
+  so the lookup stays in split tables. A filler carries that class plus
+  `data-diff-cell="empty"` and `data-diff-side="left|right"`. An added row copies its
+  table's row class. A filler carries no `data-grid-cell-id`, line number, or anchor.
+  `changedBlocks`, `sideCellsOf`, `emptySidesOf`, `fillerCells`, and `addedRow` in
+  `files-page.ts` hold the selectors. Re-check: on a sandbox pull request in Split, move a
+  changed row's `td:nth-child(n+3)` pair into the next changed row, comment on the moved
+  line, and read the posted comment's line and side; then expand the hunk and count
+  `table` nodes.
 - **Find the comment controls by these hooks.** The add-comment button is
   `button[data-add-comment-button="true"]` (`aria-label="Add comment"`), shown once a
   row's code cell is hovered. Its form is a `[role=dialog]` named "Comment view", with no
@@ -479,8 +517,9 @@ on a private one.
   measured.
   - **The "+".** On both page kinds it is `button[aria-label="Add comment"]`; only a pull
     request also marks it `data-add-comment-button`. GitHub mounts one "+" in the hovered
-    `td.diff-text-cell` and moves it to the last hovered line. A synthetic `mouseover` on
-    the cell mounts it a frame later; `mousemove` or `pointerover` alone doesn't.
+    text cell (`td.diff-text-cell`, or `td[data-diff-cell="text"]` in the data-cell
+    markup) and moves it to the last hovered line. A synthetic `mouseover` on the cell
+    mounts it a frame later; `mousemove` or `pointerover` alone doesn't.
   - **A range.** A press (`pointerdown`, `mousedown` with `buttons: 1`, `pointerup`,
     `mouseup`, `click`) on a number cell, then the same press with `shiftKey` on another,
     writes that range into the hash, with no scroll, focus move, or `hashchange`. A pull
@@ -497,37 +536,43 @@ on a private one.
     on the pressed side, so it needs no clearing.
   - **Number cells.** A commit's are `td.diff-line-number`, not `td.new-diff-line-number`.
     On a commit's Unified deletion row, the new-side number cell is an empty
-    `td.diff-line-number`. A pull request uses `.empty-diff-line` there. So the old-side
-    number cell is two cells before the code cell.
+    `td.diff-line-number`. A pull request uses `.empty-diff-line` there, or
+    `td[data-diff-cell="empty"]` in the data-cell markup. So the old-side number cell is
+    two cells before the code cell.
   - **Structural.** The "+", number-cell selection, and the box all follow Structural's
     moved cells.
-  - **Tint the `td`.** `code.diff-text` stops about 20px short of its cell's left edge.
+  - **Tint the `td`.** The line's `code` (`code.diff-text`, or the data-cell markup's bare
+    `code`) stops about 20px short of its cell's left edge.
   - **Re-check:** hover a code cell, read where `button[aria-label="Add comment"]` mounts,
     then replay the press sequence above from the console.
 - **Test against the captured tables:** `tests/fixtures/files-page-diff-*.html` (pull
   request unified, split, and rename) and `tests/fixtures/commit-page-diff-*.html` (commit
-  unified, split, and `?w=1` in both layouts). Each fixture's header comment names its
-  source page. Like every fixture, they can lag GitHub's live markup.
+  unified, split, and `?w=1` in both layouts). The pull request unified, split, rename,
+  and `files-page-pairing-split.html` fixtures each have a `-data-cells` twin in the
+  data-cell markup. Each fixture's header comment names its source page. Like every
+  fixture, they can lag GitHub's live markup.
 - **Re-check:** signed in, load sandbox PR #3's Changes and commit `8d807ee`, each plain
-  and with `?diff=split`. Over `td.diff-text-cell`, read the `code` classes, the `td`'s
-  `data-line-anchor`, `data-diff-side`, `data-line-number`, `data-diff-line-key`, and
-  `data-grid-cell-id`, the `code`'s children in order, and the cells per `tr`; read the
-  hunk header's anchor and its element. Find the review thread's
-  `closest("td.diff-text-cell")` and its position after the `code`. Compare each region id
-  with `crypto.subtle.digest('SHA-256', …)` of its path. On PR #3, click
-  `button[aria-label="Expand file up from line 17"]` in page context (it is `aria-hidden`,
-  so a role query misses it) and diff the rows' classes. For text nodes, stash the text
-  nodes of a region's `.diff-text-inner` elements on `window`, run each interaction, and
-  read each node's `isConnected`. On PR #2, click Load Diff in
+  and with `?diff=split`, and note which markup each serves. Over each text cell
+  (`td.diff-text-cell` or `td[data-diff-cell="text"]`), read the `code` classes and
+  `data-diff-type`, the `td`'s `data-line-anchor`, `data-diff-side`, `data-line-number`,
+  `data-diff-line-key`, and `data-grid-cell-id`, the `code`'s children in order, and the
+  cells per `tr`; read the hunk header's anchor and its element. Find the review thread's
+  `closest('td.diff-text-cell, td[data-diff-cell="text"]')` and its position after the
+  `code`. Compare each region id with `crypto.subtle.digest('SHA-256', …)` of its path. On
+  PR #3, click `button[aria-label="Expand file up from line 17"]` in page context (it is
+  `aria-hidden`, so a role query misses it) and diff the rows' classes. For text nodes,
+  stash the text nodes of a region's `.diff-text-inner` (or `[data-diff-text-inner]`)
+  elements on `window`, run each interaction, and read each node's `isConnected`. On PR
+  #2, click Load Diff in
   `#diff-211423e32384e0dd9ef7b5ea32ea75b4e16f023deb9254c5b58d7d9e7ddaa6b0`, count
-  `tr.diff-line-row`, keep the first, middle, and last rows, and scroll. Count changed
-  cells on cli/cli@aac4387 with and without `?w=1`. Curl cli/cli@1837454's `.diff`,
-  compare its per-file `+`/`-` counts with the page's after scrolling to the end, and with
-  `gh api repos/cli/cli/compare/679ca5f...1837454`. For the Highlight API, set a Range
-  from the start of a `.diff-text-inner` through its first `.x` from a content script,
-  append a `<style>` holding a `::highlight()` rule to `document.head`, and screenshot the
-  row before and after. For reload state, collapse commit `8d807ee`'s file, reload, and
-  count `table[data-diff-anchor]`. Signed in, run
+  `tr.diff-line-row` (or `tr[class*="diffLineRow__"]`), keep the first, middle, and last
+  rows, and scroll. Count changed cells on cli/cli@aac4387 with and without `?w=1`. Curl
+  cli/cli@1837454's `.diff`, compare its per-file `+`/`-` counts with the page's after
+  scrolling to the end, and with `gh api repos/cli/cli/compare/679ca5f...1837454`. For the
+  Highlight API, set a Range from the start of a `.diff-text-inner` through its first `.x`
+  from a content script, append a `<style>` holding a `::highlight()` rule to
+  `document.head`, and screenshot the row before and after. For reload state, collapse
+  commit `8d807ee`'s file, reload, and count `table[data-diff-anchor]`. Signed in, run
   `bun bench/structural-live.ts --browser <b> --state <path>` in each browser to re-check
   line selection, the comment controls, quiet backgrounds, and contrast. Probe the rest by
   hand: add the word-mark rule as `table[data-x] .syntax-highlighted-line.addition .x` and
@@ -734,16 +779,18 @@ on a private one.
   on a table that hasn't rendered yet first fires once it renders (Chromium and Firefox,
   signed in, 2026-11-14).
 - **Clip a line on its code, not its `td.diff-text-cell`, and make the code a block to do
-  it.** GitHub draws `code.diff-text` inline, so `overflow` set on it does nothing until
-  it is `display: block`. The `td` holds GitHub's absolutely positioned add-comment button
-  at `left: -11px`, its action bar, and its inline markers row, which hang past the cell's
-  edges, so a clip on the `td` cuts all of them. The code ends about 24px inside the cell,
-  the strip the action bar sits in. GitHub sets the `td` to `position: relative`, so it is
-  the offset parent of both the code and its `.diff-text-inner`. Measure a line's reach,
-  the inner's `offsetLeft + offsetWidth`, against the code's `offsetLeft + clientWidth`,
-  not the cell's `clientWidth`. A fixture without GitHub's sheet must position the `td`
-  too: in Firefox, a static `td` is the code's offset parent but not the inner's, which
-  then measures from the table (Chromium and Firefox, signed in, 2026-11-14).
+  it.** GitHub draws a line's code (`code.diff-text`, or the data-cell markup's bare
+  `code` under `td[data-diff-cell="text"]`) inline, so `overflow` set on it does nothing
+  until it is `display: block`. The `td` holds GitHub's absolutely positioned add-comment
+  button at `left: -11px`, its action bar, and its inline markers row, which hang past the
+  cell's edges, so a clip on the `td` cuts all of them. The code ends about 24px inside
+  the cell, the strip the action bar sits in. GitHub sets the `td` to
+  `position: relative`, so it is the offset parent of both the code and its
+  `.diff-text-inner`. Measure a line's reach, the inner's `offsetLeft + offsetWidth`,
+  against the code's `offsetLeft + clientWidth`, not the cell's `clientWidth`. A fixture
+  without GitHub's sheet must position the `td` too: in Firefox, a static `td` is the
+  code's offset parent but not the inner's, which then measures from the table (Chromium
+  and Firefox, signed in, 2026-11-14).
 - **Test the menu against the captured menus:** `tests/fixtures/layout-menu-pr.html` and
   `tests/fixtures/layout-menu-commit.html`, each opened from the gear with Unified saved.
 - **Test the gear against the captured toolbars:**
@@ -755,13 +802,14 @@ on a private one.
   ancestors. Click it, then read every `[role^=menuitem]` under `#__primerPortalRoot__`
   with its `role`, text, and `aria-checked`; on the pull request, hover Whitespace changes
   for its submenu. Load each page with `?diff=split`, then `?diff=unified`, then plain,
-  and count the `td.diff-text-cell` per row. Open the commit's menu on a plain load and on
-  a `?w=1` load without clicking any `menuitemcheckbox`. To check persistence, note the
-  checked Layout item, choose Split, reload, read the layout, then choose the original
-  item and confirm it is checked after a reload, and load `?diff=unified` while Split is
-  saved. On the commit, count the gear role query's matches at 1280px and 700px wide and
-  read which is visible. For the columns, load PR #3 and commit `8d807ee` each with
-  `?diff=split` and `?diff=unified`, and PR #9 with `?diff=split`, and read
+  and count the text cells (`td.diff-text-cell` or `td[data-diff-cell="text"]`) per row.
+  Open the commit's menu on a plain load and on a `?w=1` load without clicking any
+  `menuitemcheckbox`. To check persistence, note the checked Layout item, choose Split,
+  reload, read the layout, then choose the original item and confirm it is checked after a
+  reload, and load `?diff=unified` while Split is saved. On the commit, count the gear
+  role query's matches at 1280px and 700px wide and read which is visible. For the
+  columns, load PR #3 and commit `8d807ee` each with `?diff=split` and `?diff=unified`,
+  and PR #9 with `?diff=split`, and read
   `[...document.querySelectorAll('table[data-diff-anchor]')].map(t => t.querySelector('colgroup')?.childElementCount)`;
   for deleted files, use [cli/cli PR #14872](https://github.com/cli/cli/pull/14872) and
   [cli/cli@b564a77225](https://github.com/cli/cli/commit/b564a77225) after clicking Load

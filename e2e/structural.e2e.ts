@@ -36,7 +36,21 @@ const test = base.extend<object, { bundle: string }>({
 const readFixture = (name: string) =>
   readFileSync(join(import.meta.dirname, "../tests/fixtures", name), "utf8");
 
-const PR_SPLIT = "files-page-diff-split.html";
+/** A pull request's tables in each markup GitHub serves it in, with the same lines and anchors. */
+const MARKUPS = [
+  {
+    markup: "class markup",
+    split: "files-page-diff-split.html",
+    unified: "files-page-diff-unified.html",
+    pairing: "files-page-pairing-split.html",
+  },
+  {
+    markup: "data cells",
+    split: "files-page-diff-split-data-cells.html",
+    unified: "files-page-diff-unified-data-cells.html",
+    pairing: "files-page-pairing-split-data-cells.html",
+  },
+] as const;
 const COMMIT_SPLIT = "commit-page-diff-split.html";
 const PR_ANCHOR = "diff-ff278ec599adfd033d35a083ebe8948db8bf177c9817dee8ddc4f3a9e3f5728e";
 const COMMIT_ANCHOR = "diff-cc3fb1ce8d7fcf13784c71a054155c0fcde23acb2ebee6c808198187e6232c6a";
@@ -67,61 +81,69 @@ const replaceTable = (page: Page, anchor: string) =>
     table?.replaceWith(table.cloneNode(true));
   }, anchor);
 
-const startPainted = async (page: Page, bundle: string) => {
-  await mount(page, bundle, [PR_SPLIT, COMMIT_SPLIT]);
+const startPainted = async (page: Page, bundle: string, split: string) => {
+  await mount(page, bundle, [split, COMMIT_SPLIT]);
   await page.evaluate(() => window.structural.start());
   await repaint(page);
 };
 
-test("paints both split tables after load", async ({ page, bundle }) => {
-  await startPainted(page, bundle);
+for (const { markup, split } of MARKUPS)
+  test(`paints both split tables after load (${markup})`, async ({ page, bundle }) => {
+    await startPainted(page, bundle, split);
 
-  const { added, removed, stale, texts } = await ranges(page);
-  expect(added + removed).toBeGreaterThan(0);
-  expect(stale).toBe(0);
-  expect(texts.every((text) => text.length > 0)).toBe(true);
-  expect(await page.evaluate(() => window.structural.outcomes())).toEqual({
-    [PR_ANCHOR]: "painted",
-    [COMMIT_ANCHOR]: "painted",
+    const { added, removed, stale, texts } = await ranges(page);
+    expect(added + removed).toBeGreaterThan(0);
+    expect(stale).toBe(0);
+    expect(texts.every((text) => text.length > 0)).toBe(true);
+    expect(await page.evaluate(() => window.structural.outcomes())).toEqual({
+      [PR_ANCHOR]: "painted",
+      [COMMIT_ANCHOR]: "painted",
+    });
+    await expect(page.locator("tr[data-gh-prism-quiet]")).not.toHaveCount(0);
+    await expect(page.locator("table[data-gh-prism-structural]")).toHaveCount(2);
   });
-  await expect(page.locator("tr[data-gh-prism-quiet]")).not.toHaveCount(0);
-  await expect(page.locator("table[data-gh-prism-structural]")).toHaveCount(2);
-});
 
-test("repaints a table replaced by expanding context, with no stale range", async ({
-  page,
-  bundle,
-}) => {
-  await startPainted(page, bundle);
-  const before = await ranges(page);
-  await page.evaluate(() => window.structural.mark());
+for (const { markup, split } of MARKUPS)
+  test(`repaints a table replaced by expanding context, with no stale range (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await startPainted(page, bundle, split);
+    const before = await ranges(page);
+    await page.evaluate(() => window.structural.mark());
 
-  await replaceTable(page, COMMIT_ANCHOR);
-  await repaint(page);
+    await replaceTable(page, COMMIT_ANCHOR);
+    await repaint(page);
 
-  const after = await ranges(page);
-  expect(after.stale).toBe(0);
-  expect([after.added, after.removed]).toEqual([before.added, before.removed]);
-  expect(await page.evaluate(() => window.structural.kept())).toBeLessThan(
-    after.added + after.removed,
-  );
-});
-
-test("keeps every range when a thread mounts inside a painted cell", async ({ page, bundle }) => {
-  await startPainted(page, bundle);
-  await page.evaluate(() => window.structural.mark());
-
-  await page.evaluate(() => {
-    const [range] = CSS.highlights.get("gh-prism-removed") ?? [];
-    const cell = range?.startContainer.parentElement?.closest("td.diff-text-cell");
-    cell?.querySelector("code")?.after(document.createElement("div"));
+    const after = await ranges(page);
+    expect(after.stale).toBe(0);
+    expect([after.added, after.removed]).toEqual([before.added, before.removed]);
+    expect(await page.evaluate(() => window.structural.kept())).toBeLessThan(
+      after.added + after.removed,
+    );
   });
-  await repaint(page);
 
-  const { added, removed, stale } = await ranges(page);
-  expect(await page.evaluate(() => window.structural.kept())).toBe(added + removed);
-  expect(stale).toBe(0);
-});
+for (const { markup, split } of MARKUPS)
+  test(`keeps every range when a thread mounts inside a painted cell (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await startPainted(page, bundle, split);
+    await page.evaluate(() => window.structural.mark());
+
+    await page.evaluate(() => {
+      const [range] = CSS.highlights.get("gh-prism-removed") ?? [];
+      const cell = range?.startContainer.parentElement?.closest(
+        'td:is(.diff-text-cell, [data-diff-cell="text"])',
+      );
+      cell?.querySelector("code")?.after(document.createElement("div"));
+    });
+    await repaint(page);
+
+    const { added, removed, stale } = await ranges(page);
+    expect(await page.evaluate(() => window.structural.kept())).toBe(added + removed);
+    expect(stale).toBe(0);
+  });
 
 test("paints a table that loads after the painter starts", async ({ page, bundle }) => {
   await mount(page, bundle, [""]);
@@ -180,91 +202,100 @@ test("paints under hide whitespace, where the file has lines the table doesn't m
   expect(added + removed).toBeGreaterThan(0);
 });
 
-test("clears a table switched to unified and repaints it switched back", async ({
-  page,
-  bundle,
-}) => {
-  await mount(page, bundle, [PR_SPLIT]);
-  await page.evaluate(() => window.structural.start());
-  await repaint(page);
-  const unified = readFixture("files-page-diff-unified.html");
+for (const { markup, split, unified: unifiedFixture } of MARKUPS)
+  test(`clears a table switched to unified and repaints it switched back (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await mount(page, bundle, [split]);
+    await page.evaluate(() => window.structural.start());
+    await repaint(page);
+    const unified = readFixture(unifiedFixture);
 
-  await page.evaluate((unified) => {
-    const template = document.createElement("template");
-    template.innerHTML = unified;
-    const table = document.querySelector("table");
-    const replacement = template.content.querySelector("table");
-    if (!table || !replacement) return;
-    const split = [...table.children];
-    table.replaceChildren(...replacement.children);
-    (window as unknown as { split: Element[] }).split = split;
-  }, unified);
-  await repaint(page);
+    await page.evaluate((unified) => {
+      const template = document.createElement("template");
+      template.innerHTML = unified;
+      const table = document.querySelector("table");
+      const replacement = template.content.querySelector("table");
+      if (!table || !replacement) return;
+      const split = [...table.children];
+      table.replaceChildren(...replacement.children);
+      (window as unknown as { split: Element[] }).split = split;
+    }, unified);
+    await repaint(page);
 
-  const cleared = await ranges(page);
-  expect(cleared.added + cleared.removed).toBe(0);
-  await expect(page.locator(MARKED)).toHaveCount(0);
+    const cleared = await ranges(page);
+    expect(cleared.added + cleared.removed).toBe(0);
+    await expect(page.locator(MARKED)).toHaveCount(0);
 
-  await page.evaluate(() => {
-    const { split } = window as unknown as { split: Element[] };
-    document.querySelector("table")?.replaceChildren(...split);
+    await page.evaluate(() => {
+      const { split } = window as unknown as { split: Element[] };
+      document.querySelector("table")?.replaceChildren(...split);
+    });
+    await repaint(page);
+
+    const repainted = await ranges(page);
+    expect(repainted.added + repainted.removed).toBeGreaterThan(0);
+    await expect(page.locator("table[data-gh-prism-structural]")).toHaveCount(1);
   });
-  await repaint(page);
 
-  const repainted = await ranges(page);
-  expect(repainted.added + repainted.removed).toBeGreaterThan(0);
-  await expect(page.locator("table[data-gh-prism-structural]")).toHaveCount(1);
-});
+for (const { markup, split } of MARKUPS)
+  test(`leaves a table whose text doesn't match its file unpainted (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await mount(page, bundle, [split, COMMIT_SPLIT]);
 
-test("leaves a table whose text doesn't match its file unpainted", async ({ page, bundle }) => {
-  await mount(page, bundle, [PR_SPLIT, COMMIT_SPLIT]);
+    await page.evaluate((anchor) => {
+      const files = window.structural.synthesize();
+      const file = files[anchor];
+      if (!file) return;
+      const [line] = Object.keys(file.text.new);
+      files[anchor] = {
+        ...file,
+        text: { ...file.text, new: { ...file.text.new, [Number(line)]: "altered" } },
+      };
+      window.structural.start(files);
+    }, PR_ANCHOR);
+    await repaint(page);
 
-  await page.evaluate((anchor) => {
-    const files = window.structural.synthesize();
-    const file = files[anchor];
-    if (!file) return;
-    const [line] = Object.keys(file.text.new);
-    files[anchor] = {
-      ...file,
-      text: { ...file.text, new: { ...file.text.new, [Number(line)]: "altered" } },
-    };
-    window.structural.start(files);
-  }, PR_ANCHOR);
-  await repaint(page);
-
-  expect(await page.evaluate(() => window.structural.outcomes())).toEqual({
-    [PR_ANCHOR]: "mismatch",
-    [COMMIT_ANCHOR]: "painted",
+    expect(await page.evaluate(() => window.structural.outcomes())).toEqual({
+      [PR_ANCHOR]: "mismatch",
+      [COMMIT_ANCHOR]: "painted",
+    });
+    const pr = page.locator(`table[data-diff-anchor="${PR_ANCHOR}"]`);
+    await expect(pr).not.toHaveAttribute("data-gh-prism-structural");
+    await expect(pr.locator(MARKED)).toHaveCount(0);
+    expect(
+      await pr.evaluate((table) =>
+        [...CSS.highlights.values()]
+          .flatMap((h) => [...h])
+          .some((r) => table.contains(r.startContainer)),
+      ),
+    ).toBe(false);
+    await expect(page.locator(`table[data-diff-anchor="${COMMIT_ANCHOR}"]`)).toHaveAttribute(
+      "data-gh-prism-structural",
+    );
   });
-  const pr = page.locator(`table[data-diff-anchor="${PR_ANCHOR}"]`);
-  await expect(pr).not.toHaveAttribute("data-gh-prism-structural");
-  await expect(pr.locator(MARKED)).toHaveCount(0);
-  expect(
-    await pr.evaluate((table) =>
-      [...CSS.highlights.values()]
-        .flatMap((h) => [...h])
-        .some((r) => table.contains(r.startContainer)),
-    ),
-  ).toBe(false);
-  await expect(page.locator(`table[data-diff-anchor="${COMMIT_ANCHOR}"]`)).toHaveAttribute(
-    "data-gh-prism-structural",
-  );
-});
 
-test("abort removes every highlight and mark, and stops repainting", async ({ page, bundle }) => {
-  await startPainted(page, bundle);
+for (const { markup, split } of MARKUPS)
+  test(`abort removes every highlight and mark, and stops repainting (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await startPainted(page, bundle, split);
 
-  await page.evaluate(() => window.structural.stop());
+    await page.evaluate(() => window.structural.stop());
 
-  expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
-  await expect(page.locator(MARKED)).toHaveCount(0);
+    expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
+    await expect(page.locator(MARKED)).toHaveCount(0);
 
-  await replaceTable(page, COMMIT_ANCHOR);
-  await repaint(page);
+    await replaceTable(page, COMMIT_ANCHOR);
+    await repaint(page);
 
-  expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
-  await expect(page.locator(MARKED)).toHaveCount(0);
-});
+    expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
+    await expect(page.locator(MARKED)).toHaveCount(0);
+  });
 
 /** Chromium's running count of layouts. */
 async function layoutCount(cdp: CDPSession): Promise<number> {
@@ -274,25 +305,26 @@ async function layoutCount(cdp: CDPSession): Promise<number> {
   return count.value;
 }
 
-test("a repaint forces no layout", async ({ page, browserName, bundle }) => {
-  test.skip(browserName === "firefox", "CDP's LayoutCount has no Firefox equivalent");
-  await mount(page, bundle, [PR_SPLIT, COMMIT_SPLIT]);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Performance.enable");
-  const layoutsAcrossReplace = async () => {
-    await repaint(page);
-    const before = await layoutCount(cdp);
-    await replaceTable(page, COMMIT_ANCHOR);
-    await repaint(page);
-    return (await layoutCount(cdp)) - before;
-  };
+for (const { markup, split } of MARKUPS)
+  test(`a repaint forces no layout (${markup})`, async ({ page, browserName, bundle }) => {
+    test.skip(browserName === "firefox", "CDP's LayoutCount has no Firefox equivalent");
+    await mount(page, bundle, [split, COMMIT_SPLIT]);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const layoutsAcrossReplace = async () => {
+      await repaint(page);
+      const before = await layoutCount(cdp);
+      await replaceTable(page, COMMIT_ANCHOR);
+      await repaint(page);
+      return (await layoutCount(cdp)) - before;
+    };
 
-  const baseline = await layoutsAcrossReplace();
-  await page.evaluate(() => window.structural.start());
-  const painting = await layoutsAcrossReplace();
+    const baseline = await layoutsAcrossReplace();
+    await page.evaluate(() => window.structural.start());
+    const painting = await layoutsAcrossReplace();
 
-  expect(painting).toBe(baseline);
-});
+    expect(painting).toBe(baseline);
+  });
 
 // Routed fixtures load no Primer, so the page gets the variables the sheet reads as literals.
 const TOKENS = `<style>
@@ -418,8 +450,8 @@ test("a word GitHub's diff picked shows its syntax colour in a painted table, an
 // commit's one changed line.
 const WRAPPING = `${TOKENS}<style>
   table { table-layout: fixed; width: 900px; font: 12px/20px monospace; }
-  td.diff-text-cell { padding: 0 24px 0 20px; }
-  .diff-text-inner { display: block; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td:is(.diff-text-cell, [data-diff-cell="text"]) { padding: 0 24px 0 20px; }
+  :is(.diff-text-inner, [data-diff-text-inner]) { display: block; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>`;
 
 /** Starts the painter with one range on the commit's old line 137, over `token`. */
@@ -527,26 +559,34 @@ const layoutOf = (page: Page) =>
     const range = document.createRange();
     return {
       rows: [...document.querySelectorAll("tr")].map((row) => box(row.getBoundingClientRect())),
-      text: [...document.querySelectorAll("code.diff-text .diff-text-inner")].map((root) => {
+      text: [
+        ...document.querySelectorAll(
+          'td:is(.diff-text-cell, [data-diff-cell="text"]) > code :is(.diff-text-inner, [data-diff-text-inner])',
+        ),
+      ].map((root) => {
         range.selectNodeContents(root);
         return [...range.getClientRects()].map(box);
       }),
     };
   });
 
-test("painting moves no row and no text, on wrapped lines too", async ({ page, bundle }) => {
-  await mount(page, bundle, [PR_SPLIT, COMMIT_SPLIT], WRAPPING);
-  await page.addStyleTag({ content: "table { width: 600px !important; }" });
-  const before = await layoutOf(page);
-  expect(before.rows.some(([, , , height = 0]) => height > 2000)).toBe(true);
+for (const { markup, split } of MARKUPS)
+  test(`painting moves no row and no text, on wrapped lines too (${markup})`, async ({
+    page,
+    bundle,
+  }) => {
+    await mount(page, bundle, [split, COMMIT_SPLIT], WRAPPING);
+    await page.addStyleTag({ content: "table { width: 600px !important; }" });
+    const before = await layoutOf(page);
+    expect(before.rows.some(([, , , height = 0]) => height > 2000)).toBe(true);
 
-  await startOver(page, "keyof RenderLinesResponses");
-  await repaint(page);
+    await startOver(page, "keyof RenderLinesResponses");
+    await repaint(page);
 
-  await expect(page.locator("[data-gh-prism-marks]")).not.toHaveCount(0);
-  await expect(page.locator("tr[data-gh-prism-quiet]")).not.toHaveCount(0);
-  expect(await layoutOf(page)).toEqual(before);
-});
+    await expect(page.locator("[data-gh-prism-marks]")).not.toHaveCount(0);
+    await expect(page.locator("tr[data-gh-prism-quiet]")).not.toHaveCount(0);
+    expect(await layoutOf(page)).toEqual(before);
+  });
 
 test("marks a changed token in the system's colours under forced colours", async ({
   page,
@@ -567,8 +607,6 @@ test("marks a changed token in the system's colours under forced colours", async
   expect((await tokenCell.screenshot()).equals(marked)).toBe(false);
 });
 
-const PAIRING_SPLIT = "files-page-pairing-split.html";
-
 /** The engine's line matches for the pairing sandbox pull request's `app/records.py`. */
 async function pairingMatches(): Promise<NonNullable<StructuralFile["matches"]>> {
   const python = grammarOf("records.py");
@@ -586,8 +624,8 @@ async function pairingMatches(): Promise<NonNullable<StructuralFile["matches"]>>
 }
 
 /** Mounts the pairing fixture and starts the painter with the engine's matches on its file. */
-async function startPairing(page: Page, bundle: string) {
-  await mount(page, bundle, [PAIRING_SPLIT]);
+async function startPairing(page: Page, bundle: string, pairing: string) {
+  await mount(page, bundle, [pairing]);
   const matches = await pairingMatches();
   await page.evaluate((matches) => {
     const files = window.structural.synthesize();
@@ -601,7 +639,9 @@ async function startPairing(page: Page, bundle: string) {
 const pairingRows = (page: Page, first: number, count: number) =>
   page.evaluate(
     ({ first, count }) => {
-      const rows = [...document.querySelectorAll("tr.diff-line-row")].map((row) => {
+      const rows = [
+        ...document.querySelectorAll('tr:is(.diff-line-row, [class*="diffLineRow__"])'),
+      ].map((row) => {
         const number = (cell: Element | undefined) => cell?.getAttribute("data-line-number") ?? "-";
         return `${number(row.children[0])}|${number(row.children[2])}`;
       });
@@ -614,61 +654,64 @@ const pairingRows = (page: Page, first: number, count: number) =>
 const githubPairing = ["120|138", "121|-", "122|139"];
 const linedUp = ["120|-", "121|138", "122|139"];
 
-test("lines a new line up opposite its matching old line", async ({ page, bundle }) => {
-  await startPairing(page, bundle);
+for (const { markup, pairing } of MARKUPS)
+  test.describe(markup, () => {
+    test("lines a new line up opposite its matching old line", async ({ page, bundle }) => {
+      await startPairing(page, bundle, pairing);
 
-  expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
-});
+      expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
+    });
 
-test("shows a block needing more rows with one added row", async ({ page, bundle }) => {
-  await startPairing(page, bundle);
+    test("shows a block needing more rows with one added row", async ({ page, bundle }) => {
+      await startPairing(page, bundle, pairing);
 
-  expect(await pairingRows(page, 125, 5)).toEqual([
-    "125|142",
-    "-|143",
-    "126|144",
-    "127|-",
-    "128|145",
-  ]);
-  await expect(page.locator("tr[data-gh-prism-added-row]")).toHaveCount(1);
-});
+      expect(await pairingRows(page, 125, 5)).toEqual([
+        "125|142",
+        "-|143",
+        "126|144",
+        "127|-",
+        "128|145",
+      ]);
+      await expect(page.locator("tr[data-gh-prism-added-row]")).toHaveCount(1);
+    });
 
-test("re-pairs a table replaced by expanding context or loading late, never mixing rows", async ({
-  page,
-  bundle,
-}) => {
-  await startPairing(page, bundle);
-  const table = readFixture(PAIRING_SPLIT);
-  /** Mounts `table` afresh in the region and checks it ends re-paired. */
-  const remountAndCheck = async () => {
-    await page.evaluate((table) => {
-      const region = document.querySelector("#diffs > div");
-      if (region) region.innerHTML = table;
-    }, table);
-    await repaint(page);
-    expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
-    await expect(page.locator("tr[data-gh-prism-added-row]")).toHaveCount(1);
-  };
+    test("re-pairs a table replaced by expanding context or loading late, never mixing rows", async ({
+      page,
+      bundle,
+    }) => {
+      await startPairing(page, bundle, pairing);
+      const table = readFixture(pairing);
+      /** Mounts `table` afresh in the region and checks it ends re-paired. */
+      const remountAndCheck = async () => {
+        await page.evaluate((table) => {
+          const region = document.querySelector("#diffs > div");
+          if (region) region.innerHTML = table;
+        }, table);
+        await repaint(page);
+        expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
+        await expect(page.locator("tr[data-gh-prism-added-row]")).toHaveCount(1);
+      };
 
-  await remountAndCheck();
+      await remountAndCheck();
 
-  await page.evaluate(() => document.querySelector("#diffs > div")?.replaceChildren());
-  await repaint(page);
-  await remountAndCheck();
-});
+      await page.evaluate(() => document.querySelector("#diffs > div")?.replaceChildren());
+      await repaint(page);
+      await remountAndCheck();
+    });
 
-test("turning the mode off restores GitHub's rows", async ({ page, bundle }) => {
-  // Taking a mark off leaves an empty style attribute on its text root; rows are what this checks.
-  const tbody = () =>
-    page.evaluate(() => document.querySelector("tbody")?.innerHTML.replaceAll(' style=""', ""));
-  await mount(page, bundle, [PAIRING_SPLIT]);
-  const before = await tbody();
-  await page.evaluate(() => document.querySelector("#diffs")?.replaceChildren());
-  await startPairing(page, bundle);
-  expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
+    test("turning the mode off restores GitHub's rows", async ({ page, bundle }) => {
+      // Taking a mark off leaves an empty style attribute on its text root; rows are what this checks.
+      const tbody = () =>
+        page.evaluate(() => document.querySelector("tbody")?.innerHTML.replaceAll(' style=""', ""));
+      await mount(page, bundle, [pairing]);
+      const before = await tbody();
+      await page.evaluate(() => document.querySelector("#diffs")?.replaceChildren());
+      await startPairing(page, bundle, pairing);
+      expect(await pairingRows(page, 120, 3)).toEqual(linedUp);
 
-  await page.evaluate(() => window.structural.stop());
+      await page.evaluate(() => window.structural.stop());
 
-  expect(await pairingRows(page, 120, 3)).toEqual(githubPairing);
-  expect(await tbody()).toBe(before);
-});
+      expect(await pairingRows(page, 120, 3)).toEqual(githubPairing);
+      expect(await tbody()).toBe(before);
+    });
+  });

@@ -1074,13 +1074,12 @@ The sheet makes that box scroll sideways over an empty `::after` strip as wide a
 file's larger reach. The table is `position: sticky; left: 0`, so it stays put, and line
 numbers and +/− markers with it. Each line's text shifts left by the smaller of the scroll
 and its own side's reach, and is clipped clear of the +/− marker. The sheet clips each
-line on its `code.diff-text`, not its cell, so GitHub's add-comment button, action bar,
-and inline markers, which hang past the cell's edges, stay whole. In Split and Structural
-mode, both sides of a file share one box, so they scroll together, and a narrower side
-stops at its own end. Hunk headers stay wrapped and don't shift. Structural's notice and
-loading line share the box with the table, and the box is their scroll container, so the
-sheet holds them at its left edge with `top: auto`, and they stop sticking under the file
-header.
+line on its `code`, not its cell, so GitHub's add-comment button, action bar, and inline
+markers, which hang past the cell's edges, stay whole. In Split and Structural mode, both
+sides of a file share one box, so they scroll together, and a narrower side stops at its
+own end. Hunk headers stay wrapped and don't shift. Structural's notice and loading line
+share the box with the table, and the box is their scroll container, so the sheet holds
+them at its left edge with `top: auto`, and they stop sticking under the file header.
 
 ## Click anywhere on a line to comment
 
@@ -1228,7 +1227,9 @@ a visit holds a `startableStructural` view, which keeps only the latest on-scree
 and sections and constructs the painter only once started: at once when `showVisit` is
 given `structural`, which `index.ts` gives only while Structural mode is on, or later
 through the `startStructural` that `showVisit` returns, which replays both into it. So the
-default path mounts no `<style>`, registers no highlight, and adds no observer.
+default path mounts no `<style>`, registers no highlight, and adds no observer. A Split
+table whose anchored lines yield no changed cell logs one `gh-prism:` warning per file,
+the sign that GitHub's diff markup changed (`holdsLines`).
 
 Structural mode is saved as `structuralMode` in [`utils/prefs.ts`](../utils/prefs.ts).
 `index.ts` reads it before watching, narrowing it with `=== true`, and builds one
@@ -1311,9 +1312,9 @@ and whenever it changes.
   [`diffs/structural-marks.ts`](../entrypoints/content/diffs/structural-marks.ts) joins
   the tokens that have only whitespace between them. A line changed in full gets no mark,
   so GitHub's line tint alone shows it. Each mark is a `Range`.
-- **A mask draws each mark.** A marked line's `.diff-text-inner` carries
-  `data-gh-prism-marks` and a `--gh-prism-marks` custom property: an SVG of padded,
-  rounded rectangles that `maskOf` builds. The sheet,
+- **A mask draws each mark.** A marked line's text inner, `.diff-text-inner` or
+  `[data-diff-text-inner]`, carries `data-gh-prism-marks` and a `--gh-prism-marks` custom
+  property: an SVG of padded, rounded rectangles that `maskOf` builds. The sheet,
   [`diffs/structural.css`](../entrypoints/content/diffs/structural.css), paints a
   `::before` behind the text in the mark's colour and masks it with that image, so the
   mark adds no node and takes no space.

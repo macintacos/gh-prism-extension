@@ -105,9 +105,11 @@ export async function multiLine(
     const allSelected = await page.evaluate(() =>
       [...document.querySelectorAll('td[data-selected="true"]')].every((td) =>
         // A one-sided row's empty side carries no data-selected at all.
-        [...(td.parentElement?.querySelectorAll("td:not(.empty-diff-line)") ?? [])].every(
-          (cell) => cell.getAttribute("data-selected") === "true",
-        ),
+        [
+          ...(td.parentElement?.querySelectorAll(
+            'td:not(:is(.empty-diff-line, [data-diff-cell="empty"]))',
+          ) ?? []),
+        ].every((cell) => cell.getAttribute("data-selected") === "true"),
       ),
     );
     const quietBackground = await background(quiet);

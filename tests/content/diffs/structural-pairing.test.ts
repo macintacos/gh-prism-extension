@@ -19,7 +19,9 @@ import type { LineAnnotation, StructuralFile } from "../../../utils/structural/c
 import commitWhitespaceSplit from "../../fixtures/commit-page-diff-whitespace-split.html?raw";
 import { anchorOfTable, mountDiffs, sectionsOf, tableAt } from "../../fixtures/diff-tables";
 import prUnified from "../../fixtures/files-page-diff-unified.html?raw";
+import prUnifiedDataCells from "../../fixtures/files-page-diff-unified-data-cells.html?raw";
 import pairingSplit from "../../fixtures/files-page-pairing-split.html?raw";
+import pairingSplitDataCells from "../../fixtures/files-page-pairing-split-data-cells.html?raw";
 import { stubHighlights } from "../../fixtures/highlights";
 import { stubResizeObserver } from "../../fixtures/resize-observer";
 
@@ -27,6 +29,23 @@ import { stubResizeObserver } from "../../fixtures/resize-observer";
 const MATCHES = [
   { old: 121, new: 138, count: 3, shorter: 5 },
   { old: 126, new: 144, count: 4, shorter: 6 },
+];
+
+/** The pairing fixture and a Unified table in each of GitHub's two diff-line markups. */
+const MARKUPS = [
+  {
+    markup: "class",
+    pairing: pairingSplit,
+    unified: prUnified,
+    filler: (_side: string) => ".empty-diff-line:not([data-diff-cell])",
+  },
+  {
+    markup: "data-cell",
+    pairing: pairingSplitDataCells,
+    unified: prUnifiedDataCells,
+    filler: (side: string) =>
+      `[class*="emptyDiffLine__"][data-diff-cell="empty"][data-diff-side="${side}"]:not(.empty-diff-line)`,
+  },
 ];
 
 /** A file whose text is `table`'s mounted changed lines, with `matches`. */
@@ -42,7 +61,7 @@ const fileWith = (table: HTMLTableElement, matches?: StructuralFile["matches"]):
 
 /** Each row's old and new line numbers, `-` for a side with none. */
 const rowLines = (table: HTMLTableElement) =>
-  [...table.querySelectorAll("tr.diff-line-row")].map((row) => {
+  [...table.querySelectorAll('tr:is(.diff-line-row, [class*="diffLineRow__"])')].map((row) => {
     const [oldNumber, , newNumber] = row.children;
     const number = (cell: Element | undefined) => cell?.getAttribute("data-line-number") ?? "-";
     return `${number(oldNumber)}|${number(newNumber)}`;
@@ -60,7 +79,7 @@ const cellOf = (table: HTMLTableElement, suffix: string) => {
   return cell;
 };
 
-describe("pairTable", () => {
+describe.each(MARKUPS)("pairTable ($markup markup)", ({ pairing, filler: fillerOn }) => {
   let snapshots: PairingSnapshots;
 
   beforeEach(() => {
@@ -68,7 +87,7 @@ describe("pairTable", () => {
   });
 
   it("lines a new line up opposite its matching old line, leaving the other old line opposite empty space", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
 
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
@@ -76,7 +95,7 @@ describe("pairTable", () => {
   });
 
   it("re-pairs a table with a changed cell outside its file's hunks", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const file = fileWith(table, MATCHES);
     const { 120: _, ...oldAnnotations } = file.annotations.old;
     const outside = {
@@ -91,7 +110,7 @@ describe("pairTable", () => {
   });
 
   it("adds a row where a block needs more rows than GitHub drew", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
 
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
@@ -106,7 +125,7 @@ describe("pairTable", () => {
   });
 
   it("keeps each side's line numbers in file order", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
     const numbers = (side: string) =>
@@ -118,21 +137,34 @@ describe("pairTable", () => {
   });
 
   it("gives created empty space no line number, anchor, or control", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
     const fillers = [...table.querySelectorAll(`[${FILLER_ATTR}]`)];
     expect(fillers.length).toBeGreaterThan(0);
     for (const filler of fillers) {
-      expect(filler.matches("td.empty-diff-line")).toBe(true);
+      expect(filler.matches('td:is(.empty-diff-line, [data-diff-cell="empty"])')).toBe(true);
       expect(filler.hasAttribute("data-line-number")).toBe(false);
       expect(filler.hasAttribute("data-line-anchor")).toBe(false);
       expect(filler.querySelector("button")).toBeNull();
     }
   });
 
+  it("builds empty space and added rows in its table's own markup", () => {
+    const table = tableAt(mountDiffs(pairing));
+    const githubRow = table.querySelector(
+      'tr:is(.diff-line-row, [class*="diffLineRow__"])',
+    )?.className;
+    pairTable(table, fileWith(table, MATCHES), snapshots);
+
+    for (const filler of table.querySelectorAll<HTMLTableCellElement>(`[${FILLER_ATTR}]`))
+      expect(filler.matches(fillerOn(filler.cellIndex < 2 ? "left" : "right"))).toBe(true);
+    for (const row of table.querySelectorAll(`tr[${ADDED_ROW_ATTR}]`))
+      expect(row.className).toBe(githubRow);
+  });
+
   it("keeps a line cell found by its anchor and as a changed cell inside an added row", () => {
-    const diffs = mountDiffs(pairingSplit);
+    const diffs = mountDiffs(pairing);
     const table = tableAt(diffs);
     pairTable(table, fileWith(table, MATCHES), snapshots);
     const page = { diffs } as unknown as NonNullable<ReturnType<typeof findFilesPage>>;
@@ -147,7 +179,7 @@ describe("pairTable", () => {
   });
 
   it("moves a review thread with its line", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const thread = document.createElement("div");
     cellOf(table, "R138").append(thread);
 
@@ -157,7 +189,7 @@ describe("pairTable", () => {
   });
 
   it("changes nothing when run again on the same file", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const file = fileWith(table, MATCHES);
     pairTable(table, file, snapshots);
     const once = table.outerHTML;
@@ -167,11 +199,11 @@ describe("pairTable", () => {
   });
 
   it("re-pairs a table that replaced its rows from scratch, and the old snapshot drops once unmounted", () => {
-    const diffs = mountDiffs(pairingSplit);
+    const diffs = mountDiffs(pairing);
     const file = fileWith(tableAt(diffs), MATCHES);
     pairTable(tableAt(diffs), file, snapshots);
     const region = tableAt(diffs).parentElement as HTMLElement;
-    region.innerHTML = pairingSplit;
+    region.innerHTML = pairing;
     const fresh = tableAt(diffs);
 
     expect(pairTable(fresh, file, snapshots)).toBe(true);
@@ -187,7 +219,7 @@ describe("pairTable", () => {
   });
 
   it("leaves a file with no matches as GitHub drew it", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const before = table.outerHTML;
 
     expect(pairTable(table, fileWith(table), snapshots)).toBe(false);
@@ -195,7 +227,7 @@ describe("pairTable", () => {
   });
 
   it("leaves a table whose changed text differs from its file as GitHub drew it, and settles", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const before = table.outerHTML;
     const matching = fileWith(table, MATCHES);
     const file = {
@@ -209,7 +241,7 @@ describe("pairTable", () => {
   });
 
   it("puts GitHub's rows back when the same table's file changes to one with nothing to pair", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const before = table.outerHTML;
     pairTable(table, fileWith(table, MATCHES), snapshots);
 
@@ -218,11 +250,11 @@ describe("pairTable", () => {
   });
 
   it("re-pairs a table that kept its element but replaced its rows", () => {
-    const diffs = mountDiffs(pairingSplit);
+    const diffs = mountDiffs(pairing);
     const table = tableAt(diffs);
     const file = fileWith(table, MATCHES);
     pairTable(table, file, snapshots);
-    const github = tableAt(mountDiffs(pairingSplit));
+    const github = tableAt(mountDiffs(pairing));
     document.body.replaceChildren(diffs);
 
     table.replaceChildren(...github.children);
@@ -233,7 +265,7 @@ describe("pairTable", () => {
   });
 
   it("leaves a block whose row lacks a side's cells as GitHub drew it", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const file = fileWith(table, MATCHES);
     cellOf(table, "R144").previousElementSibling?.remove();
 
@@ -243,7 +275,7 @@ describe("pairTable", () => {
   });
 
   it("leaves a row whose cells stay put untouched", () => {
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     // Context row 122|139 turned into a changed one, extending the block 120-121|138 to three rows.
     const row = cellOf(table, "R139").closest("tr");
     const [, oldCode, , newCode] = row?.children ?? [];
@@ -283,12 +315,12 @@ describe("fillerCells", () => {
   });
 });
 
-describe("restoreTable", () => {
+describe.each(MARKUPS)("restoreTable ($markup markup)", ({ pairing }) => {
   it("restores GitHub's markup exactly, with a thread added while re-paired", () => {
-    const expected = tableAt(mountDiffs(pairingSplit));
+    const expected = tableAt(mountDiffs(pairing));
     cellOf(expected, "R138").append(Object.assign(document.createElement("div"), { id: "t" }));
     const want = expected.outerHTML;
-    const table = tableAt(mountDiffs(pairingSplit));
+    const table = tableAt(mountDiffs(pairing));
     const snapshots: PairingSnapshots = new Map();
     pairTable(table, fileWith(table, MATCHES), snapshots);
     cellOf(table, "R138").append(Object.assign(document.createElement("div"), { id: "t" }));
@@ -300,7 +332,7 @@ describe("restoreTable", () => {
   });
 });
 
-describe("paintStructural's re-pairing", () => {
+describe.each(MARKUPS)("paintStructural's re-pairing ($markup markup)", ({ pairing, unified }) => {
   let controller: AbortController;
   let restoreHighlights: () => void;
   let sizes: ReturnType<typeof stubResizeObserver>;
@@ -334,11 +366,11 @@ describe("paintStructural's re-pairing", () => {
   });
 
   it("re-pairs a split table and restores GitHub's markup on abort", async () => {
-    const github = tableAt(mountDiffs(pairingSplit));
+    const github = tableAt(mountDiffs(pairing));
     // Painting rewrites the table's inline style, which reserializes it unchanged.
     github.setAttribute("style", github.style.cssText);
     const want = github.outerHTML;
-    const diffs = await paint(pairingSplit, MATCHES);
+    const diffs = await paint(pairing, MATCHES);
     const table = tableAt(diffs);
     expect(rowsAround(table, "120", 2)).toEqual(["120|-", "121|138"]);
 
@@ -348,12 +380,12 @@ describe("paintStructural's re-pairing", () => {
   });
 
   it("ends on GitHub's Unified rows, with nothing gh-prism added, when Unified replaces a re-paired table's rows", async () => {
-    const unified = tableAt(mountDiffs(prUnified));
-    const want = unified.innerHTML;
-    const diffs = await paint(pairingSplit, MATCHES);
+    const github = tableAt(mountDiffs(unified));
+    const want = github.innerHTML;
+    const diffs = await paint(pairing, MATCHES);
     const table = tableAt(diffs);
 
-    table.replaceChildren(...unified.children);
+    table.replaceChildren(...github.children);
     await vi.advanceTimersByTimeAsync(100);
     controller.abort();
 
@@ -362,8 +394,8 @@ describe("paintStructural's re-pairing", () => {
   });
 
   it("leaves a unified table as GitHub drew it", async () => {
-    const want = tableAt(mountDiffs(prUnified)).outerHTML;
-    const diffs = await paint(prUnified, [{ old: 1, new: 1, count: 5, shorter: 5 }]);
+    const want = tableAt(mountDiffs(unified)).outerHTML;
+    const diffs = await paint(unified, [{ old: 1, new: 1, count: 5, shorter: 5 }]);
 
     expect(tableAt(diffs).outerHTML).toBe(want);
   });

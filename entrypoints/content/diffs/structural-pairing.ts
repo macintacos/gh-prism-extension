@@ -13,8 +13,8 @@ import {
   changedBlocks,
   changedCells,
   type DiffSide,
+  emptySidesOf,
   fillerCells,
-  pageKindOf,
   type SideCells,
   sideCellsOf,
 } from "../files-page";
@@ -138,7 +138,7 @@ function writeBlock({ rows, paired }: BlockPlan): void {
   const lastRow = rows.at(-1)?.row;
   if (!lastRow) return;
   const doc = lastRow.ownerDocument;
-  const { emptySide } = pageKindOf(lastRow);
+  const emptySide = emptySidesOf(lastRow);
 
   const byLine = { old: new Map<number, SideCells>(), new: new Map<number, SideCells>() };
   const spare = { old: new Set<SideCells>(), new: new Set<SideCells>() };
@@ -158,7 +158,7 @@ function writeBlock({ rows, paired }: BlockPlan): void {
     return reused;
   };
 
-  const added = paired.slice(rows.length).map(() => addedRow(doc, ADDED_ROW_ATTR));
+  const added = paired.slice(rows.length).map(() => addedRow(lastRow, ADDED_ROW_ATTR));
   lastRow.after(...added);
   const targets = [...rows, ...added.map((row) => ({ row, sides: undefined }))];
   paired.forEach((pairedRow, i) => {

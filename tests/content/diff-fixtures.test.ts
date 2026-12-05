@@ -14,8 +14,11 @@ import commitUnified from "../fixtures/commit-page-diff-unified.html?raw";
 import commitWhitespace from "../fixtures/commit-page-diff-whitespace.html?raw";
 import commitWhitespaceSplit from "../fixtures/commit-page-diff-whitespace-split.html?raw";
 import prRename from "../fixtures/files-page-diff-rename.html?raw";
+import prRenameDataCells from "../fixtures/files-page-diff-rename-data-cells.html?raw";
 import prSplit from "../fixtures/files-page-diff-split.html?raw";
+import prSplitDataCells from "../fixtures/files-page-diff-split-data-cells.html?raw";
 import prUnified from "../fixtures/files-page-diff-unified.html?raw";
+import prUnifiedDataCells from "../fixtures/files-page-diff-unified-data-cells.html?raw";
 
 const EXPANDED_ANCHOR = "diff-ff278ec599adfd033d35a083ebe8948db8bf177c9817dee8ddc4f3a9e3f5728eR1";
 
@@ -37,6 +40,24 @@ const FIXTURES: Fixture[] = [
   { name: "files-page-diff-unified", html: prUnified, layout: "unified", expected: PR_EXPECTED },
   { name: "files-page-diff-split", html: prSplit, layout: "split", expected: PR_EXPECTED },
   { name: "files-page-diff-rename", html: prRename, layout: "unified", expected: RENAME_EXPECTED },
+  {
+    name: "files-page-diff-unified-data-cells",
+    html: prUnifiedDataCells,
+    layout: "unified",
+    expected: PR_EXPECTED,
+  },
+  {
+    name: "files-page-diff-split-data-cells",
+    html: prSplitDataCells,
+    layout: "split",
+    expected: PR_EXPECTED,
+  },
+  {
+    name: "files-page-diff-rename-data-cells",
+    html: prRenameDataCells,
+    layout: "unified",
+    expected: RENAME_EXPECTED,
+  },
   {
     name: "commit-page-diff-unified",
     html: commitUnified,
@@ -145,6 +166,12 @@ describe("certainLayout", () => {
     {
       name: "a two-sided pull request table",
       html: () => prRename,
+      commit: false,
+      layout: "unified",
+    },
+    {
+      name: "a two-sided pull request table (data cells)",
+      html: () => prRenameDataCells,
       commit: false,
       layout: "unified",
     },
@@ -338,6 +365,18 @@ describe("showsUnified", () => {
       unified: true,
     },
     { name: "a two-sided pull request table", html: () => prRename, where: PULL, unified: true },
+    {
+      name: "a two-sided pull request table (data cells)",
+      html: () => prRenameDataCells,
+      where: PULL,
+      unified: true,
+    },
+    {
+      name: "a two-sided data-cell table beside a split one",
+      html: () => prRenameDataCells + prSplitDataCells,
+      where: PULL,
+      unified: false,
+    },
     {
       name: "a commit's unified table",
       html: () => commitUnified,

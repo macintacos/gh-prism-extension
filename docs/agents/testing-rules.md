@@ -116,6 +116,9 @@ tests stand in for are in [`github-rules.md`](github-rules.md).
 
 ## End-to-end and bench
 
+- **Measure a fresh-load scroll state in a new tab.** A `goto` to a URL the tab already
+  visited comes back at that tab's old scroll (`scrollY` 2730 after a scan, Chromium,
+  2026-12-04), while a new tab in the same context starts at 0.
 - **Expect every smoke test to start as a tenured user.** The `context` fixture stores
   `sync:onboarded` before the test runs: through the service worker in Chromium, and by
   clicking "Start reviewing" on a throwaway `PR_URL` page in Firefox, which runs before a
@@ -314,9 +317,10 @@ tests stand in for are in [`github-rules.md`](github-rules.md).
   only once its scroller reaches the end, so the wait hangs until the test times out. The
   scroll cue (`ui/scroll-cue.css`) and the what's-new notes run one each.
 - **Aim a press or drag on a line's text at the text's own box.** Get it from
-  `getBoundingClientRect()` on a `Range` over the text. A short line's `.diff-text-inner`
-  runs past its last character. A hovered line's add-comment "+" covers the cell's left
-  edge. So a press at the inner's edges lands on no text, or on the "+".
+  `getBoundingClientRect()` on a `Range` over the text. A short line's text inner
+  (`.diff-text-inner`, or `[data-diff-text-inner]` in the data-cell markup) runs past its
+  last character. A hovered line's add-comment "+" covers the cell's left edge. So a press
+  at the inner's edges lands on no text, or on the "+".
 - **Keep a live check's screenshots outside `test-results/`.** Playwright empties it at
   the start of every run.
 - **Keep each end-to-end test independent of the others.** `playwright.config.ts` sets
