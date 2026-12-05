@@ -68,6 +68,27 @@ body {
   transform: translateX(16px); /* track width − track height */
 }
 
+/* Disabled while gh-prism is off: Primer's disabled ToggleSwitch, still showing its saved value. */
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]),
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p,
+.gh-prism-switch[aria-disabled="true"] {
+  color: var(--fgColor-disabled);
+}
+
+.gh-prism-switch[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.gh-prism-switch[aria-disabled="true"] .gh-prism-switch-track {
+  border-color: var(--controlTrack-bgColor-disabled);
+  background-color: var(--controlTrack-bgColor-disabled);
+}
+
+.gh-prism-switch[aria-disabled="true"] .gh-prism-switch-knob {
+  border-color: var(--controlKnob-borderColor-disabled);
+  background-color: var(--controlKnob-bgColor-disabled);
+}
+
 ::selection {
   background-color: var(--selection-bgColor);
 }

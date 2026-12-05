@@ -219,8 +219,9 @@ links to example pull requests.
 ### Settings
 
 Click gh-prism's icon in the browser toolbar to open its settings. The first switch turns
-gh-prism off on every GitHub page, and applies when a page next loads. Every other switch
-applies to every open GitHub tab at once, with no reload.
+gh-prism off on every GitHub page, and applies when a page next loads. If any GitHub tab
+is open, flipping it offers to reload those tabs. Every other switch applies to every open
+GitHub tab at once, with no reload.
 
 ## Install
 
@@ -306,7 +307,8 @@ It asks your browser for access to only these hosts:
   commit's diff and file contents, and a pull request's code owners and reviewers. It
   reads each owning team's members, to tell who owns files through a team. On a commit
   page, it asks GitHub's commit search which commit comes next. When search finds none, it
-  reads the branches that hold the commit and the first branch's commits.
+  reads the branches that hold the commit and the first branch's commits. From the
+  settings view, it finds your open GitHub tabs to reload them when you ask.
 - `https://patch-diff.githubusercontent.com/*`: where GitHub redirects diff downloads.
 - `https://raw.githubusercontent.com/*`: where GitHub redirects raw-file downloads.
 

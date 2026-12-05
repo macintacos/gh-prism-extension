@@ -6,6 +6,28 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-05: The settings view says gh-prism is off and offers to reload GitHub's tabs
+
+- **Asked:** EXC-2438 asked for a master switch that, while off, shows the other switches
+  disabled at their saved values, says gh-prism is off, and offers to reload open GitHub
+  tabs.
+- **Compared:**
+  - `aria-disabled` on the other switches, against native `disabled`;
+  - the off sentence directly after the list and not announced, against an announced
+    sentence;
+  - the offer's buttons as Primer's primary and default Buttons, against two default
+    Buttons or a link.
+- **Picked:**
+  - `aria-disabled`, so a disabled switch stays focusable and a screen reader still hears
+    its saved value.
+  - The off sentence after the list, unannounced, because the master switch already
+    announces its state through `aria-checked`.
+  - "Reload GitHub tabs" as the primary Button, because it is the call to act, beside a
+    default "Not now".
+
+  Every disabled token `patterns.md` § Switches names exists in `@primer/primitives`, so
+  none was substituted.
+
 ## 2026-12-05: The Conversation panel switch's wording
 
 - **Asked:** EXC-2440 asked for a setting that turns the Conversation panel off.

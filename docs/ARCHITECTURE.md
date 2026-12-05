@@ -256,13 +256,18 @@ preferences in `utils/prefs.ts`.
 
 The settings view is the popup gh-prism's toolbar icon opens, in
 [`entrypoints/popup/`](../entrypoints/popup/): `index.html` is its page, `main.ts` its
-entry, `settings-view.ts` draws it, and `popup.css` styles it. `mountSettingsView` reads
-every setting before it draws, so each switch opens at its saved value. A flip writes
-through the setting's item at once. If the write fails, the view reads the saved value
-back, shows it, and says so in one sentence. The sheet takes Primer's published tokens
-from `@primer/primitives`, and the page's `<html>` sets `data-color-mode="auto"` with
-`data-light-theme="light"` and `data-dark-theme="dark"`, so the view follows the browser's
-light or dark preference.
+entry, `settings-view.ts` draws it, and `popup.css` styles it. `mountSettingsView` takes
+`SettingsViewOptions`: the settings, which of them is the master switch, and the
+`browser.tabs.query` and `browser.tabs.reload` calls it makes. It reads every setting
+before it draws, so each switch opens at its saved value. A flip writes through the
+setting's item at once. If the write fails, the view reads the saved value back, shows it,
+and says so in one sentence. While the master switch shows off, every other switch is
+`aria-disabled` at its saved value, and a sentence says gh-prism is off. A master flip
+whose write landed queries the open `https://github.com/*` tabs and offers to reload them.
+The host permission allows that query without the `tabs` permission. The sheet takes
+Primer's published tokens from `@primer/primitives`, and the page's `<html>` sets
+`data-color-mode="auto"` with `data-light-theme="light"` and `data-dark-theme="dark"`, so
+the view follows the browser's light or dark preference.
 
 The content script reads every setting in the same `Promise.all` as the saved preferences,
 through `followSettings` in

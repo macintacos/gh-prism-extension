@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
-import { mountSettingsView } from "../../entrypoints/popup/settings-view";
+import { mountSettingsView, type SettingsViewOptions } from "../../entrypoints/popup/settings-view";
 import { defineSwitch } from "../../utils/settings";
 
 const first = defineSwitch({
@@ -17,12 +17,20 @@ const third = defineSwitch({
   label: "Third",
   description: "The third stand-in.",
 });
-const SETTINGS = [first, second, third];
+const master = defineSwitch({ key: "master", default: true, label: "Master" });
+const SETTINGS = [master, first, second, third];
+
+type Tabs = SettingsViewOptions["tabs"];
+const stubTabs = (found: { id: number }[] = []) => ({
+  query: vi.fn<Tabs["query"]>(async () => found),
+  reload: vi.fn<Tabs["reload"]>(async () => {}),
+});
+let tabs: ReturnType<typeof stubTabs>;
 
 async function mount(): Promise<HTMLElement> {
   const root = document.createElement("div");
   document.body.append(root);
-  await mountSettingsView(root, SETTINGS);
+  await mountSettingsView(root, { settings: SETTINGS, master, tabs });
   return root;
 }
 
@@ -45,6 +53,7 @@ const NOTICE = "Couldn't save that change, so the switch is back as it was.";
 beforeEach(() => {
   fakeBrowser.reset();
   document.body.replaceChildren();
+  tabs = stubTabs();
 });
 
 afterEach(() => {
@@ -56,7 +65,7 @@ describe("mountSettingsView", () => {
     const root = await mount();
 
     const switches = [...root.querySelectorAll('[role="switch"]')];
-    expect(switches.map(nameOf)).toEqual(["First", "Second", "Third"]);
+    expect(switches.map(nameOf)).toEqual(["Master", "First", "Second", "Third"]);
     for (const node of switches) {
       expect(node.tagName).toBe("BUTTON");
       expect(node.getAttribute("type")).toBe("button");
@@ -138,5 +147,160 @@ describe("mountSettingsView", () => {
     expect(mark?.getAttribute("aria-label")).toBe("Added by gh-prism");
     expect(heading?.textContent).toBe("Settings");
     expect(mark?.compareDocumentPosition(heading as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe("the master switch", () => {
+  const OFF = "gh-prism is off on GitHub until you turn it back on.";
+  const OFFER = "Open GitHub tabs keep what they show until they reload.";
+
+  const buttonNamed = (root: HTMLElement, name: string): HTMLButtonElement | undefined =>
+    [...root.querySelectorAll<HTMLButtonElement>("button:not([role])")].find(
+      (node) => node.textContent === name && !node.hidden && !node.closest("[hidden]"),
+    );
+
+  const others = (root: HTMLElement): HTMLButtonElement[] =>
+    ["First", "Second", "Third"].map((label) => switchOf(root, label));
+
+  const flipMaster = async (root: HTMLElement): Promise<void> => {
+    const before = await fakeBrowser.storage.sync.get("master");
+    switchOf(root, "Master").click();
+    await vi.waitFor(async () => {
+      expect(await fakeBrowser.storage.sync.get("master")).not.toEqual(before);
+    });
+  };
+
+  it("disables the other switches at their saved values while it is off", async () => {
+    await fakeBrowser.storage.sync.set({ master: false, second: false });
+    const root = await mount();
+
+    expect(root.textContent).toContain(OFF);
+    for (const node of others(root)) expect(node.getAttribute("aria-disabled")).toBe("true");
+    expect(switchOf(root, "First").getAttribute("aria-checked")).toBe("true");
+    expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
+    expect(switchOf(root, "Second").textContent).toBe("Off");
+
+    switchOf(root, "Second").click();
+    await Promise.resolve();
+
+    expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
+    expect(await fakeBrowser.storage.sync.get("second")).toEqual({ second: false });
+  });
+
+  it("makes the others usable again at their saved values when turned back on", async () => {
+    await fakeBrowser.storage.sync.set({ master: false, second: false });
+    const root = await mount();
+
+    await flipMaster(root);
+
+    expect(root.textContent).not.toContain(OFF);
+    for (const node of others(root)) expect(node.hasAttribute("aria-disabled")).toBe(false);
+    expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
+    switchOf(root, "Second").click();
+    await vi.waitFor(async () => {
+      expect(await fakeBrowser.storage.sync.get("second")).toEqual({ second: true });
+    });
+  });
+
+  it("says gh-prism is off and disables the others when turned off", async () => {
+    await fakeBrowser.storage.sync.set({ second: false });
+    const root = await mount();
+
+    await flipMaster(root);
+
+    expect(root.textContent).toContain(OFF);
+    for (const node of others(root)) expect(node.getAttribute("aria-disabled")).toBe("true");
+    expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("enables the others again when its save fails and it shows on again", async () => {
+    vi.spyOn(master.item, "setValue").mockRejectedValue(new Error("quota"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    tabs = stubTabs([{ id: 1 }]);
+    const root = await mount();
+
+    switchOf(root, "Master").click();
+
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain(NOTICE);
+    });
+    expect(switchOf(root, "Master").getAttribute("aria-checked")).toBe("true");
+    expect(root.textContent).not.toContain(OFF);
+    for (const node of others(root)) expect(node.hasAttribute("aria-disabled")).toBe(false);
+    expect(tabs.query).not.toHaveBeenCalled();
+    expect(buttonNamed(root, "Reload GitHub tabs")).toBeUndefined();
+  });
+
+  it("offers to reload open GitHub tabs after a flip lands", async () => {
+    tabs = stubTabs([{ id: 1 }, { id: 2 }]);
+    const root = await mount();
+
+    await flipMaster(root);
+
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain(OFFER);
+    });
+    expect(tabs.query).toHaveBeenCalledWith({ url: "https://github.com/*" });
+    expect(buttonNamed(root, "Reload GitHub tabs")).toBeDefined();
+    expect(buttonNamed(root, "Not now")).toBeDefined();
+  });
+
+  it("reloads every GitHub tab on accepting, even when one reload fails", async () => {
+    tabs = stubTabs([{ id: 1 }, { id: 2 }]);
+    tabs.reload.mockRejectedValueOnce(new Error("closed"));
+    const root = await mount();
+    await flipMaster(root);
+    await vi.waitFor(() => {
+      expect(buttonNamed(root, "Reload GitHub tabs")).toBeDefined();
+    });
+
+    buttonNamed(root, "Reload GitHub tabs")?.click();
+
+    expect(tabs.reload).toHaveBeenCalledWith(1);
+    expect(tabs.reload).toHaveBeenCalledWith(2);
+    expect(root.textContent).not.toContain(OFFER);
+    expect(buttonNamed(root, "Reload GitHub tabs")).toBeUndefined();
+    expect(document.activeElement).toBe(switchOf(root, "Master"));
+  });
+
+  it("reloads nothing on declining", async () => {
+    tabs = stubTabs([{ id: 1 }]);
+    const root = await mount();
+    await flipMaster(root);
+    await vi.waitFor(() => {
+      expect(buttonNamed(root, "Not now")).toBeDefined();
+    });
+
+    buttonNamed(root, "Not now")?.click();
+
+    expect(tabs.reload).not.toHaveBeenCalled();
+    expect(root.textContent).not.toContain(OFFER);
+    expect(buttonNamed(root, "Not now")).toBeUndefined();
+    expect(document.activeElement).toBe(switchOf(root, "Master"));
+  });
+
+  it("offers nothing when no GitHub tab is open", async () => {
+    const root = await mount();
+
+    await flipMaster(root);
+
+    await vi.waitFor(() => {
+      expect(tabs.query).toHaveBeenCalled();
+    });
+    await Promise.resolve();
+    expect(root.textContent).not.toContain(OFFER);
+    expect(buttonNamed(root, "Reload GitHub tabs")).toBeUndefined();
+  });
+
+  it("asks for no tabs when another switch flips", async () => {
+    tabs = stubTabs([{ id: 1 }]);
+    const root = await mount();
+
+    switchOf(root, "Second").click();
+
+    await vi.waitFor(async () => {
+      expect(await fakeBrowser.storage.sync.get("second")).toEqual({ second: false });
+    });
+    expect(tabs.query).not.toHaveBeenCalled();
   });
 });
