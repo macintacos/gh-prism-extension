@@ -34,6 +34,20 @@ describe("conversation frame script", () => {
     await conversationFrameScript.main(ctx);
 
     expect(dressConversationFrame).toHaveBeenCalledWith(window);
-    expect(showFrameReviewerFiles).toHaveBeenCalledWith(window, fetch, ctx.signal);
+    expect(showFrameReviewerFiles).toHaveBeenCalledWith(
+      window,
+      fetch,
+      expect.objectContaining({ on: true }),
+      ctx.signal,
+    );
+  });
+
+  it("hands the frame the code owners setting as it follows it", async () => {
+    await fakeBrowser.storage.sync.set({ codeOwners: false });
+
+    await conversationFrameScript.main(ctx);
+
+    const [, , codeOwners] = vi.mocked(showFrameReviewerFiles).mock.calls[0] ?? [];
+    expect(codeOwners?.on).toBe(false);
   });
 });

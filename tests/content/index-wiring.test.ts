@@ -2096,6 +2096,151 @@ describe("content script", () => {
         await vi.waitFor(() => expectStandInsIn("breakout", COMMIT));
       });
     });
+
+    describe("code owners setting", () => {
+      const turn = (on: boolean) => fakeBrowser.storage.sync.set({ codeOwners: on });
+      const ownersButton = () => document.querySelector(".gh-prism-pr-owners");
+      const lastSignal = (fn: typeof showReviewerFiles | typeof showOwnerSection) =>
+        vi.mocked(fn).mock.calls.at(-1)?.[1];
+      const ownedFiles = () => {
+        vi.mocked(readCodeOwners).mockResolvedValue(
+          new Map([
+            ["src/lib.rs", { owners: [{ token: "@octocat" }], ownedByViewer: false }],
+            ["src/engine.rs", { owners: [{ token: "@hubot" }], ownedByViewer: false }],
+          ]),
+        );
+        vi.mocked(readReviewersWithTeams).mockResolvedValue([]);
+      };
+
+      beforeEach(() => {
+        const page = findFilesPage(document);
+        const row = page && findFilesToolbar(page);
+        if (!row) throw new Error("fixture has no toolbar");
+        row.outerHTML = prToolbar;
+      });
+
+      it("opens a pull request with code owners off showing none of them and reading nothing", async () => {
+        await turn(false);
+        const fetchFn = routedFetch({});
+        vi.stubGlobal("fetch", fetchFn);
+
+        await run();
+        await afterMutations();
+
+        expect(readCodeOwners).not.toHaveBeenCalled();
+        expect(readReviewersWithTeams).not.toHaveBeenCalled();
+        expect(readOwnership).not.toHaveBeenCalled();
+        expect(showReviewerFiles).not.toHaveBeenCalled();
+        expect(showOwnerSection).not.toHaveBeenCalled();
+        expect(ownersButton()).toBeNull();
+        expect(vi.mocked(showVisit).mock.calls.at(-1)?.[2].owners).toBeUndefined();
+        expect(
+          fetchFn.mock.calls
+            .map(([url]) => String(url))
+            .filter((url) => /page_data\/(codeowners|review_requests)|\/teams\//.test(url)),
+        ).toEqual([]);
+      });
+
+      it("turns code owners off and back on on a mounted pull request without a reload", async () => {
+        ownedFiles();
+        await run();
+        await vi.waitFor(() => expect(ownersButton()).not.toBeNull());
+
+        await turn(false);
+        await vi.waitFor(() => expect(ownersButton()).toBeNull());
+        expect(lastSignal(showReviewerFiles)?.aborted).toBe(true);
+        expect(lastSignal(showOwnerSection)?.aborted).toBe(true);
+        const reviewerMounts = vi.mocked(showReviewerFiles).mock.calls.length;
+        const sectionMounts = vi.mocked(showOwnerSection).mock.calls.length;
+
+        await turn(true);
+        await vi.waitFor(() => expect(ownersButton()).not.toBeNull());
+        expect(vi.mocked(showReviewerFiles).mock.calls.length).toBe(reviewerMounts + 1);
+        expect(vi.mocked(showOwnerSection).mock.calls.length).toBe(sectionMounts + 1);
+        expect(lastSignal(showReviewerFiles)?.aborted).toBe(false);
+        expect(lastSignal(showOwnerSection)?.aborted).toBe(false);
+        expect(readCodeOwners).toHaveBeenCalledTimes(2);
+      });
+
+      it("stops reading code owners when they're turned off mid-read", async () => {
+        await run();
+        await afterMutations();
+        const signal = vi.mocked(readCodeOwners).mock.calls[0]?.[2];
+        expect(signal?.aborted).toBe(false);
+
+        await turn(false);
+
+        await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+      });
+
+      it("shows every file on an owner-filtered pull request while code owners are off, and narrows it once they're on", async () => {
+        const hiddenDiffs = () => document.querySelectorAll("[data-gh-prism-hidden]");
+        ownedFiles();
+        vi.mocked(intentFor).mockResolvedValue(landedWith());
+        vi.stubGlobal("requestIdleCallback", vi.fn());
+        await useRealShowVisit();
+        history.replaceState(null, "", `${PR}?gh-prism-owner=octocat`);
+        mountEveryDiff();
+        await turn(false);
+
+        await run();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(document.querySelector(".gh-prism-sections")).not.toBeNull();
+        expect(hiddenDiffs()).toHaveLength(0);
+        expect(location.search).toContain("gh-prism-owner=octocat");
+
+        await turn(true);
+        await vi.waitFor(() => expect(hiddenDiffs().length).toBeGreaterThan(0));
+
+        await turn(false);
+        await vi.waitFor(() => expect(hiddenDiffs()).toHaveLength(0));
+        expect(location.search).toContain("gh-prism-owner=octocat");
+      });
+
+      it.each([
+        {
+          page: "a header tab with a Reviewers list",
+          path: "/o/r/pull/3",
+          load: loadHeaderFixture,
+          show: () => {
+            document.getElementById("partial-discussion-sidebar")?.remove();
+            document.body.insertAdjacentHTML(
+              "beforeend",
+              '<div id="partial-discussion-sidebar"><form id="pull-request-reviewers-form-1"><span class="css-truncate"><div><a href="/orgs/o/teams/team"></a></div></span></form></div>',
+            );
+          },
+        },
+        {
+          page: "the classic page",
+          path: "/o/r/pull/1/files",
+          load: () => loadClassicCommentsFixture(""),
+          show: () => {
+            const toolbar = document.querySelector("#files_bucket .pr-toolbar");
+            toolbar?.replaceWith(toolbar.cloneNode(true));
+          },
+        },
+      ])(
+        "shows no code owner shields on $page while code owners are off, and shows them once on",
+        async ({ path, load, show }) => {
+          history.replaceState(null, "", path);
+          load();
+          await turn(false);
+
+          await run();
+          show();
+          await afterMutations();
+          expect(readOwnership).not.toHaveBeenCalled();
+          expect(showReviewerFiles).not.toHaveBeenCalled();
+
+          await turn(true);
+          await vi.waitFor(() => expect(showReviewerFiles).toHaveBeenCalledOnce());
+          show();
+          await afterMutations();
+          await afterMutations();
+          expect(readOwnership).toHaveBeenCalledOnce();
+        },
+      );
+    });
   });
 });
 

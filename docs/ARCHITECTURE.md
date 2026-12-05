@@ -147,7 +147,8 @@ leaving 16px above the page's first content. It posts each link that leaves the
 Conversation to the parent page to load, and relays an Escape GitHub didn't handle. It
 also opens gh-prism's popup and code owner details dialog from a code-owner shield in the
 frame's Reviewers list or beside a comment author, without the owner filter, which belongs
-to the parent page. The messages' shapes live in
+to the parent page, while the `codeOwners` setting, which the frame script follows on its
+own, is on. The messages' shapes live in
 [`conversation/frame-messages.ts`](../entrypoints/content/conversation/frame-messages.ts).
 
 ## Page kinds
@@ -322,6 +323,23 @@ because `land` sends each step once: a view remounted on a turn-on would never h
 landing again. Turning it on mounts the latest landing again, in the view the tab's
 `DiffstatChoice` holds. While off, `landed` still updates the held breakout, and nothing
 writes `diffstatView`.
+
+Every code owner feature follows `codeOwners`, at the scope it already tears down on. Per
+visit, the Files view's, header tabs', and classic page's `showReviewerFiles` mount
+through it. Per page, so does the toolbar's `showPrOwnersButton`, on a mount of its own.
+The owner section and `showVisit`'s `showOwners`, which draws the sidebar's shields and
+narrows to the owner filter, mount through a `mountWhileOn` nested inside the
+`fileSidebar` mount, so they show only while both settings are on. The Files view reads
+the code owners and PR reviewers lazily through `ownershipFor`, on the visit's first use
+while the setting is on, under a signal that joins the visit's with the setting's
+`whileOn`. Turning it off aborts those reads, and the next turn-on reads afresh. The
+header tabs, classic page, and frame read on first need, under the mount's signal. So
+while off, gh-prism sends no CODEOWNERS or team request, except a team read already sent,
+which finishes and stays cached for the visit. The owner filter applies only while both
+settings are on: otherwise the first landing doesn't wait for it, and an address with
+`gh-prism-owner` lists every file and keeps its parameter. The Conversation panel's frame
+script follows `codeOwners` on its own, through its own
+`followSettings([CODE_OWNERS], …)`.
 
 ## The Conversation panel
 

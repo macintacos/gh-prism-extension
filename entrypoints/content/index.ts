@@ -3,6 +3,7 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { storage } from "wxt/utils/storage";
 import {
+  type PendingOwnership,
   readOwnership,
   readPendingOwnership,
   teamAvatarReader,
@@ -221,11 +222,19 @@ export default defineContentScript({
           const teamMembers = teamMembersReader(fetch, visit);
           const teamAvatar = teamAvatarReader(fetch, visit);
           const teamRoster = teamRosterReader(fetch, visit);
-          const ownership = readPendingOwnership(route.diff, {
-            fetchFn: fetch,
-            teamMembers,
-            signal: visit,
-          });
+          // Read on the visit's first use while code owners are on, and again once they're turned
+          // back on; never while off.
+          let ownership: PendingOwnership | undefined;
+          const ownershipFor = () => {
+            if (!ownership || ownership.until.aborted) {
+              ownership = readPendingOwnership(route.diff, {
+                fetchFn: fetch,
+                teamMembers,
+                signal: AbortSignal.any([visit, settings.codeOwners.whileOn]),
+              });
+            }
+            return ownership;
+          };
           const filter =
             route.diff.kind === "pr"
               ? {
@@ -237,17 +246,19 @@ export default defineContentScript({
           // Reads the visit's own promises and shares its cached team readers, so badging sends
           // no request per comment.
           if (route.diff.kind === "pr")
-            showReviewerFiles(document, visit, {
-              findAuthors: findFilesCommentAuthors,
-              read: async () => ({
-                codeOwners: await ownership.codeOwners,
-                prReviewers: await ownership.prReviewers,
+            mountWhileOn(settings.codeOwners, visit, (whileOn) =>
+              showReviewerFiles(document, whileOn, {
+                findAuthors: findFilesCommentAuthors,
+                read: async () => {
+                  const { codeOwners, prReviewers } = ownershipFor();
+                  return { codeOwners: await codeOwners, prReviewers: await prReviewers };
+                },
+                teamMembers,
+                teamAvatar,
+                teamRoster,
+                filter,
               }),
-              teamMembers,
-              teamAvatar,
-              teamRoster,
-              filter,
-            });
+            );
           // Route data is fresh only until GitHub's first navigation.
           const viewed = visitViewed(fullLoad ? readViewedSeed(document, route.diff) : undefined);
           const collapseMarked = new Set<string>();
@@ -315,7 +326,8 @@ export default defineContentScript({
               viewed,
               // The owner filter shows only in the sidebar, so only then does the first landing
               // wait for it.
-              owners: settings.fileSidebar.on ? ownership : undefined,
+              owners:
+                settings.fileSidebar.on && settings.codeOwners.on ? ownershipFor() : undefined,
               teamMembers,
               teamAvatar,
               teamRoster,
@@ -326,7 +338,6 @@ export default defineContentScript({
             });
             mountWhileOn(settings.fileSidebar, signal, (sidebarSignal) => {
               showReportLink(page, sidebarSignal, reportOptions);
-              showOwnerSection(page, sidebarSignal, { ...ownership, navigate });
               showSidebar(
                 sidebarSignal,
                 // Not calling whatsNewForPage leaves its first showing for a later mount: after
@@ -335,8 +346,12 @@ export default defineContentScript({
                   ? { whatsNew: whatsNewForPage?.() }
                   : { onboarding: { choice: onboarding, save: saveOnboarded } },
               );
-              // Draws on the sidebar group shown now.
-              showOwners(sidebarSignal, ownership);
+              mountWhileOn(settings.codeOwners, sidebarSignal, (ownersSignal) => {
+                const ownership = ownershipFor();
+                showOwnerSection(page, ownersSignal, { ...ownership, navigate });
+                // Draws on the sidebar group shown now.
+                showOwners(ownersSignal, ownership);
+              });
             });
             showDiffViewControl(page, signal, {
               choice: pageStructural(structural, () => {
@@ -393,15 +408,16 @@ export default defineContentScript({
                 followRightPanel(document, panel.refit, { signal: whileOn });
               });
             if (prOwnersGuard)
-              showPrOwnersButton(page, signal, {
-                codeOwners: ownership.codeOwners,
-                prReviewers: ownership.prReviewers,
-                guard: prOwnersGuard,
-                teamMembers,
-                teamAvatar,
-                teamRoster,
-                filter,
-              });
+              mountWhileOn(settings.codeOwners, signal, (ownersSignal) =>
+                showPrOwnersButton(page, ownersSignal, {
+                  ...ownershipFor(),
+                  guard: prOwnersGuard,
+                  teamMembers,
+                  teamAvatar,
+                  teamRoster,
+                  filter,
+                }),
+              );
           };
         },
         onMissing: () =>
@@ -415,25 +431,27 @@ export default defineContentScript({
         const intent = shareIntent((onProgress) =>
           intentFor({ diff: pr, commitFiltered: false }, visit, sources, onProgress),
         );
-        const teamMembers = teamMembersReader(fetch, visit);
         // Shields Reviewers rows and Conversation comment authors, and adds a code owners button
         // beside each Reviewers heading. Rides the header visit, so it runs only where
         // findHeaderPage finds the counter's slot.
-        showReviewerFiles(document, visit, {
-          read: () => readOwnership(pr, { fetchFn: fetch, teamMembers, signal: visit }),
-          teamMembers,
-          teamAvatar: teamAvatarReader(fetch, visit),
-          teamRoster: teamRosterReader(fetch, visit),
-          findAuthors: findCommentAuthors,
-          filter: {
-            linkOf: (token) =>
-              ownerFilterLink(
-                `${location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/files`,
-                undefined,
-                token,
-              ),
-            navigate,
-          },
+        mountWhileOn(settings.codeOwners, visit, (whileOn) => {
+          const teamMembers = teamMembersReader(fetch, whileOn);
+          showReviewerFiles(document, whileOn, {
+            read: () => readOwnership(pr, { fetchFn: fetch, teamMembers, signal: whileOn }),
+            teamMembers,
+            teamAvatar: teamAvatarReader(fetch, whileOn),
+            teamRoster: teamRosterReader(fetch, whileOn),
+            findAuthors: findCommentAuthors,
+            filter: {
+              linkOf: (token) =>
+                ownerFilterLink(
+                  `${location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/files`,
+                  undefined,
+                  token,
+                ),
+              navigate,
+            },
+          });
         });
         const visitDiffstat = { ...diffstat, pr: prKeyOf(pr) };
         return (page, signal) => showHeaderTab(page, signal, { intent, diffstat: visitDiffstat });
@@ -443,15 +461,17 @@ export default defineContentScript({
     watchClassicPages(
       window,
       (route, visit) => {
-        const teamMembers = teamMembersReader(fetch, visit);
         // No filter: the classic page ignores gh-prism-owner, so the action would reload it
         // unfiltered.
-        showReviewerFiles(document, visit, {
-          findAuthors: findFilesCommentAuthors,
-          read: () => readOwnership(route.diff, { fetchFn: fetch, teamMembers, signal: visit }),
-          teamMembers,
-          teamAvatar: teamAvatarReader(fetch, visit),
-          teamRoster: teamRosterReader(fetch, visit),
+        mountWhileOn(settings.codeOwners, visit, (whileOn) => {
+          const teamMembers = teamMembersReader(fetch, whileOn);
+          showReviewerFiles(document, whileOn, {
+            findAuthors: findFilesCommentAuthors,
+            read: () => readOwnership(route.diff, { fetchFn: fetch, teamMembers, signal: whileOn }),
+            teamMembers,
+            teamAvatar: teamAvatarReader(fetch, whileOn),
+            teamRoster: teamRosterReader(fetch, whileOn),
+          });
         });
         return (page, signal) =>
           showClassicNotice(page, signal, { choice: notice, save: saveDismissed });

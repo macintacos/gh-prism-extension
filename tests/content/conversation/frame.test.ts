@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeBrowser } from "wxt/testing/fake-browser";
 import {
   dressConversationFrame,
   showFrameReviewerFiles,
@@ -9,6 +10,8 @@ import {
   CONVERSATION_KEY,
   CONVERSATION_LEAVE,
 } from "../../../entrypoints/content/conversation/frame-messages";
+import { followSettings } from "../../../entrypoints/content/live-settings";
+import { CODE_OWNERS } from "../../../utils/settings";
 import codeowners from "../../fixtures/codeowners-sandbox.json?raw";
 import chrome from "../../fixtures/conversation-chrome.html?raw";
 import comments from "../../fixtures/conversation-comments.html?raw";
@@ -246,8 +249,18 @@ describe("showFrameReviewerFiles", () => {
     await vi.advanceTimersByTimeAsync(200);
   };
 
+  const ownShields = () => document.querySelectorAll("button[data-gh-prism-owner]");
+  const filesPopup = () => document.querySelector(".gh-prism-reviewer-files");
+  const turn = (on: boolean) => fakeBrowser.storage.sync.set({ codeOwners: on });
+  /** The code owners setting as this tab follows it, after turning it `on`. */
+  const codeOwners = async (on = true) => {
+    await turn(on);
+    return (await followSettings([CODE_OWNERS], controller.signal)).codeOwners;
+  };
+
   let controller: AbortController;
   beforeEach(() => {
+    fakeBrowser.reset();
     vi.useFakeTimers();
 
     document.body.innerHTML = conversationPage;
@@ -262,7 +275,7 @@ describe("showFrameReviewerFiles", () => {
   it("lists a code owner's files from their shield in the panel's frame", async () => {
     const win = frameWindow(`${SANDBOX_PR}?gh-prism-panel=1`).win;
 
-    showFrameReviewerFiles(win, sandboxFetch(), controller.signal);
+    showFrameReviewerFiles(win, sandboxFetch(), await codeOwners(), controller.signal);
     await hoverFrontendShield();
 
     expect(document.querySelector(".gh-prism-reviewer-files")?.textContent).toContain(
@@ -273,7 +286,12 @@ describe("showFrameReviewerFiles", () => {
   it("leaves a frame without the marker to GitHub's shield", async () => {
     const fetchFn = sandboxFetch();
 
-    showFrameReviewerFiles(frameWindow(SANDBOX_PR).win, fetchFn, controller.signal);
+    showFrameReviewerFiles(
+      frameWindow(SANDBOX_PR).win,
+      fetchFn,
+      await codeOwners(),
+      controller.signal,
+    );
     await hoverFrontendShield();
 
     expect(document.querySelector(".gh-prism-reviewer-files")).toBeNull();
@@ -292,6 +310,7 @@ describe("showFrameReviewerFiles", () => {
     showFrameReviewerFiles(
       frameWindow(`${SANDBOX_PR}?gh-prism-panel=1`).win,
       fetchFn,
+      await codeOwners(),
       controller.signal,
     );
     await vi.advanceTimersByTimeAsync(0);
@@ -305,5 +324,48 @@ describe("showFrameReviewerFiles", () => {
     expect(popup?.querySelector("li")).not.toBeNull();
     expect(popup?.querySelector("a.gh-prism-owner-filter")).toBeNull();
     expect(fetchFn.mock.calls.filter(([url]) => String(url) === FRONTEND_MEMBERS)).toHaveLength(1);
+  });
+
+  it("shows no shields while code owners are off, and shows them again once on", async () => {
+    const fetchFn = sandboxFetch();
+
+    showFrameReviewerFiles(
+      frameWindow(`${SANDBOX_PR}?gh-prism-panel=1`).win,
+      fetchFn,
+      await codeOwners(false),
+      controller.signal,
+    );
+    await hoverFrontendShield();
+    expect(filesPopup()).toBeNull();
+    expect(ownShields()).toHaveLength(0);
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    await turn(true);
+    await hoverFrontendShield();
+    expect(filesPopup()).not.toBeNull();
+
+    await turn(false);
+    await vi.waitFor(() => expect(filesPopup()).toBeNull());
+    expect(ownShields()).toHaveLength(0);
+  });
+
+  it("mounts nothing when code owners turn off before the frame's page loads", async () => {
+    const fetchFn = sandboxFetch();
+    const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    showFrameReviewerFiles(
+      frameWindow(`${SANDBOX_PR}?gh-prism-panel=1`).win,
+      fetchFn,
+      await codeOwners(),
+      controller.signal,
+    );
+
+    await turn(false);
+    await vi.advanceTimersByTimeAsync(0);
+    readyState.mockRestore();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    await hoverFrontendShield();
+
+    expect(filesPopup()).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

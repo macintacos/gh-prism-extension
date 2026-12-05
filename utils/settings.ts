@@ -45,6 +45,15 @@ export const MASTER_SWITCH = defineSwitch({
   description: "Turn it off to see GitHub's own pages.",
 });
 
+/** Every code owner feature; the Conversation panel's frame script follows it on its own. */
+export const CODE_OWNERS = defineSwitch({
+  key: "codeOwners",
+  default: true,
+  label: "Code owners",
+  description:
+    "Shows who owns each changed file beside files, reviewers, and comment authors, and filters files by owner.",
+});
+
 /** Every setting, in the order the settings view shows them. */
 export const SETTINGS = [
   MASTER_SWITCH,
@@ -67,6 +76,7 @@ export const SETTINGS = [
     label: "Lines changed by section",
     description: "Splits the lines-changed count in the header and each file header by section.",
   }),
+  CODE_OWNERS,
 ] as const satisfies readonly SwitchSetting[];
 
 /**
