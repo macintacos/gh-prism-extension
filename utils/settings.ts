@@ -42,6 +42,12 @@ export const SETTINGS = [
     description:
       "Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\\.",
   }),
+  defineSwitch({
+    key: "fileSidebar",
+    default: true,
+    label: "File sidebar",
+    description: "Groups changed files into sections and orders the diffs to match.",
+  }),
 ] as const satisfies readonly SwitchSetting[];
 
 /**

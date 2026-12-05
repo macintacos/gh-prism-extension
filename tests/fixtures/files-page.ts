@@ -172,6 +172,21 @@ export const diffList = (): Element => {
   return diffs;
 };
 
+/** Replaces the diff list with GitHub's progressive one, every native file's diff mounted. */
+export function mountEveryDiff(): void {
+  const list = document.createElement("div");
+  list.dataset.testid = "progressive-diffs-list";
+
+  for (const link of document.querySelectorAll('ul[role="tree"] a[href^="#diff-"]')) {
+    const entry = document.createElement("div");
+    entry.className = "PullRequestDiffsList-module__diffEntry__djnVa";
+    entry.innerHTML = `<div role="region" id="${link.getAttribute("href")?.slice(1)}"></div>`;
+    list.append(entry);
+  }
+
+  diffList().replaceChildren(list);
+}
+
 /** The Files changed markup `findFilesPage` finds in the document; throws when it finds none. */
 export const foundPage = () => {
   const page = findFilesPage(document);
