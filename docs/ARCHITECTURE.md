@@ -349,6 +349,15 @@ in `panel.css`, so the panel and the page move as one. A view transition would s
 the page and cross-fade it between two places, drawing GitHub's header and the diffs
 twice.
 
+The narrow layout's Files overlay, GitHub's own dialog, takes the same separator.
+`dockSidebar` puts `columnSeparator` on the Files overlay's inner edge: its start when the
+tree is docked right, its end when docked left. The separator is appended inside GitHub's
+dialog, so Primer's focus trap reaches it. It sets `--gh-prism-files-overlay-width` on the
+dialog, which `side.css` reads in an unlayered rule from 768px up, and the width is
+re-applied on the window's `resize` while the Files overlay is open. The width holds
+between 256px and the window less 64px, Primer's cap, and saves as `filesOverlayWidth` in
+[`utils/prefs.ts`](../utils/prefs.ts).
+
 A tab-wide `ConversationChoice` object carries whether the panel is open and pinned and
 its width, so a soft navigation to another pull request's Files changed opens the new
 one's panel without taking focus. `conversationPinned` and `conversationOpen` are saved
@@ -511,14 +520,16 @@ message keeps GitHub's box's 8px 12px inset.
 
 The column is 320px wide until the reader resizes it. `columnSeparator` in
 [`entrypoints/content/ui/column-width.ts`](../entrypoints/content/ui/column-width.ts),
-which the pinned Conversation panel shares, builds a `role="separator"` on the column's
-inner edge, styled by the `ui/column-width.css` partial, copying the Primer pane divider
-on GitHub's file tree: dragging it, or its arrow keys at 3px a press, sets the width,
-which saves as `commitColumnWidth` in [`utils/prefs.ts`](../utils/prefs.ts) and carries to
-every commit in the tab. The width holds between Primer's 256px pane minimum and what the
-window has past 1012px, so the column narrows with the window, and moves back above the
-diffs once the window can't spare 256px, below 1268px. A `resize` listener applies both,
-and a commit page with no row keeps the message above the diffs at any width.
+which the pinned Conversation panel and the Files overlay share, builds a
+`role="separator"` on the column's inner edge; each caller sizes its column in `onSize`.
+The separator is styled by the `ui/column-width.css` partial, copying the Primer pane
+divider on GitHub's file tree: dragging it, or its arrow keys at 3px a press, sets the
+width, which saves as `commitColumnWidth` in [`utils/prefs.ts`](../utils/prefs.ts) and
+carries to every commit in the tab. The width holds between Primer's 256px pane minimum
+and what the window has past 1012px, so the column narrows with the window, and moves back
+above the diffs once the window can't spare 256px, below 1268px. A `resize` listener
+applies both, and a commit page with no row keeps the message above the diffs at any
+width.
 
 A toggle hides the message, column and all, and shows it again. `showMessageToggle` in
 [`entrypoints/content/commit/message-toggle.ts`](../entrypoints/content/commit/message-toggle.ts)

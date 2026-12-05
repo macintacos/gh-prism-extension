@@ -393,15 +393,19 @@ covers. The Conversation panel in `conversation/panel.css` is the one such pane;
 
 ## Column separator
 
-A column on the left of the page takes a separator on its inner edge, copying Primer's
+A column at the side of the page, or an overlay docked to one, takes a separator on its
+inner edge: its end for a column on the left, its start for one on the right, where a drag
+or arrow key toward the start widens it, as Primer's end pane does. It copies Primer's
 pane divider: drag it, or step it 3px with the arrow keys, between Primer's 256px pane
 minimum and what the window has past GitHub's docked layout: 1076px on a pull request,
 where GitHub's 1012px query meets its diff viewer's 32px padding a side, and 1012px for a
 commit's message, whose tree docks down to 768px. Every page in the tab shares the width
 the reader picked. `ui/column-width.ts` and `ui/column-width.css` build it for the commit
-message column and the Conversation panel. The Conversation panel's overlay takes the same
-separator but floats over the page, so its bound is the window less 48px, the strip left
-to click outside it.
+message column, the Conversation panel, and the narrow layout's Files overlay. The
+Conversation panel's overlay takes the same separator but floats over the page, so its
+bound is the window less 48px, the strip left to click outside it. The Files overlay takes
+it on the edge that faces the page, inside GitHub's dialog, bound by the window less 64px,
+Primer's cap; below 768px Primer shows that overlay fullscreen and the separator hides.
 
 A column the reader closes slides off its start edge at its full width, and what sits
 beside it moves with its edge, so nothing rewraps or is drawn twice. It leaves on the

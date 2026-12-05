@@ -1,7 +1,7 @@
 /**
- * The width of a column on the left of the page, such as a commit's message or the Conversation
- * panel: its bounds on a window, and the separator on its inner edge that a reader drags, or steps
- * with the arrow keys, to set it.
+ * The width of a column at the side of the page, such as a commit's message, the Conversation
+ * panel, or the narrow layout's Files overlay: its bounds on a window, and the separator on its
+ * inner edge that a reader drags, or steps with the arrow keys, to set it.
  */
 
 import { el } from "./dom";
@@ -32,30 +32,35 @@ export interface ColumnWidthChoice {
 }
 
 /**
- * Builds the separator for `column`, which `size` then sizes to `choice.width` held to the
- * window's bounds. Dragging the separator, or its arrow keys, records the width in `choice` and
- * `saveWidth`s it: a drag once on release, a key at each press. `onSize` hears each width the
- * column takes. `widest` overrides the column's upper bound. The separator's rules are in
+ * Builds the separator for a column's inner edge: its end by default, or its start, where a drag
+ * or arrow key toward the start widens the column. It never sizes the column: `onSize` applies
+ * each width it picks, and `size` calls it with `choice.width` held to the window's bounds. The
+ * caller appends `separator` inside the column, which must be positioned. Dragging the separator,
+ * or its arrow keys, records the width in `choice` and `saveWidth`s it: a drag once on release, a
+ * key at each press. `widest` overrides the column's upper bound. The separator's rules are in
  * `column-width.css`, which the column's sheet imports.
  */
 export function columnSeparator(
-  column: HTMLElement,
+  doc: Document,
   {
     choice,
     saveWidth,
     label,
     onSize,
     widest = widestColumn,
+    edge = "end",
   }: {
     choice: ColumnWidthChoice;
     saveWidth: (width: number) => void;
     label: string;
-    onSize?: (width: number) => void;
+    onSize: (width: number) => void;
     widest?: (viewport: number) => number;
+    edge?: "start" | "end";
   },
 ): { readonly separator: HTMLElement; readonly size: () => void } {
-  const doc = column.ownerDocument;
   const separator = el(doc, "div", "gh-prism-column-separator");
+  separator.dataset.edge = edge;
+  const grows = edge === "end" ? 1 : -1;
   Object.assign(separator, { tabIndex: 0 });
   separator.setAttribute("role", "separator");
   separator.setAttribute("aria-orientation", "vertical");
@@ -65,8 +70,7 @@ export function columnSeparator(
   const heldWidth = (width: number): number =>
     Math.min(Math.max(width, MIN_WIDTH), widest(viewport()));
   const show = (width: number) => {
-    column.style.width = `${width}px`;
-    onSize?.(width);
+    onSize(width);
     separator.setAttribute("aria-valuenow", String(width));
     separator.setAttribute("aria-valuemin", String(MIN_WIDTH));
     separator.setAttribute("aria-valuemax", String(widest(viewport())));
@@ -81,7 +85,7 @@ export function columnSeparator(
     const step = KEY_STEPS[event.key];
     if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    pick(heldWidth(choice.width) + step * STEP);
+    pick(heldWidth(choice.width) + grows * step * STEP);
     saveWidth(choice.width);
   });
 
@@ -94,7 +98,7 @@ export function columnSeparator(
     separator.dataset.dragging = "";
   });
   separator.addEventListener("pointermove", (event) => {
-    if (drag) pick(drag.width + event.clientX - drag.x);
+    if (drag) pick(drag.width + grows * (event.clientX - drag.x));
   });
   // Fires after pointerup and pointercancel, and when the separator leaves the page mid-drag.
   separator.addEventListener("lostpointercapture", () => {

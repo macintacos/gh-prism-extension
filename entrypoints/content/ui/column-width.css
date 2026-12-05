@@ -31,6 +31,16 @@
   transition: opacity 150ms ease-out;
 }
 
+/* On a column's start edge, as on an overlay docked right: the target reaches outward to the
+   start, and the grip straddles the edge from the target's end. */
+.gh-prism-column-separator[data-edge="start"] {
+  inset-inline: -21px auto;
+}
+
+.gh-prism-column-separator[data-edge="start"]::before {
+  inset-inline: auto 0;
+}
+
 .gh-prism-column-separator:hover::before,
 .gh-prism-column-separator[data-dragging]::before {
   opacity: 1;

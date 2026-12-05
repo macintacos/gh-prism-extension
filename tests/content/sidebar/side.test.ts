@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commitPage, type PageKind, prPage } from "../../../entrypoints/content/files-page";
 import { dockSidebar, type SideChoice } from "../../../entrypoints/content/sidebar/side";
+import overlayFixture from "../../fixtures/pr-overlay.html?raw";
+import { setViewport } from "../../fixtures/viewport";
 
 // Trimmed from sandbox PR #3's Files changed toolbar.
 const TOOLBAR = `
@@ -33,12 +35,14 @@ function stubViewTransitions() {
   return start;
 }
 
-function dock(side: SideChoice["side"], kind: PageKind = prPage) {
+function dock(side: SideChoice["side"], kind: PageKind = prPage, width = 640) {
   const choice: SideChoice = { side };
   const save = vi.fn();
+  const overlayWidth = { width };
+  const saveOverlayWidth = vi.fn();
   const page = { kind, sidebar: document.body, tree: document.body, diffs: document.body };
-  dockSidebar(page, controller.signal, { choice, save });
-  return { choice, save };
+  dockSidebar(page, controller.signal, { choice, save, overlayWidth, saveOverlayWidth });
+  return { choice, save, overlayWidth, saveOverlayWidth };
 }
 
 beforeEach(() => {
@@ -257,4 +261,101 @@ it("takes the keycap and the key away once the signal aborts", () => {
   expect(treeKeycap()).toBeNull();
   expect(treeToggle()?.hasAttribute("aria-keyshortcuts")).toBe(false);
   expect(github).not.toHaveBeenCalled();
+});
+
+describe("the narrow layout's file tree overlay", () => {
+  beforeEach(() => setViewport({ width: 900, height: 900 }));
+  afterEach(() => setViewport({ width: 1024, height: 768 }));
+
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const separators = () => document.querySelectorAll<HTMLElement>('[role="separator"]');
+  const overlayWidth = () => dialog()?.style.getPropertyValue("--gh-prism-files-overlay-width");
+  const delivered = () => new Promise((resolve) => setTimeout(resolve));
+  const openOverlay = async () => {
+    document.body.insertAdjacentHTML("afterbegin", overlayFixture);
+    await delivered();
+  };
+
+  it("puts a separator on the inner edge of the overlay docked right, at the chosen width", async () => {
+    dock("right");
+
+    await openOverlay();
+
+    const separator = separators()[0];
+    expect(separator && dialog()?.contains(separator)).toBe(true);
+    expect(separator?.getAttribute("aria-label")).toBe("Resize file tree");
+    expect(separator?.getAttribute("data-edge")).toBe("start");
+    expect(separators()).toHaveLength(1);
+    expect(overlayWidth()).toBe("640px");
+  });
+
+  it("puts the separator on the overlay's end edge docked left", async () => {
+    dock("left");
+
+    await openOverlay();
+
+    expect(separators()[0]?.dataset.edge).toBe("end");
+  });
+
+  it("holds the overlay to the window less Primer's 64px gutter", async () => {
+    dock("right", prPage, 1000);
+
+    await openOverlay();
+
+    expect(overlayWidth()).toBe("836px");
+  });
+
+  it("resizes the open overlay as the window widens", async () => {
+    dock("right", prPage, 1000);
+    await openOverlay();
+
+    setViewport({ width: 1200, height: 900 });
+    window.dispatchEvent(new Event("resize"));
+
+    expect(overlayWidth()).toBe("1000px");
+  });
+
+  it("widens the overlay docked right on ArrowLeft, keeping and saving the width", async () => {
+    const { overlayWidth: choice, saveOverlayWidth } = dock("right");
+    await openOverlay();
+
+    separators()[0]?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+    );
+
+    expect(overlayWidth()).toBe("643px");
+    expect(choice.width).toBe(643);
+    expect(saveOverlayWidth).toHaveBeenCalledWith(643);
+  });
+
+  it("keeps one separator in an overlay closed and opened again", async () => {
+    dock("right");
+    await openOverlay();
+
+    document.getElementById("__primerPortalRoot__")?.remove();
+    await delivered();
+    await openOverlay();
+
+    const separator = separators()[0];
+    expect(separators()).toHaveLength(1);
+    expect(separator && dialog()?.contains(separator)).toBe(true);
+  });
+
+  it("takes the separator away once the signal aborts", async () => {
+    dock("right");
+    await openOverlay();
+
+    controller.abort();
+
+    expect(separators()).toHaveLength(0);
+  });
+
+  it("leaves a commit page's overlay alone", async () => {
+    document.body.innerHTML = COMMIT_TOOLBAR;
+    dock("right", commitPage);
+
+    await openOverlay();
+
+    expect(separators()).toHaveLength(0);
+  });
 });

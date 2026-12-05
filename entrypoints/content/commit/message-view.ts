@@ -196,10 +196,13 @@ function mountMessage(
   const win = doc.defaultView;
   const slot = Object.assign(el(doc, "span", "gh-prism-commit-slot"), { hidden: true });
   const column = messageColumn(doc);
-  const { separator, size } = columnSeparator(column, {
+  const { separator, size } = columnSeparator(doc, {
     choice,
     saveWidth,
     label: "Resize commit message",
+    onSize: (width) => {
+      column.style.width = `${width}px`;
+    },
   });
   column.append(separator);
   const mark = prismMark(doc);

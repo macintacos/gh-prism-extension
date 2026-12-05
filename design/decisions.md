@@ -6,6 +6,22 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-04: The Files overlay takes a column separator inside GitHub's dialog
+
+- **Asked:** EXC-2421 asked for the narrow layout's Files overlay to be resizable, as the
+  commit message column and the Conversation panel are.
+- **Compared:**
+  - a separator appended inside GitHub's dialog, against one anchored outside it on the
+    backdrop;
+  - Primer's own 296px minimum, against the 256px pane minimum the other columns use.
+- **Won:** the separator inside the dialog, on the edge facing the page, starting at
+  Primer's 640px default (its xlarge width) and held between 256px and the window less
+  64px, Primer's cap. It sets the width property on the dialog itself, and hides below
+  768px, where Primer shows the overlay fullscreen.
+- **Why:** a press on a child of the dialog never closes it, and Primer's focus trap
+  reaches a child, so the separator works by pointer and by Tab. 256px matches every other
+  column. The 64px cap is Primer's own, and a fullscreen sheet has no edge to drag.
+
 ## 2026-12-04: The header counter's tooltips move to the top layer
 
 - **Asked:** EXC-2422 found that hovering the header diffstat's Implementation pill opened

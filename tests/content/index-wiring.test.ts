@@ -217,6 +217,37 @@ describe("content script", () => {
     expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
   });
 
+  it.each<{ saved?: unknown; width: number }>([
+    { saved: 500, width: 500 },
+    { saved: "wide", width: 640 },
+    { width: 640 },
+  ])(
+    "sizes the file tree overlay at $width from the first page (saved: $saved)",
+    async ({ saved, width }) => {
+      if (saved !== undefined) await fakeBrowser.storage.local.set({ filesOverlayWidth: saved });
+      const widths: number[] = [];
+      vi.mocked(dockSidebar).mockImplementationOnce((_page, _signal, { overlayWidth }) => {
+        widths.push(overlayWidth.width);
+      });
+
+      await run();
+
+      expect(widths).toEqual([width]);
+    },
+  );
+
+  it("saves the file tree overlay width the user picks", async () => {
+    await run();
+
+    docked()[0]?.saveOverlayWidth(700);
+
+    await vi.waitFor(async () =>
+      expect(await fakeBrowser.storage.local.get("filesOverlayWidth")).toEqual({
+        filesOverlayWidth: 700,
+      }),
+    );
+  });
+
   it("saves the side the user picks", async () => {
     await run();
     docked()[0]?.save("left");

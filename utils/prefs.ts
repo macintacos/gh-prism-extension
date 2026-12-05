@@ -74,6 +74,15 @@ export const conversationWidth = storage.defineItem<number>("local:conversationW
 });
 
 /**
+ * The width, in pixels, the user last set the narrow layout's file tree overlay to; kept on this
+ * computer only, since it fits this computer's screen.
+ */
+export const filesOverlayWidth = storage.defineItem<number>("local:filesOverlayWidth", {
+  // Primer's Dialog width, so the overlay opens as GitHub draws it until resized.
+  fallback: 640,
+});
+
+/**
  * Whether the user last left a commit's message hidden, on every commit; Chrome sync carries it to
  * their other computers when on.
  */

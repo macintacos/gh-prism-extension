@@ -269,6 +269,10 @@ export function findOverlay(page: FilesPage): NativeTree | undefined {
   return sidebar && tree ? { sidebar, tree } : undefined;
 }
 
+/** The Primer dialog holding `overlay`, the narrow layout's copy of the tree. */
+export const overlayDialogOf = (overlay: NativeTree): HTMLElement | null =>
+  overlay.sidebar.closest<HTMLElement>('[role="dialog"]');
+
 /**
  * Calls `onOpen` with each overlay copy of `page`'s tree as it mounts (and one already open),
  * with a signal that aborts once it unmounts or is replaced, until `signal` aborts. Undebounced:
