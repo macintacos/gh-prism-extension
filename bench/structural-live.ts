@@ -75,13 +75,16 @@ const stale: StaleRanges = async (page) => (await ranges(page)).stale;
 
 const engineCell = (page: Page, side: "left" | "right", line: number) =>
   page.locator(
-    `table[data-diff-anchor="${ENGINE_ANCHOR}"] td.diff-text-cell[data-diff-side="${side}"][data-line-number="${line}"]`,
+    `table[data-diff-anchor="${ENGINE_ANCHOR}"] td:is(.diff-text-cell, [data-diff-cell="text"])[data-diff-side="${side}"][data-line-number="${line}"]`,
   );
 
 /** Loads `target` and waits out the re-render GitHub makes a few seconds after load. */
 async function load(page: Page, target: string): Promise<void> {
   await page.goto(target);
-  await page.locator("table[data-diff-anchor] .diff-text-inner").first().waitFor();
+  await page
+    .locator("table[data-diff-anchor] :is(.diff-text-inner, [data-diff-text-inner])")
+    .first()
+    .waitFor();
   await page.waitForTimeout(6000);
   await page.addScriptTag({
     content: await bundle(`${import.meta.dirname}/../e2e/structural-page.ts`),
@@ -159,7 +162,7 @@ async function parity(page: Page): Promise<void> {
   const quiet = engineCell(page, "right", quietLine);
   const context = page
     .locator(
-      `table[data-diff-anchor="${ENGINE_ANCHOR}"] td.diff-text-cell[style*="bgColor-default"]`,
+      `table[data-diff-anchor="${ENGINE_ANCHOR}"] td:is(.diff-text-cell, [data-diff-cell="text"])[style*="bgColor-default"]`,
     )
     .first();
 
@@ -310,7 +313,10 @@ async function linkedLine(from: Page): Promise<void> {
   const cell = rgbOf(await background(engineCell(page, "right", 22)));
   const got = token ? await pixel(page, token.x, token.y) : [];
   const ok =
-    selectedCells === (await cells.and(page.locator("td:not(.empty-diff-line)")).count()) &&
+    selectedCells ===
+      (await cells
+        .and(page.locator('td:not(:is(.empty-diff-line, [data-diff-cell="empty"]))'))
+        .count()) &&
     got.length === 3 &&
     got.some((v, i) => Math.abs(v - (cell[i] ?? -99)) > 2);
   const detail = `(${selectedCells} cells selected, pixel ${got} over cell ${cell})`;

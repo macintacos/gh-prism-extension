@@ -256,14 +256,14 @@ async function cellOf(
   kind: "painted" | "quiet" | "context",
   side: "L" | "R",
 ): Promise<Locator | undefined> {
-  const sideCell = `td.diff-text-cell${sideOf(side)}`;
+  const sideCell = `td:is(.diff-text-cell, [data-diff-cell="text"])${sideOf(side)}`;
   const lineAnchor = await page.evaluate(
     ({ anchor, kind, sideCell, quiet }) => {
       const cells = document.querySelectorAll<HTMLElement>(
         `table[data-diff-anchor="${anchor}"] ${sideCell}[data-line-anchor]`,
       );
       const found = [...cells].find((td) => {
-        const changed = td.querySelector("code.addition, code.deletion");
+        const changed = td.querySelector("code:is(.addition, .deletion, [data-diff-type])");
         const row = td.closest("tr");
         const isQuiet = row?.matches(`[${quiet}], :has([${quiet}])`) ?? false;
         if (kind === "context") return !changed && td.textContent?.trim();
@@ -515,7 +515,9 @@ async function pullRequestForms(page: Page, anchor: string, base: PaintState): P
   await run("3", "suggested change", async () => {
     const cell = await cellOf(page, anchor, "painted", "R");
     if (!cell) return notDriven("3", "suggested change", "no painted R cell");
-    const text = (await cell.locator(".diff-text-inner").innerText()).trim();
+    const text = (
+      await cell.locator(":is(.diff-text-inner, [data-diff-text-inner])").innerText()
+    ).trim();
     // GitHub offers a suggestion from the hovered line's More actions menu.
     // Check 2 leaves a range selected; one click on the number selects this line alone.
     await numberOf(cell).click();
@@ -795,7 +797,9 @@ async function expandContext(page: Page): Promise<void> {
       const markedContext = await page.evaluate(
         (m) =>
           [...document.querySelectorAll(m)].filter(
-            (n) => n.matches("tr") && !n.querySelector("code.addition, code.deletion"),
+            (n) =>
+              n.matches("tr") &&
+              !n.querySelector("code:is(.addition, .deletion, [data-diff-type])"),
           ).length,
         MARKED,
       );
@@ -846,7 +850,7 @@ async function lineLinks(page: Page): Promise<void> {
         ({ anchor, side }) =>
           [
             ...document.querySelectorAll<HTMLElement>(
-              `table[data-diff-anchor="${anchor}"] td.diff-text-cell`,
+              `table[data-diff-anchor="${anchor}"] td:is(.diff-text-cell, [data-diff-cell="text"])`,
             ),
           ]
             .map((td) => td.dataset.lineAnchor ?? "")
@@ -854,7 +858,7 @@ async function lineLinks(page: Page): Promise<void> {
               (a) =>
                 new RegExp(`${side}\\d+$`).test(a) &&
                 document.querySelector(
-                  `td[data-line-anchor="${a}"] code.addition, td[data-line-anchor="${a}"] code.deletion`,
+                  `td[data-line-anchor="${a}"] code:is(.addition, .deletion, [data-diff-type])`,
                 ),
             ),
         { anchor: PR4_LEDGER, side },

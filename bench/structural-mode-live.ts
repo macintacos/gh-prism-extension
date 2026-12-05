@@ -105,11 +105,13 @@ const classify = (page: Page, anchor: string, answer: ProbeAnswer & { ok: true }
       if (table.querySelector(":scope > colgroup")?.childElementCount !== 4)
         return { kind: "not-split" };
       for (const code of table.querySelectorAll(
-        "td.diff-text-cell > code.diff-text.addition, td.diff-text-cell > code.diff-text.deletion",
+        'td:is(.diff-text-cell, [data-diff-cell="text"]) > code:is(.addition, .deletion, [data-diff-type])',
       )) {
         const [, letter, line] =
           /([LR])(\d+)$/.exec(code.closest("td")?.dataset.lineAnchor ?? "") ?? [];
-        const shown = code.querySelector(":scope > .diff-text-inner")?.textContent;
+        const shown = code.querySelector(
+          ":scope > :is(.diff-text-inner, [data-diff-text-inner])",
+        )?.textContent;
         const side = letter === "R" ? "new" : "old";
         const expected = text[side][Number(line)];
         if (letter && shown !== expected)
@@ -216,12 +218,12 @@ async function modeOn(page: Page): Promise<void> {
   }
   check("notices", wrongNotices === 0, `(${wrongNotices} wrong)`);
 
-  // A short window, so a file of that URL starts below the fold.
-  const viewport = page.viewportSize();
-  await page.setViewportSize({ width: viewport?.width ?? 1600, height: 300 });
-  await load(page, mostFiles.url);
-  const fold = await belowFold(page);
-  if (viewport) await page.setViewportSize(viewport);
+  // A new tab: GitHub restores a tab's scroll on a revisit, and the scan above left this tab at the bottom.
+  const short = await page.context().newPage();
+  await short.setViewportSize({ width: page.viewportSize()?.width ?? 1600, height: 300 });
+  await load(short, mostFiles.url);
+  const fold = await belowFold(short);
+  await short.close();
   check(
     `unscrolled ${mostFiles.url}`,
     fold.below > 0 && fold.painted === 0,
@@ -298,7 +300,7 @@ async function unifiedTurnsOff(page: Page): Promise<Layout> {
 async function arrowDown(page: Page): Promise<string> {
   const start = await page.evaluate(() => {
     const cell = document.querySelector<HTMLElement>(
-      "table[data-diff-anchor] td.diff-text-cell:has(code.addition, code.deletion)",
+      'table[data-diff-anchor] td:is(.diff-text-cell, [data-diff-cell="text"]):has(code:is(.addition, .deletion, [data-diff-type]))',
     );
     if (!cell) return false;
     cell.scrollIntoView({ block: "center" });
@@ -309,7 +311,8 @@ async function arrowDown(page: Page): Promise<string> {
   await page.keyboard.press("ArrowDown");
   return page.evaluate(() => {
     const now = document.activeElement;
-    return now instanceof HTMLTableCellElement && now.matches("td.diff-text-cell")
+    return now instanceof HTMLTableCellElement &&
+      now.matches('td:is(.diff-text-cell, [data-diff-cell="text"])')
       ? "next-row"
       : `${now?.tagName ?? "none"}.${now?.className ?? ""}`;
   });
@@ -417,7 +420,7 @@ async function viewControl(page: Page): Promise<void> {
 const pairingState = (page: Page) =>
   page.evaluate(() => {
     const cell = document.querySelector(
-      'td.diff-text-cell[data-diff-side="left"][data-line-number="121"]',
+      'td:is(.diff-text-cell, [data-diff-cell="text"])[data-diff-side="left"][data-line-number="121"]',
     );
     const table = cell?.closest("table");
     if (!table) return undefined;
@@ -439,7 +442,9 @@ const pairingState = (page: Page) =>
 async function pairing(page: Page, url: string): Promise<void> {
   const settle = async () => {
     await page
-      .locator('td.diff-text-cell[data-diff-side="left"][data-line-number="121"]')
+      .locator(
+        'td:is(.diff-text-cell, [data-diff-cell="text"])[data-diff-side="left"][data-line-number="121"]',
+      )
       .scrollIntoViewIfNeeded();
     await page.waitForTimeout(3000);
     return pairingState(page);
