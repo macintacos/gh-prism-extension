@@ -317,6 +317,21 @@ GitHub's diff settings menu opens without its Layout group, which would only rep
 control; the menu stays whole whenever the control is hidden. `diffs/view-control.ts` and
 `diffs/view-control.css` build it.
 
+A setting's switch in the settings view takes Primer's small ToggleSwitch, as a
+`role="switch"` button with `aria-checked`, named by its setting's label and described by
+its description when it has one. Before the track, muted body-small "On" or "Off" text
+says the state, so the knob's side and the accent fill are not its only signals; the text
+is hidden from assistive technology, which hears the state from `aria-checked`. The track
+is 40px by 24px, fully round, on `--controlTrack-bgColor-rest`. The knob is 22px on
+`--controlKnob-bgColor-rest`. Off, both edges are 1px `--borderColor-neutral-emphasis`, as
+the diff view control's knob is, because Primer's own rest borders fall below 3:1. On, the
+track fills with `--bgColor-accent-emphasis` and the knob takes
+`--controlKnob-bgColor-checked` and `--controlKnob-borderColor-checked`. The knob slides
+and the track's colours fade on `tokens.md`'s Feedback row; under reduced motion the knob
+moves at once, and the colour fade stays. The focus ring sits on the track, 2px out, as
+Primer's ToggleSwitch places it, so it clears the On/Off text. `popup/settings-view.ts`
+builds it, and `popup/popup.css` styles it.
+
 ## Tags
 
 A tag is a short word that qualifies the thing beside it, such as "No reviewer" or "Beta".
@@ -616,7 +631,7 @@ tones, so a reader can tell gh-prism's surfaces from GitHub's. The lit face and 
 are solid, and the shaded face is at 40% opacity. `ui/mark.ts` builds it as `prismMark`,
 and `ui/mark.css` styles it. It carries no setting to hide it.
 
-Each of these nine surfaces carries one mark:
+Each of these ten surfaces carries one mark:
 
 - **Header counter's tooltips, and each file header's counter's:** each pill's tooltip, at
   the end of its label's row, with the description below at the tooltip's full width; and
@@ -640,6 +655,7 @@ Each of these nine surfaces carries one mark:
   GitHub's own message box inside GitHub's card.
 - **Conversation panel:** its header, beside the pin and close buttons.
 - **Structural popup:** the start of its title row, before "Structural diffs are new".
+- **Settings view:** the start of its header, before "Settings".
 
 The commit's Older and Newer links, the Reviewers shields themselves, and every inline
 control carry none. On a control that small, a mark would crowd the content it labels and
@@ -722,6 +738,12 @@ The sentence for a language Structural mode doesn't cover ends in a link, "Reque
 language", in `--fgColor-accent` and underlined, so colour isn't its only signal. It opens
 gh-prism's language request form in a new tab and stays on the sentence's line.
 `diffs/structural-notices.ts` holds it.
+
+The settings view's save failure is the third user. When a switch's save fails, the switch
+returns to its saved value, and a sentence below the list says the change wasn't saved and
+the switch is back as it was. It is announced, through the notice's `role="status"`,
+because the switch the reviewer just pressed changed back. `popup/settings-view.ts` holds
+it.
 
 ## Dialogs
 

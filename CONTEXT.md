@@ -268,6 +268,9 @@ of the page over instead of covering it. _Avoid_: docked, which is the sidebar's
 feature off. A feature that follows a setting mounts and unmounts on open pages as it
 changes. _Avoid_: option, preference
 
+**Settings view**: The popup gh-prism's toolbar icon opens, listing every setting as a
+switch. _Avoid_: options page
+
 **Preference**: A choice the reviewer makes on the page itself, which gh-prism remembers,
 such as the sidebar's side or Wrap lines. _Avoid_: setting
 

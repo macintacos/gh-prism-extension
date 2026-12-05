@@ -5,8 +5,10 @@ rules.*
 
 These rules govern every sheet under `entrypoints/content/` (`**/*.css`), the shared token
 sheet [`entrypoints/content/ui/tailwind.css`](../../entrypoints/content/ui/tailwind.css),
-and any TypeScript that imports a sheet or writes `tw:` classes. Rules about the GitHub
-markup a sheet targets are in [`github-rules.md`](github-rules.md).
+the settings view's sheet
+[`entrypoints/popup/popup.css`](../../entrypoints/popup/popup.css), and any TypeScript
+that imports a sheet or writes `tw:` classes. Rules about the GitHub markup a sheet
+targets are in [`github-rules.md`](github-rules.md).
 
 ## Utilities
 
@@ -44,11 +46,24 @@ markup a sheet targets are in [`github-rules.md`](github-rules.md).
   other sheets has no sheet of its own, so every caller's sheet `@source`s it:
   [`ui/line-counts.ts`](../../entrypoints/content/ui/line-counts.ts) is `@source`d by both
   `header/diffstat-view.css` and `sidebar/sections-view.css`.
-- **Import a sheet with `?inline`, never a plain import, and say why in a comment on the
-  import.** A plain import ships the sheet in the manifest, where it styles every
-  github.com page. The `?inline` string mounts where its feature lives: the head sheets as
-  a `<style>` removed on abort, the loading view's inside its root, and the section tree's
-  in its shadow root.
+- **In a content script, import a sheet with `?inline`, never a plain import, and say why
+  in a comment on the import.** A plain import ships the sheet in the manifest, where it
+  styles every github.com page. The `?inline` string mounts where its feature lives: the
+  head sheets as a `<style>` removed on abort, the loading view's inside its root, and the
+  section tree's in its shadow root.
+- **Import `popup/popup.css` plainly from its page script, `popup/main.ts`.** The settings
+  view is an extension page, not a GitHub page, so its sheet styles nothing else. No
+  GitHub page sits under it to define Primer's variables or set the canvas, so the sheet
+  brings its own, in this order:
+
+  1. Primer's theme, typography, and size files from `@primer/primitives`.
+  2. `ui/tailwind.css` with `prefix(tw)`, then `ui/mark.css`, and an `@source` of
+     `settings-view.ts`.
+  3. A base of its own for `body`: the canvas, text colour, and type.
+
+  Primer's theme files scope every colour to `data-color-mode`, `data-light-theme`, and
+  `data-dark-theme`, so the page's `<html>` carries all three. Check those attributes when
+  you upgrade `@primer/primitives`.
 - **Keep rules that target GitHub's markup, keyframes, pseudo-elements, and parent-driven
   states as plain CSS in the sheet, and list each GitHub selector in the sheet's
   `GitHub hooks:` header.** Utilities can't express these, and the header is where an

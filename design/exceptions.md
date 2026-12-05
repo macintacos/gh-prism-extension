@@ -41,8 +41,8 @@ the departure as intended.
   binds `?` to its shortcut list and `/` to search, and gh-prism takes no key GitHub
   binds.
 - **Sound: none, not on by default.** gh-prism runs inside github.com, where a sound would
-  surprise the reviewer, and it has no settings surface to turn one off. Revisit this if
-  gh-prism gains an options page.
+  surprise the reviewer. Every change gh-prism makes is already visible, so a sound would
+  add nothing, and the settings view has no switch to turn one on.
 - **Section edge: a different Primer variable per theme.** Every other colour gh-prism
   paints, except the file icons, is one Primer variable that GitHub themes. The edge needs
   a darker ground in a dark theme, because the border variable it mixes into in a light

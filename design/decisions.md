@@ -6,6 +6,50 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-05: The settings view's switches, theme, and heading
+
+- **Asked:** EXC-2437 asked for a settings view in the toolbar icon's popup, with one
+  switch per setting, in Primer's look, working from the keyboard and announced with its
+  label and state.
+- **Compared:**
+  - `role="switch"` with `aria-checked`, against the `aria-pressed` button Primer React's
+    ToggleSwitch renders;
+  - On/Off text beside the track, against the track alone;
+  - Primer's rest borders for the off track and knob, against
+    `--borderColor-neutral-emphasis`;
+  - static theme attributes on `<html>` (`data-color-mode="auto"`), against a `matchMedia`
+    script that sets the mode;
+  - a `prefers-contrast: more` variant, against none;
+  - the heading "Settings", against "gh-prism settings";
+  - the mark's standard name, "Added by gh-prism", against a name of its own.
+- **Won:** `role="switch"`, the On/Off text, `--borderColor-neutral-emphasis` for both off
+  edges, the static attributes, no contrast variant, "Settings", and the standard name.
+- **Why:**
+  - **Switch role:** it announces "on" and "off", which reads truer for a setting than
+    "pressed".
+  - **On/Off text:** it keeps colour and the knob's side from being the only signals.
+  - **Off edges:** Primer's rest borders measured 1.43:1 (track) and 1.18:1 (knob) in
+    light and 1.92:1 and 2.09:1 in dark, below 3:1; the diff view control made the same
+    substitution.
+  - **Static attributes:** Primer's theme files already follow the browser under `auto`,
+    so a script would only repeat what the attributes do.
+  - **No contrast variant:** Primer keys its high-contrast themes to
+    `data-light-theme="light_high_contrast"`, set from a GitHub account setting the popup
+    can't see, and every pair below already meets its floor.
+  - **Heading and mark name:** the mark beside the heading already says whose settings
+    these are, and it is the same mark as on every other surface.
+- **Contrast,** from `@primer/primitives` 11.10.0's themes:
+
+  | Pair | Light | Dark | Floor |
+  | --- | --- | --- | --- |
+  | heading and label (`--fgColor-default`) on the page | 15.80:1 | 17.39:1 | 7:1 |
+  | description, On/Off, notice (`--fgColor-muted`) on the page | 6.11:1 | 6.50:1 | 4.5:1 |
+  | off track edge on the page | 6.11:1 | 3.57:1 | 3:1 |
+  | off knob edge on the track | 5.06:1 | 3.87:1 | 3:1 |
+  | on track on the page | 5.19:1 | 4.08:1 | 3:1 |
+  | on knob on the track | 5.19:1 | 4.63:1 | 3:1 |
+  | focus ring on the page | 5.19:1 | 4.08:1 | 3:1 |
+
 ## 2026-12-04: The Files overlay takes a column separator inside GitHub's dialog
 
 - **Asked:** EXC-2421 asked for the narrow layout's Files overlay to be resizable, as the
