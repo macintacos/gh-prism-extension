@@ -96,6 +96,7 @@ import { showReportLink } from "./sidebar/report";
 import { dockSidebar, type Side, type SideChoice } from "./sidebar/side";
 import type { WhatsNew } from "./sidebar/whats-new";
 import type { ColumnWidthChoice } from "./ui/column-width";
+import { showKeycaps } from "./ui/keycap";
 import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners-toolbar";
 import { pressGuard } from "./ui/press-guard";
 import { showHeaderTab, showVisit } from "./visit/land";
@@ -179,6 +180,7 @@ export default defineContentScript({
       followOnboarding(ctx),
       followSettings(SETTINGS, ctx.signal),
     ]);
+    mountWhileOn(settings.keycapHints, ctx.signal, (whileOn) => showKeycaps(window, whileOn));
     const side = sideChoiceOf(savedSide);
     // Shared by every visit, so a width set on one page carries to the next in the tab.
     const overlayWidth: ColumnWidthChoice = {

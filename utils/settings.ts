@@ -77,6 +77,13 @@ export const SETTINGS = [
     description: "Splits the lines-changed count in the header and each file header by section.",
   }),
   CODE_OWNERS,
+  defineSwitch({
+    key: "keycapHints",
+    default: true,
+    label: "Keycap hints",
+    description:
+      "Shows a control's key on it, such as Shift+J on Older. Off, its tooltip still names the key.",
+  }),
 ] as const satisfies readonly SwitchSetting[];
 
 /**

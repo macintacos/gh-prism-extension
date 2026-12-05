@@ -1789,6 +1789,39 @@ describe("content script", () => {
         expect(pinnedAttribute()).not.toBe("pinned");
       });
 
+      it("hides keycap hints while off, leaving the button and its key binding in place", async () => {
+        const html = document.documentElement;
+        const marked = () => html.hasAttribute("data-gh-prism-keycaps");
+
+        await run();
+        await afterMutations();
+        expect(marked()).toBe(true);
+        const button = conversationButtons()[0];
+        const cap = button?.querySelector(".gh-prism-key");
+        if (!button || !cap) throw new Error("no Conversation button with a keycap");
+        const markup = button.outerHTML;
+
+        await fakeBrowser.storage.sync.set({ keycapHints: false });
+        await vi.waitFor(() => expect(marked()).toBe(false));
+        expect(button.isConnected).toBe(true);
+        expect(cap.isConnected).toBe(true);
+        expect(button.outerHTML).toBe(markup);
+        expect(pressShiftBackslash()).toBe(true);
+        expect(shownPanel()?.hidden).toBe(false);
+
+        await fakeBrowser.storage.sync.set({ keycapHints: true });
+        await vi.waitFor(() => expect(marked()).toBe(true));
+      });
+
+      it("never marks a page loaded with keycap hints off", async () => {
+        await fakeBrowser.storage.sync.set({ keycapHints: false });
+
+        await run();
+        await afterMutations();
+
+        expect(document.documentElement.hasAttribute("data-gh-prism-keycaps")).toBe(false);
+      });
+
       it("keeps the code owners button in the toolbar row while the panel is off", async () => {
         vi.mocked(readCodeOwners).mockResolvedValue(
           new Map([["src/app.ts", { owners: [{ token: "@o/web" }], ownedByViewer: false }]]),
