@@ -634,11 +634,11 @@ describe("a visit's sidebar shown on its own signal", () => {
   });
 
   it("lists the sections and orders the diffs at once when shown after intent lands", async () => {
-    const shown = visit(() => landing);
+    const mounted = visit(() => landing);
     await afterDebounce();
     expect(view()).toBeNull();
 
-    show(shown);
+    show(mounted);
 
     expect(covered()).toBe(false);
     expect(filesIn("docs")).toContain("src/lib.rs");
@@ -649,10 +649,10 @@ describe("a visit's sidebar shown on its own signal", () => {
 
   it("shows the progress bar when shown while intent is pending, then lands", async () => {
     const pending = pendingIntent();
-    const shown = visit(pending.intent);
+    const mounted = visit(pending.intent);
     pending.progress({ checked: 1, total: 3 });
 
-    show(shown);
+    show(mounted);
     expect(progressBar()?.getAttribute("aria-valuenow")).toBe("1");
 
     pending.resolve(landing);
@@ -662,8 +662,8 @@ describe("a visit's sidebar shown on its own signal", () => {
   });
 
   it("leaves GitHub's tree, diff order, and the diffstat once its signal aborts", async () => {
-    const shown = visit(() => landing);
-    show(shown);
+    const mounted = visit(() => landing);
+    show(mounted);
     await afterDebounce();
     const diffstat = document.querySelector(".gh-prism-diffstat");
     expect(diffstat).toBeInstanceOf(HTMLElement);
@@ -676,23 +676,23 @@ describe("a visit's sidebar shown on its own signal", () => {
   });
 
   it("brings the sections and the order back when shown again", async () => {
-    const shown = visit(() => landing);
-    show(shown);
+    const mounted = visit(() => landing);
+    show(mounted);
     await afterDebounce();
     sidebar.abort();
 
-    show(shown);
+    show(mounted);
 
     expect(filesIn("docs")).toContain("src/lib.rs");
     expect(ordered()).not.toHaveLength(0);
   });
 
   it("re-lists a native tree change after a re-show, but not a change inside the sidebar", async () => {
-    const shown = visit(() => landing);
-    show(shown);
+    const mounted = visit(() => landing);
+    show(mounted);
     await afterDebounce();
     sidebar.abort();
-    show(shown);
+    show(mounted);
     await afterDebounce();
     const reads = vi.mocked(readChangedFiles).mock.calls.length;
 
@@ -706,19 +706,19 @@ describe("a visit's sidebar shown on its own signal", () => {
   });
 
   it("draws its sections in the narrow layout's overlay when shown while it is open", async () => {
-    const shown = visit(() => landing);
+    const mounted = visit(() => landing);
     const overlay = openOverlay();
     await afterDebounce();
 
-    show(shown);
+    show(mounted);
 
     expect(view()?.nextElementSibling).toBe(overlay.querySelector('ul[role="tree"]'));
   });
 
   it("uncovers the diffs and lands the hash once when its signal aborts mid-read", async () => {
     const pending = pendingIntent();
-    const shown = visit(pending.intent);
-    show(shown);
+    const mounted = visit(pending.intent);
+    show(mounted);
     expect(covered()).toBe(true);
 
     sidebar.abort();
@@ -727,7 +727,7 @@ describe("a visit's sidebar shown on its own signal", () => {
 
     pending.resolve(landing);
     await afterDebounce();
-    show(shown);
+    show(mounted);
     await afterDebounce();
     sidebar.abort();
     controller.abort();
@@ -737,8 +737,8 @@ describe("a visit's sidebar shown on its own signal", () => {
   it("shows a file viewed while it was off, once shown again", async () => {
     loadViewedFixture();
     page = foundPage();
-    const shown = visit(() => landing);
-    show(shown);
+    const mounted = visit(() => landing);
+    show(mounted);
     await afterDebounce();
     sidebar.abort();
 
@@ -748,18 +748,18 @@ describe("a visit's sidebar shown on its own signal", () => {
     await vi.advanceTimersByTimeAsync(0);
     byId(VIEWED_LIB_RS).parentElement?.remove();
     await afterDebounce();
-    show(shown);
+    show(mounted);
 
     const row = rowIn("docs", "src/lib.rs");
     expect(getComputedStyle(row).getPropertyValue("--gh-prism-viewed").trim()).toBe("1");
   });
 
   it("re-lists nothing when shown and hidden after landing", async () => {
-    const shown = visit(() => landing);
+    const mounted = visit(() => landing);
     await afterDebounce();
     const reads = vi.mocked(readChangedFiles).mock.calls.length;
 
-    show(shown);
+    show(mounted);
     await afterDebounce();
     sidebar.abort();
     await afterDebounce();
@@ -772,8 +772,8 @@ describe("a visit's sidebar shown on its own signal", () => {
       "beforeend",
       '<div data-index="0"><div role="region"></div></div>',
     );
-    const shown = visit(pendingIntent().intent);
-    show(shown);
+    const mounted = visit(pendingIntent().intent);
+    show(mounted);
 
     sidebar.abort();
 
@@ -781,8 +781,8 @@ describe("a visit's sidebar shown on its own signal", () => {
   });
 
   it("leaves the hash to the next page when the page goes mid-read", () => {
-    const shown = visit(pendingIntent().intent);
-    show(shown);
+    const mounted = visit(pendingIntent().intent);
+    show(mounted);
 
     controller.abort();
 

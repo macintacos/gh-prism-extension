@@ -1812,7 +1812,7 @@ describe("content script", () => {
         document.body.dispatchEvent(event);
         return event.defaultPrevented;
       };
-      const turn = async (fileSidebar: boolean) => {
+      const turnFileSidebar = async (fileSidebar: boolean) => {
         await fakeBrowser.storage.sync.set({ fileSidebar });
         await vi.waitFor(() => expect(sections() === null).toBe(!fileSidebar));
       };
@@ -1873,7 +1873,7 @@ describe("content script", () => {
           expect(before.length).toBeGreaterThan(0);
           const hash = location.hash;
 
-          await turn(false);
+          await turnFileSidebar(false);
 
           expect(ordered()).toHaveLength(0);
           expect(document.querySelector(".gh-prism-report")).toBeNull();
@@ -1891,16 +1891,16 @@ describe("content script", () => {
 
       it.each(SIDEBAR_PAGES)("turns back on live on $page", async (files) => {
         await open(files);
-        await turn(false);
-        const owners = vi.mocked(showOwnerSection).mock.calls.length;
-        const docks = vi.mocked(dockSidebar).mock.calls.length;
+        await turnFileSidebar(false);
+        const ownerSectionMounts = vi.mocked(showOwnerSection).mock.calls.length;
+        const dockMounts = vi.mocked(dockSidebar).mock.calls.length;
 
-        await turn(true);
+        await turnFileSidebar(true);
 
         expect(ordered()).not.toHaveLength(0);
         expect(document.querySelector(".gh-prism-report")).not.toBeNull();
-        expect(vi.mocked(showOwnerSection).mock.calls.length).toBe(owners + 1);
-        expect(vi.mocked(dockSidebar).mock.calls.length).toBe(docks + 1);
+        expect(vi.mocked(showOwnerSection).mock.calls.length).toBe(ownerSectionMounts + 1);
+        expect(vi.mocked(dockSidebar).mock.calls.length).toBe(dockMounts + 1);
         expect(lastSignal(showOwnerSection)?.aborted).toBe(false);
         expect(lastSignal(dockSidebar)?.aborted).toBe(false);
         expect(pressJ()).toBe(true);
@@ -1923,8 +1923,8 @@ describe("content script", () => {
         );
         const before = await stored();
 
-        await turn(false);
-        await turn(true);
+        await turnFileSidebar(false);
+        await turnFileSidebar(true);
 
         expect(await stored()).toEqual(before);
         expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).toBeNull();
@@ -1934,8 +1934,8 @@ describe("content script", () => {
         await fakeBrowser.storage.sync.remove("onboarded");
         await open(SIDEBAR_PAGES[0]);
 
-        await turn(false);
-        await turn(true);
+        await turnFileSidebar(false);
+        await turnFileSidebar(true);
 
         expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).not.toBeNull();
         expect(await fakeBrowser.storage.sync.get("onboarded")).toEqual({});
@@ -1952,7 +1952,7 @@ describe("content script", () => {
           });
           const seen = async () =>
             (await fakeBrowser.storage.local.get("whatsNewSeen")).whatsNewSeen;
-          await turn(false);
+          await turnFileSidebar(false);
 
           await open(files);
 
@@ -1963,7 +1963,7 @@ describe("content script", () => {
           expect(dockSidebar).not.toHaveBeenCalled();
           expect(await seen()).toBeUndefined();
 
-          await turn(true);
+          await turnFileSidebar(true);
           expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull();
         },
       );

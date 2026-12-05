@@ -250,7 +250,7 @@ function startableSidebar(
 ): StartableSidebar {
   let shown: { list: ReturnType<typeof showSections>; views: readonly LandingView[] } | undefined;
   // The latest nav mounted, kept after teardown so its removal is still the sidebar's own change.
-  let root: Node | undefined;
+  let latestNav: Node | undefined;
   let wasPending = false;
   let lastProgress: IntentProgress | undefined;
   let lastResult: IntentResult | undefined;
@@ -270,9 +270,9 @@ function startableSidebar(
       lastProgress = latest;
       for (const view of views()) view.progress?.(latest);
     },
-    landed(landed) {
-      lastResult = landed;
-      for (const view of views()) view.landed?.(landed);
+    landed(result) {
+      lastResult = result;
+      for (const view of views()) view.landed?.(result);
     },
     sections(...args) {
       lastSections = args;
@@ -290,13 +290,13 @@ function startableSidebar(
       lastViewed = paths;
       shown?.list.viewed(paths);
     },
-    contains: (node) => root?.contains(node) ?? false,
+    contains: (node) => latestNav?.contains(node) ?? false,
     show(until, { whatsNew, onboarding } = {}) {
       if (shown) return;
 
       const live = AbortSignal.any([signal, until]);
       const list = showSections(page, live, { teamMembers, teamAvatar, teamRoster, filter });
-      root = list.root;
+      latestNav = list.root;
       if (onboarding) showOnboarding(list.root, live, onboarding);
       void codeOwners?.then((read) => {
         if (read && !live.aborted) list.owners(read);
