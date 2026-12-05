@@ -27,6 +27,7 @@ import {
 import {
   addNativeFile,
   afterDebounce,
+  alwaysOn,
   filesIn,
   mountsVisit,
   progressBar,
@@ -173,7 +174,7 @@ describe("showSections", () => {
     const fresh = new AbortController();
     showVisit(page, fresh.signal, {
       intent: () => landedWith(),
-      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
       viewed: visitViewed(undefined),
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,

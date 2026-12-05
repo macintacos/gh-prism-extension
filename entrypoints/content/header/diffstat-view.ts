@@ -2,7 +2,7 @@
  * Breaks the header's lines-changed counter out by section once intent lands, on a commit's page
  * or any of a pull request's tabs, and each file header's counts on a Files view: a pill per
  * section with the lines it adds and removes. A click on any of them switches them all between
- * that breakout and GitHub's own totals.
+ * that breakout and GitHub's own totals. A setting turns them all off, giving GitHub's counters back.
  */
 
 import { type Landing, landingOf, type SectionLines, sum, totalsOf } from "@/utils/intent/landing";
@@ -19,6 +19,7 @@ import {
   observeDiffstat,
   readChangedFiles,
 } from "../files-page";
+import { type LiveSetting, mountWhileOn } from "../live-settings";
 import { el } from "../ui/dom";
 import { count, counts } from "../ui/line-counts";
 import { prismMark } from "../ui/mark";
@@ -38,9 +39,14 @@ export interface DiffstatChoice {
   held?: { readonly pr: string; readonly landing: Landing };
 }
 
-/** The browser tab's view choice for `showDiffstat` to apply, and how to persist a switch. */
+/**
+ * The browser tab's view choice for `showDiffstat` to apply, how to persist a switch, and the
+ * setting that turns the diffstat off.
+ */
 export interface DiffstatOptions {
   readonly choice: DiffstatChoice;
+  /** The diffstat setting; the stand-ins show only while it is on. */
+  readonly setting: LiveSetting;
   /** Remembers a view the page's diffstats switched to. */
   readonly save: (view: DiffstatView) => void;
   /**
@@ -354,7 +360,7 @@ function followTips(doc: Document, signal: AbortSignal): void {
 function showCounters(
   header: Header,
   landing: Landing,
-  { choice, save, files, signal }: CountersOptions,
+  { choice, save, files, signal }: Pick<CountersOptions, "choice" | "save" | "files" | "signal">,
 ): void {
   const renders = new Set<() => void>();
   const toggle = () => {
@@ -376,18 +382,22 @@ function showCounters(
  * Stands in for the header's lines-changed counter, and each of `files`' file headers' counts, as
  * `choice` says, until `signal` aborts: while intent is pending, with the breakout `choice` holds
  * for `pr`, if any; once it lands, with its own, which `choice` then holds for `pr`. A path-only
- * landing leaves GitHub's counters as they are.
+ * landing leaves GitHub's counters as they are. The stand-ins show only while `setting` is on; a
+ * turn-on shows the latest landing again, in `choice`'s view.
  */
 export function showDiffstat(
   header: Header,
-  { choice, save, pr, files, signal }: CountersOptions,
+  { choice, save, setting, pr, files, signal }: CountersOptions,
 ): Required<Pick<LandingView, "pending" | "landed">> {
   let shown = new AbortController();
   const show = (landing: Landing | undefined) => {
     shown.abort();
     shown = new AbortController();
-    const until = AbortSignal.any([signal, shown.signal]);
-    if (landing) showCounters(header, landing, { choice, save, files, signal: until });
+    if (!landing) return;
+    // Mounts again on each turn-on, with this landing, until the next landing replaces it.
+    mountWhileOn(setting, AbortSignal.any([signal, shown.signal]), (until) =>
+      showCounters(header, landing, { choice, save, files, signal: until }),
+    );
   };
 
   return {

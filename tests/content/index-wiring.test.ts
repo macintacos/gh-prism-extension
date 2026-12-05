@@ -60,6 +60,7 @@ import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
 import prLayoutMenu from "../fixtures/layout-menu-pr.html?raw";
 import { stubResizeObserver } from "../fixtures/resize-observer";
 import { setViewport } from "../fixtures/viewport";
+import { sheetsStyling } from "../fixtures/visit";
 
 // happy-dom has no Popover API.
 HTMLElement.prototype.showPopover = () => {};
@@ -1967,6 +1968,82 @@ describe("content script", () => {
           expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull();
         },
       );
+    });
+
+    describe("Lines changed by section", () => {
+      const turn = (on: boolean) => fakeBrowser.storage.sync.set({ diffstat: on });
+      const headerStandIn = () =>
+        document.querySelector<HTMLElement>(".gh-prism-diffstat:not(.gh-prism-file-diffstat)");
+      const fileStandIns = () => [
+        ...document.querySelectorAll<HTMLElement>(".gh-prism-file-diffstat"),
+      ];
+      const expectStandInsIn = (view: string) => {
+        expect(headerStandIn()?.dataset.view).toBe(view);
+        expect(fileStandIns()).not.toHaveLength(0);
+        for (const standIn of fileStandIns()) expect(standIn.dataset.view).toBe(view);
+      };
+      const open = async () => {
+        history.replaceState(null, "", "/o/r/commit/dd95cdc");
+        loadCommitFixture();
+        await run();
+        await vi.advanceTimersByTimeAsync(100);
+      };
+
+      beforeEach(async () => {
+        vi.mocked(intentFor).mockResolvedValue(
+          landedWith(new Map(), new Map([["bin/caret-launcher", { added: 36, removed: 8 }]])),
+        );
+        vi.stubGlobal("requestIdleCallback", vi.fn());
+      });
+
+      it("hands every visit's diffstat the one setting", async () => {
+        await run();
+        for (const [path, load] of [
+          ["/o/r/pull/3", loadHeaderFixture],
+          ["/o/r/commit/dd95cdc", loadCommitFixture],
+        ] as const) {
+          history.pushState(null, "", path);
+          load();
+          document.dispatchEvent(new Event("soft-nav:end"));
+          await afterMutations();
+        }
+
+        const live = await vi.mocked(followSettings).mock.results[0]?.value;
+        const settings = [
+          ...vi.mocked(showVisit).mock.calls.map(([, , options]) => options.diffstat.setting),
+          ...vi.mocked(showHeaderTab).mock.calls.map(([, , options]) => options.diffstat.setting),
+        ];
+        expect(showHeaderTab).toHaveBeenCalled();
+        expect(vi.mocked(showVisit).mock.calls.length).toBeGreaterThan(1);
+        for (const setting of settings) expect(setting).toBe(live?.diffstat);
+      });
+
+      it("gives GitHub's counters back while off, and stands in again once on, in the saved view", async () => {
+        // Raw key on purpose, so the test outlives a move to typed storage items.
+        await fakeBrowser.storage.sync.set({ diffstatView: "total" });
+        await useRealShowVisit();
+        await open();
+        expectStandInsIn("total");
+
+        await turn(false);
+        await vi.waitFor(() => expect(document.querySelector(".gh-prism-diffstat")).toBeNull());
+        expect(sheetsStyling("gh-prism-diffstat")).toHaveLength(0);
+        expect(await fakeBrowser.storage.sync.get("diffstatView")).toEqual({
+          diffstatView: "total",
+        });
+
+        await turn(true);
+        await vi.waitFor(() => expectStandInsIn("total"));
+      });
+
+      it("opens with GitHub's counters when off at load", async () => {
+        await turn(false);
+        await useRealShowVisit();
+        await open();
+
+        expect(showVisit).toHaveBeenCalled();
+        expect(document.querySelector(".gh-prism-diffstat")).toBeNull();
+      });
     });
   });
 });

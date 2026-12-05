@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { fakeBrowser } from "wxt/testing/fake-browser";
 import {
   findFileDiffstat,
   findFilesPage,
@@ -11,10 +12,19 @@ import {
   type DiffstatOptions,
   showDiffstat,
 } from "../../../entrypoints/content/header/diffstat-view";
+import { followSettings } from "../../../entrypoints/content/live-settings";
+import { landingOf } from "../../../utils/intent/landing";
 import type { FileLines, Placement } from "../../../utils/intent/read";
+import { defineSwitch } from "../../../utils/settings";
 import { foundPage, loadCommitFixture, loadViewedFixture } from "../../fixtures/files-page";
 import { landedWith, pendingIntent, whole } from "../../fixtures/intent";
-import { afterDebounce, mountsVisit, sectionKeys, sheetsStyling } from "../../fixtures/visit";
+import {
+  afterDebounce,
+  alwaysOn,
+  mountsVisit,
+  sectionKeys,
+  sheetsStyling,
+} from "../../fixtures/visit";
 
 const { remountWith, landed, abort } = mountsVisit();
 
@@ -124,6 +134,7 @@ describe("the header's lines-changed counter", () => {
     showDiffstat(headerOf(page), {
       choice: { view: "breakout" },
       save: () => {},
+      setting: alwaysOn,
       signal: controller.signal,
     }).landed?.(counted);
     expect(pills()).not.toHaveLength(0);
@@ -185,7 +196,11 @@ describe("the header's lines-changed counter", () => {
   });
 
   it("opens the next page in the view the tab last chose", async () => {
-    const diffstat: DiffstatOptions = { choice: { view: "breakout" }, save: () => {} };
+    const diffstat: DiffstatOptions = {
+      choice: { view: "breakout" },
+      save: () => {},
+      setting: alwaysOn,
+    };
     remountWith(() => Promise.resolve(counted), diffstat);
     await afterDebounce();
     counter()?.click();
@@ -202,7 +217,7 @@ describe("the header's lines-changed counter", () => {
       choice: DiffstatChoice,
       intent: Parameters<typeof remountWith>[0],
       pr?: string,
-    ) => remountWith(intent, { choice, save: () => {}, pr });
+    ) => remountWith(intent, { choice, save: () => {}, setting: alwaysOn, pr });
 
     it("keeps the pull request's breakout up while that visit reads intent", async () => {
       const choice: DiffstatChoice = { view: "breakout" };
@@ -259,7 +274,11 @@ describe("the header's lines-changed counter", () => {
 
   it("saves the view each click switches to", async () => {
     const save = vi.fn();
-    remountWith(() => Promise.resolve(counted), { choice: { view: "breakout" }, save });
+    remountWith(() => Promise.resolve(counted), {
+      choice: { view: "breakout" },
+      save,
+      setting: alwaysOn,
+    });
     await afterDebounce();
 
     counter()?.click();
@@ -436,6 +455,7 @@ describe("the header's lines-changed counter", () => {
       showDiffstat(headerOf(page), {
         choice: { view: "breakout" },
         save: () => {},
+        setting: alwaysOn,
         signal: controller.signal,
       }).landed?.(counted);
 
@@ -480,6 +500,7 @@ describe("each file header's lines-changed counter", () => {
     return showDiffstat(headerOf(page), {
       choice,
       save,
+      setting: alwaysOn,
       pr,
       files: page,
       signal: controller.signal,
@@ -721,5 +742,93 @@ describe("each file header's lines-changed counter", () => {
     for (const span of row?.querySelectorAll(":scope > span") ?? [])
       expect(getComputedStyle(span).display).toBe("none");
     expect(getComputedStyle(row?.lastElementChild ?? document.body).display).not.toBe("none");
+  });
+});
+
+describe("while its setting is off", () => {
+  let controller = new AbortController();
+  beforeEach(() => {
+    abort();
+    controller = new AbortController();
+    fakeBrowser.reset();
+  });
+  afterEach(() => controller.abort());
+
+  const turn = (standIn: boolean) => fakeBrowser.storage.sync.set({ standIn });
+  const standIns = () => [...document.querySelectorAll<HTMLButtonElement>(".gh-prism-diffstat")];
+  const views = () => standIns().map((button) => button.dataset.view);
+  const libLines = (added: number) =>
+    landedWith(new Map(), new Map([["bin/caret-launcher", { added, removed: 4 }]]));
+
+  async function show(choice: DiffstatChoice, save: () => void = () => {}) {
+    const live = await followSettings(
+      [defineSwitch({ key: "standIn", default: true, label: "Stand-in" })],
+      controller.signal,
+    );
+    loadCommitFixture();
+    const page = foundPage();
+    return showDiffstat(headerOf(page), {
+      choice,
+      save,
+      pr: "o/r#1",
+      setting: live.standIn,
+      files: page,
+      signal: controller.signal,
+    });
+  }
+
+  it("gives GitHub's counters back, saving nothing", async () => {
+    const save = vi.fn();
+    (await show({ view: "breakout" }, save)).landed(libLines(12));
+    expect(standIns()).not.toHaveLength(0);
+
+    await turn(false);
+
+    await vi.waitFor(() => expect(standIns()).toEqual([]));
+    expect(sheetsStyling("gh-prism-diffstat")).toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("stands in again once on, in the view last chosen, without saving it again", async () => {
+    const save = vi.fn();
+    const choice: DiffstatChoice = { view: "breakout" };
+    (await show(choice, save)).landed(libLines(12));
+    standIns()[0]?.click();
+    expect(save).toHaveBeenCalledTimes(1);
+
+    await turn(false);
+    await vi.waitFor(() => expect(standIns()).toEqual([]));
+    await turn(true);
+
+    await vi.waitFor(() => expect(views()).toEqual(["total", "total"]));
+    expect(choice.view).toBe("total");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows nothing for a landing until turned on", async () => {
+    await turn(false);
+    const view = await show({ view: "breakout" });
+
+    view.landed(libLines(12));
+    expect(standIns()).toEqual([]);
+
+    await turn(true);
+    await vi.waitFor(() => expect(standIns()).toHaveLength(2));
+  });
+
+  it("shows the newest landing once turned on", async () => {
+    const choice: DiffstatChoice = { view: "breakout" };
+    const view = await show(choice);
+    view.landed(libLines(12));
+    await turn(false);
+    await vi.waitFor(() => expect(standIns()).toEqual([]));
+
+    const newest = libLines(9);
+    view.landed(newest);
+    await turn(true);
+
+    await vi.waitFor(() => expect(standIns()).toHaveLength(2));
+    expect(standIns()[0]?.textContent).toContain("+9");
+    expect(choice.held?.landing).toBe(landingOf(newest));
   });
 });
