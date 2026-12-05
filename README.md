@@ -230,7 +230,7 @@ GitHub tab at once, with no reload.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with five switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; and Keycap hints, described as Shows a control's key on it, such as Shift+J on Older. Off, its tooltip still names the key.">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with five switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; and Keycap hints, described as Shows a control's key on it, such as Shift+J on Older. Off, every key still works.">
 </picture>
 
 </details>

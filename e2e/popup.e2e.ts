@@ -146,7 +146,10 @@ test("the keycap hints switch hides every keycap on open and new Files views, le
   context,
   page,
 }) => {
-  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+  test.skip(
+    browserName === "firefox",
+    `${POPUP_ORIGIN_LIMIT}, and touch emulation needs a CDP session, which Firefox lacks`,
+  );
   await context.route("https://github.com/**", (route) => route.fulfill({ status: 404 }));
   await context.route(PR_URL, (route) =>
     route.fulfill({ contentType: "text/html", body: PR_BODY }),
@@ -183,7 +186,7 @@ test("the keycap hints switch hides every keycap on open and new Files views, le
   const fresh = await context.newPage();
   await fresh.goto(PR_URL);
   await expect(fresh.locator(".gh-prism-tree-key")).toHaveCount(1);
-  await expect(fresh.locator(".gh-prism-tree-key")).toBeHidden();
+  for (const key of await fresh.locator(".gh-prism-key").all()) await expect(key).toBeHidden();
 
   await toggle.click();
 

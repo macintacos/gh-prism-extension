@@ -82,7 +82,7 @@ export const SETTINGS = [
     default: true,
     label: "Keycap hints",
     description:
-      "Shows a control's key on it, such as Shift+J on Older. Off, its tooltip still names the key.",
+      "Shows a control's key on it, such as Shift+J on Older. Off, every key still works.",
   }),
 ] as const satisfies readonly SwitchSetting[];
 

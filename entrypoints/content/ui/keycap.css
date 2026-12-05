@@ -1,7 +1,7 @@
-/* No GitHub hooks: every rule selects only gh-prism's own classes. */
+/* No GitHub hooks: every rule selects only gh-prism's own classes and attributes. */
 
-/* Shown only where `showKeycaps` marks the page: while keycap hints are on, and never on a touch
-   screen, which has no keyboard to press the key on. */
+/* Hidden unless `showKeycaps` has set `data-gh-prism-keycaps` on `<html>`; it decides when
+   keycaps show. `:root` never matches in a shadow root. */
 :root:not([data-gh-prism-keycaps]) .gh-prism-key {
   display: none;
 }

@@ -218,7 +218,7 @@ keys:
 - The commit message toggle takes Shift+\ on a commit's page, which has no Conversation
   button. Its tooltip reads "Commit message (Shift+\)".
 - GitHub's file-tree toggle takes `\`. Its tooltip is GitHub's own, so only its
-  `aria-keyshortcuts` and keycap name the key.
+  `aria-keyshortcuts` and, while keycap hints are on, its keycap name the key.
 
 While the keycap hints setting is on, as it is by default, each also shows its key at rest
 as a keycap (`exceptions.md` says why):
@@ -251,11 +251,11 @@ colour, so it dims with a held-off link; the tree toggle's keycap, a sibling of 
 control, sets `--fgColor-muted`. It is hidden from assistive technology, which announces
 the key from the control's `aria-keyshortcuts` instead. Devices with no hover and a coarse
 pointer, such as touch screens, never show it, and no page shows it while the keycap hints
-setting is off. `keycap` in `ui/keycap.ts` builds it, and `showKeycaps` there marks
-`<html>` with `data-gh-prism-keycaps` only while the setting is on and the screen is not a
+setting is off. `keycap` in `ui/keycap.ts` builds it, and `showKeycaps` there sets
+`data-gh-prism-keycaps` on `<html>` only while the setting is on and the screen is not a
 touch screen. `ui/keycap.css`, which each control's sheet imports, hides every keycap
-without that mark in one rule. `side.css` gives the tree toggle end padding for its keycap
-only while the same mark is set.
+without that attribute in one rule. `side.css` gives the tree toggle end padding for its
+keycap only while the same attribute is set.
 
 ## Switches
 

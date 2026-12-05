@@ -4,17 +4,16 @@ import { el } from "./dom";
 const TOUCH_SCREEN = "(hover: none) and (pointer: coarse)";
 
 /**
- * Marks `win`'s page with `data-gh-prism-keycaps` until `signal` aborts, except while it is on a
- * touch screen. `keycap.css` hides every keycap on a page without the mark, and `side.css` gives
- * the tree toggle its keycap's room only with it.
+ * Sets `data-gh-prism-keycaps` on `win`'s `<html>` until `signal` aborts, except while the screen
+ * is a touch screen. `side.css` gives the tree toggle its keycap's room only with it.
  */
 export function showKeycaps(win: Window, signal: AbortSignal): void {
   const root = win.document.documentElement;
   const touchScreen = win.matchMedia(TOUCH_SCREEN);
-  const mark = () => root.toggleAttribute("data-gh-prism-keycaps", !touchScreen.matches);
+  const sync = () => root.toggleAttribute("data-gh-prism-keycaps", !touchScreen.matches);
 
-  mark();
-  touchScreen.addEventListener("change", mark, { signal });
+  sync();
+  touchScreen.addEventListener("change", sync, { signal });
   signal.addEventListener("abort", () => root.removeAttribute("data-gh-prism-keycaps"), {
     once: true,
   });
@@ -23,7 +22,8 @@ export function showKeycaps(win: Window, signal: AbortSignal): void {
 /**
  * A keycap reading `key`, after a ⇧ when `shift`, hidden from assistive technology, which hears
  * the control's `aria-keyshortcuts` instead. `keycap.css`, which the control's sheet imports,
- * hides it on any page `showKeycaps` hasn't marked.
+ * shows it only in the light DOM of a document `showKeycaps` has flagged: it keys on `<html>`,
+ * which a shadow root's sheet can't see.
  */
 export function keycap(doc: Document, key: string, { shift }: { shift: boolean }): HTMLElement {
   // GitHub's monospace stack draws ⇧ at half the letter's height; its sans stack, at full height.

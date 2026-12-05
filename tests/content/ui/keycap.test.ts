@@ -5,9 +5,7 @@ import { showKeycaps } from "../../../entrypoints/content/ui/keycap";
 /** A media query list whose `matches` the test flips, announcing each flip with `change`. */
 function stubMatchMedia(matches: boolean) {
   const query = Object.assign(new EventTarget(), { matches });
-  const matchMedia = vi
-    .spyOn(window, "matchMedia")
-    .mockReturnValue(query as unknown as MediaQueryList);
+  const matchMedia = vi.spyOn(window, "matchMedia").mockReturnValue(query as MediaQueryList);
   const flip = (next: boolean) => {
     query.matches = next;
     query.dispatchEvent(new Event("change"));
@@ -15,7 +13,7 @@ function stubMatchMedia(matches: boolean) {
   return { matchMedia, flip };
 }
 
-const marked = () => document.documentElement.hasAttribute("data-gh-prism-keycaps");
+const keycapsShown = () => document.documentElement.hasAttribute("data-gh-prism-keycaps");
 
 describe("showKeycaps", () => {
   afterEach(() => {
@@ -23,30 +21,32 @@ describe("showKeycaps", () => {
     document.documentElement.removeAttribute("data-gh-prism-keycaps");
   });
 
-  it("marks the page until its signal aborts", () => {
+  it("sets the attribute until its signal aborts", () => {
     const { matchMedia } = stubMatchMedia(false);
     const controller = new AbortController();
 
     showKeycaps(window, controller.signal);
 
     expect(matchMedia).toHaveBeenCalledWith("(hover: none) and (pointer: coarse)");
-    expect(marked()).toBe(true);
+    expect(keycapsShown()).toBe(true);
+
     controller.abort();
-    expect(marked()).toBe(false);
+
+    expect(keycapsShown()).toBe(false);
   });
 
-  it("drops the mark while on a touch screen", () => {
+  it("removes the attribute while on a touch screen, and stops following it once its signal aborts", () => {
     const { flip } = stubMatchMedia(false);
     const controller = new AbortController();
     showKeycaps(window, controller.signal);
 
     flip(true);
-    expect(marked()).toBe(false);
+    expect(keycapsShown()).toBe(false);
     flip(false);
-    expect(marked()).toBe(true);
+    expect(keycapsShown()).toBe(true);
 
     controller.abort();
     flip(false);
-    expect(marked()).toBe(false);
+    expect(keycapsShown()).toBe(false);
   });
 });
