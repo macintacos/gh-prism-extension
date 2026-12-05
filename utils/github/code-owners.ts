@@ -395,8 +395,8 @@ export async function readReviewersWithTeams(
 }
 
 /**
- * A visit's code owners and PR reviewers, read apart; each can land late or not at all, and never
- * rejects. `until` aborts once the reads stop.
+ * A visit's code owners and PR reviewers, read apart; each can land late, as `undefined` when its
+ * read fails, and never rejects. `until` is the reads' signal; they stop once it aborts.
  */
 export interface PendingOwnership {
   readonly codeOwners: Promise<PrCodeOwners | undefined>;
@@ -404,7 +404,10 @@ export interface PendingOwnership {
   readonly until: AbortSignal;
 }
 
-/** `diff`'s code owners and PR reviewers, read through `reads.fetchFn` until `reads.signal` aborts. */
+/**
+ * `diff`'s code owners and PR reviewers, read through `reads.fetchFn` until `reads.signal`
+ * aborts.
+ */
 export function readPendingOwnership(diff: DiffRef, reads: OwnershipReads): PendingOwnership {
   const codeOwners = readCodeOwners(diff, reads.fetchFn, reads.signal);
   return {

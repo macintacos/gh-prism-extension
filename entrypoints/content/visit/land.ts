@@ -122,15 +122,8 @@ export function land(
 
   let asked = keep;
   let swapped = false;
-  let release = () => {};
-  const held =
-    keep &&
-    Promise.race([
-      keep,
-      new Promise<undefined>((resolve) => {
-        release = () => resolve(undefined);
-      }),
-    ]);
+  const released = Promise.withResolvers<undefined>();
+  const held = keep && Promise.race([keep, released.promise]);
   const filterTo = (next: PathFilter | undefined) => {
     filter = next;
     // ponytail: a new filter forgets the files the last one dropped whose rows have since left the
@@ -142,7 +135,7 @@ export function land(
     if (next === asked || signal.aborted) return;
     asked = next;
     swapped = true;
-    release();
+    released.resolve(undefined);
     if (!next) return filterTo(undefined);
     void next.then((settled) => {
       if (asked === next && !signal.aborted) filterTo(settled);
@@ -395,10 +388,10 @@ function startableSidebar(
  * for and the owning teams whose members list them, PR reviewer or not. A read still out by then
  * counts as failed: every file shows when the code owners can't be read, and when the PR reviewers
  * can't, a user keeps the files CODEOWNERS names them for and those of the owning teams whose
- * members list them. Without `owners` the page lands at once with every file. `filter`, when given, makes
- * each code owner's name in the sidebar's popovers and dialogs filter by that owner. `landHash`,
- * the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar torn down
- * mid-read leaves a reorderable diff list uncovered.
+ * members list them. Without `owners` the page lands at once with every file. `filter`, when
+ * given, makes each code owner's name in the sidebar's popovers and dialogs filter by that owner.
+ * `landHash`, the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar
+ * torn down mid-read leaves a reorderable diff list uncovered.
  * `structural`, when given, shows Structural mode on the diffs, requesting the files on screen;
  * the returned `startStructural` shows a mode later, ignored while a started mode is still live.
  *
@@ -472,7 +465,8 @@ export function showVisit(
     followViewed(page, viewed, sidebar.viewed, signal),
   ];
 
-  // Built once per reads, so showing the reads the first landing waits on changes nothing.
+  // One filter per reads object, so `showOwners` given the reads the first landing waits on hands
+  // `narrow` the same promise, and nothing changes.
   const filters = new WeakMap<PendingOwnership, Promise<PathFilter | undefined>>();
   const filterFor = (named: string, ownership: PendingOwnership) => {
     const built = filters.get(ownership) ?? filterOf(named, ownership, teamMembers);

@@ -330,10 +330,10 @@ through it. Per page, so does the toolbar's `showPrOwnersButton`, on a mount of 
 The owner section and `showVisit`'s `showOwners`, which draws the sidebar's shields and
 narrows to the owner filter, mount through a `mountWhileOn` nested inside the
 `fileSidebar` mount, so they show only while both settings are on. The Files view reads
-the code owners and PR reviewers lazily through `ownershipFor`, on the visit's first use
-while the setting is on, under a signal that joins the visit's with the setting's
-`whileOn`. Turning it off aborts those reads, and the next turn-on reads afresh. The
-header tabs, classic page, and frame read on first need, under the mount's signal. So
+the code owners and PR reviewers lazily through a per-visit memo in `main`, on the visit's
+first use while the setting is on, under a signal that joins the visit's with the
+setting's `whileOn`. Turning it off aborts those reads, and the next turn-on reads afresh.
+The header tabs, classic page, and frame read on first need, under the mount's signal. So
 while off, gh-prism sends no CODEOWNERS or team request, except a team read already sent,
 which finishes and stays cached for the visit. The owner filter applies only while both
 settings are on: otherwise the first landing doesn't wait for it, and an address with
@@ -751,10 +751,9 @@ reviewers the section offers "Me" alone; without the code owners it adds nothing
 
 A reviewer pick loads the page, through `withOwner` in
 [`utils/github/files-route.ts`](../utils/github/files-route.ts), because the owner filter
-is read once per page and `land` never un-hides a file. "Me" picked while a gh-prism owner
-is on loads `withViewerOwner`'s URL for the same reason. Each entry closes the menu by
-dispatching `Escape` on itself, since Primer neither picks nor closes for an item it
-didn't render.
+reads its owner once per page. "Me" picked while a gh-prism owner is on loads
+`withViewerOwner`'s URL for the same reason. Each entry closes the menu by dispatching
+`Escape` on itself, since Primer neither picks nor closes for an item it didn't render.
 
 ## Intent and its cache
 

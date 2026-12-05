@@ -935,20 +935,24 @@ describe("a section header's code owners shield", () => {
     expect(sectionShield("implementation")?.hidden).toBe(true);
   });
 
-  it("closes its owners card and dialog once given no code owners", async () => {
+  it("closes its owners dialog once given no code owners", async () => {
     await owned();
     const shield = sectionShield("implementation");
     if (shield) clickAt(shield, { detail: 1 });
     expect(dialogs()).toHaveLength(1);
 
     ownedPaths();
-    expect(dialogs()).toEqual([]);
 
+    expect(dialogs()).toEqual([]);
+  });
+
+  it("closes its owners card once given no code owners", async () => {
     await owned();
     await focusOpen(sectionShield("implementation"));
     expect(popovers()).toHaveLength(1);
 
     ownedPaths();
+
     expect(popovers()).toEqual([]);
   });
 

@@ -58,8 +58,8 @@ On a pull request, a file with code owners shows a shield when you hover or focu
 Rest the pointer on the shield to see who owns the file, or click it for details. The
 shield button at the left end of the Files changed toolbar lists every changed file by its
 code owners, and marks the files no current reviewer owns. It sits after the Conversation
-button when that button shows. The Code owners switch in gh-prism's settings turns every
-code owner feature below off, and gh-prism then reads no code owners.
+button when that button shows. The Code owners switch in gh-prism's settings turns all of
+this off, and gh-prism then reads no code owners.
 
 - On the Conversation tab, the shield beside a team or person in the Reviewers list lists
   the changed files they own. The shield button at the right end of the Reviewers heading
