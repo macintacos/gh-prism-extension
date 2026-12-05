@@ -278,6 +278,16 @@ off unmounts the feature the way GitHub replacing its page does. Nothing else on
 hears the change: every other feature keeps its nodes, and the page keeps its scroll
 position, open panels, and focus.
 
+The Conversation panel is the first setting that mounts and unmounts a feature. Per pull
+request visit, `mountWhileOn(settings.conversationPanel, visit, …)` builds the panel under
+the setting's signal, where `settings` is `followSettings`' result in `main`. Turning the
+setting off tears the panel down: its sheet, listeners, Shift+\\, aside, and the room the
+page gave the pinned column. Teardown leaves the saved open and pinned choice untouched,
+so turning the setting on rebuilds the panel from the tab's `ConversationChoice` as the
+reviewer left it. Per page, a second `mountWhileOn` mounts the button and
+`followRightPanel`. It registers after the visit's, so on a turn-on it runs after the
+panel is rebuilt and reads the new panel.
+
 ## The Conversation panel
 
 On a pull request's Files changed tab,
@@ -287,7 +297,8 @@ visit, only for a pull request. On each page, `showConversationButton` puts its 
 first in the toolbar row that `findFilesToolbar` in
 [`files-page.ts`](../entrypoints/content/files-page.ts) finds. `shiftBackslashButton` in
 [`ui/key-button.ts`](../entrypoints/content/ui/key-button.ts) builds the button, as it
-builds the commit message's toggle.
+builds the commit message's toggle. Its setting mounts and removes both, as § Settings and
+the feature lifecycle describes.
 
 For a viewer GitHub serves its pull request overview, the same URL loads the overview in
 the Conversation tab's place. `prPageName` in `files-page.ts` reads which from the header
@@ -884,11 +895,11 @@ whose focus would reopen the popover.
 
 The same dialog covers the whole pull request from a code owners button, built by
 [`ui/pr-owners.ts`](../entrypoints/content/ui/pr-owners.ts). On Files changed it sits
-right after the toolbar's Conversation button. It shows once the visit's code-owner and PR
-reviewer reads settle and the code-owner read names an owner for at least one changed
-file. A failed read, a pull request with no owned file, and a commit page get no button.
-`describePullRequest` in `sidebar/owners-popover.ts` builds the dialog's summary from
-those reads:
+right after the toolbar's Conversation button, or first when that button is off. It shows
+once the visit's code-owner and PR reviewer reads settle and the code-owner read names an
+owner for at least one changed file. A failed read, a pull request with no owned file, and
+a commit page get no button. `describePullRequest` in `sidebar/owners-popover.ts` builds
+the dialog's summary from those reads:
 
 - every changed file, grouped by owner set as a folder's popover groups them;
 - a mark on each owner that a PR reviewer is, or reviews for, either as GitHub names the
@@ -899,14 +910,15 @@ Opening it reads each owning team's members and the team's avatar; the visit rea
 most once per team, so a later open sends nothing. When the pull request has reviewers,
 the PR reviewer read has already fetched the members, so no open requests members. The
 roster read waits for Show all or a member search. `showPrOwnersButton` in
-`ui/pr-owners.ts` places the button after the Conversation button, which `index.ts` passes
-it from `showConversationButton`. Its stylesheet, `ui/pr-owners.css`, is plain CSS holding
-the button's base look and tooltip, and each host sizes and places it with its own rules.
-`conversation/panel.css` imports it, so it mounts with the Conversation panel's sheet on
-every pull request's Files changed. On the Conversation tab,
-`conversation/reviewer-files.ts` puts the same button just before each Reviewers heading
-that `findReviewersHeadings` in `files-page.ts` finds, at the heading's inline end. That
-button opens the dialog from the ownership the tab has already read.
+`ui/pr-owners.ts` mounts the button on its own: once the reads settle, it finds the
+toolbar row with `findFilesToolbar` and places the button right after the Conversation
+button when one is in the row, else first. Its stylesheet, `ui/pr-owners.css`, is plain
+CSS holding the button's base look and tooltip, and each host sizes and places it with its
+own rules. On Files changed those rules live in `ui/pr-owners-toolbar.css`, which imports
+`ui/pr-owners.css` and mounts as a head `<style>` while the button shows. On the
+Conversation tab, `conversation/reviewer-files.ts` puts the same button just before each
+Reviewers heading that `findReviewersHeadings` in `files-page.ts` finds, at the heading's
+inline end. That button opens the dialog from the ownership the tab has already read.
 `conversation/reviewer-files.css` imports `ui/pr-owners.css` too.
 
 On the Conversation tab, a code-owner shield beside a PR reviewer in a Reviewers list
