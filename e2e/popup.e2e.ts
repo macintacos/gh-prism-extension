@@ -158,14 +158,15 @@ test("the keycap hints switch hides every keycap on open and new Files views, le
   const treeKey = page.locator(".gh-prism-tree-key");
   await page.goto(PR_URL);
   await expect(treeKey).toBeVisible();
-  const restWidths = await controlWidths(page);
+  const widthsWithKeycaps = await controlWidths(page);
 
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   await expect(treeKey).toBeHidden();
   for (const key of await keys.all()) await expect(key).toBeHidden();
   const touchWidths = await controlWidths(page);
-  for (const [i, width] of touchWidths.entries()) expect(width).toBeLessThan(restWidths[i] ?? 0);
+  for (const [i, width] of touchWidths.entries())
+    expect(width).toBeLessThan(widthsWithKeycaps[i] ?? 0);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await expect(treeKey).toBeVisible();
 
@@ -183,16 +184,16 @@ test("the keycap hints switch hides every keycap on open and new Files views, le
     "\\",
   );
 
-  const fresh = await context.newPage();
-  await fresh.goto(PR_URL);
-  await expect(fresh.locator(".gh-prism-tree-key")).toHaveCount(1);
-  for (const key of await fresh.locator(".gh-prism-key").all()) await expect(key).toBeHidden();
+  const freshPage = await context.newPage();
+  await freshPage.goto(PR_URL);
+  await expect(freshPage.locator(".gh-prism-tree-key")).toHaveCount(1);
+  for (const key of await freshPage.locator(".gh-prism-key").all()) await expect(key).toBeHidden();
 
   await toggle.click();
 
   await expect(toggle).toBeChecked();
   await expect(treeKey).toBeVisible();
-  expect(await controlWidths(page)).toEqual(restWidths);
+  expect(await controlWidths(page)).toEqual(widthsWithKeycaps);
 });
 
 /**
