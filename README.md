@@ -325,6 +325,7 @@ syncs these to your other computers:
 - Whether you've revealed the sidebar past its first-run introduction.
 - Whether clicking a line opens a comment box.
 - Whether collapsing a file marks it Viewed.
+- Whether the file sidebar is on.
 
 It keeps these on this computer only:
 

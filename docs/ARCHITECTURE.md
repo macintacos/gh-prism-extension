@@ -291,6 +291,12 @@ reviewer left it. Per page, a second `mountWhileOn` mounts the button and
 panel is rebuilt and reads the new panel; the visit's mount clears the panel when it
 unmounts, so a page mount that runs first finds none and shows no button.
 
+`main` follows the file sidebar setting, `fileSidebar`, per page. While it is off, `main`
+mounts no report link, owner section, sidebar group (`showSidebar`), or `dockSidebar`, so
+GitHub's native tree shows where GitHub puts it and the diffs keep GitHub's order. The
+diffstat and Structural mode stay. The what's-new stamp is made only when the sidebar
+mounts.
+
 ## The Conversation panel
 
 On a pull request's Files changed tab,
