@@ -226,11 +226,11 @@ is open, flipping it offers to reload those tabs. Every other switch applies to 
 GitHub tab at once, with no reload.
 
 <details>
-<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, and Lines changed by section, turned on</summary>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, Lines changed by section, and Code owners, turned on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with four switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; and Lines changed by section, described as Splits the lines-changed count in the header and each file header by section.">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with five switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; and Code owners, described as Shows who owns each changed file beside files, reviewers, and comment authors, and filters files by owner.">
 </picture>
 
 </details>
