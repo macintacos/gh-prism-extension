@@ -49,6 +49,7 @@ import {
   whatsNewSeen,
   wrapLines,
 } from "@/utils/prefs";
+import { SETTINGS } from "@/utils/settings";
 import {
   dismissWhatsNew,
   type WhatsNewState,
@@ -87,6 +88,7 @@ import { visitViewed } from "./diffs/viewed";
 import { type WrapChoice, wrapLinesItem } from "./diffs/wrap-lines";
 import { findCommentAuthors, findFilesCommentAuthors, followRightPanel } from "./files-page";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
+import { followSettings } from "./live-settings";
 import type { OnboardingChoice } from "./sidebar/onboarding";
 import { showOwnerSection } from "./sidebar/owner-section";
 import { showReportLink } from "./sidebar/report";
@@ -127,7 +129,7 @@ export default defineContentScript({
       generatedOf: (diff) => readGeneratedPaths(document, diff),
     } satisfies IntentSources;
     const release = releaseOf(import.meta.env.WXT_RELEASE_NOTES, version);
-    // Read before watching, so a saved side, view, or dismissal never shows its default first.
+    // Read before watching, so a saved side, view, dismissal, or setting never shows its default first.
     const [
       savedSide,
       savedDiffstat,
@@ -164,6 +166,7 @@ export default defineContentScript({
       release && followWhatsNew(release, ctx),
       followIntro(ctx),
       followOnboarding(ctx),
+      followSettings(SETTINGS, ctx.signal),
     ]);
     const side = sideChoiceOf(savedSide);
     // Shared by every visit, so a width set on one page carries to the next in the tab.
