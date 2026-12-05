@@ -32,11 +32,11 @@ test("the settings view follows the browser's light and dark preference", async 
       () => (globalThis as unknown as { chrome: WxtBrowser }).chrome.runtime.getManifest().action,
     ),
   ).toEqual({ default_popup: "popup.html" });
-  const popup = `chrome-extension://${new URL(worker.url()).host}/popup.html`;
+  const popupUrl = `chrome-extension://${new URL(worker.url()).host}/popup.html`;
 
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    await page.goto(popup);
+    await page.goto(popupUrl);
 
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Added by gh-prism" })).toBeVisible();

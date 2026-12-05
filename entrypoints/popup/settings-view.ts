@@ -38,13 +38,13 @@ export async function mountSettingsView(
 function settingRow(
   doc: Document,
   setting: SwitchSetting,
-  value: boolean,
+  saved: boolean,
   notice: HTMLElement,
 ): HTMLLIElement {
   const id = `gh-prism-setting-${setting.key}`;
   const label = el(doc, "span", "tw:font-semibold", setting.label);
   label.id = `${id}-label`;
-  const text = el(doc, "div", "tw:flex tw:flex-col tw:gap-1", label);
+  const labelAndDescription = el(doc, "div", "tw:flex tw:flex-col tw:gap-1", label);
 
   const state = el(doc, "span", "");
   state.setAttribute("aria-hidden", "true");
@@ -62,7 +62,7 @@ function settingRow(
     toggle.setAttribute("aria-checked", String(on));
     state.textContent = on ? "On" : "Off";
   };
-  show(value);
+  show(saved);
 
   if (setting.description !== undefined) {
     const description = el(
@@ -73,7 +73,7 @@ function settingRow(
     );
     description.id = `${id}-description`;
     toggle.setAttribute("aria-describedby", description.id);
-    text.append(description);
+    labelAndDescription.append(description);
   }
 
   toggle.addEventListener("click", () => {
@@ -83,7 +83,7 @@ function settingRow(
     doc,
     "li",
     "gh-prism-setting tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-4 tw:border-b tw:border-border-muted tw:px-4 tw:py-3",
-    text,
+    labelAndDescription,
     toggle,
   );
 }
@@ -100,12 +100,12 @@ async function saveFlip(
   show: (on: boolean) => void,
   notice: HTMLElement,
 ): Promise<void> {
-  const value = toggle.getAttribute("aria-checked") !== "true";
-  show(value);
+  const flipped = toggle.getAttribute("aria-checked") !== "true";
+  show(flipped);
   notice.textContent = "";
 
   try {
-    await setting.item.setValue(value);
+    await setting.item.setValue(flipped);
   } catch (error: unknown) {
     console.error(`gh-prism: saving the ${setting.key} setting failed`, error);
     show(await readSetting(setting));

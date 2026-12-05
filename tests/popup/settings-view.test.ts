@@ -66,8 +66,8 @@ describe("mountSettingsView", () => {
   it("describes a switch by its description when it has one", async () => {
     const root = await mount();
 
-    const described = switchOf(root, "First").getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(described)?.textContent).toBe("The first stand-in.");
+    const descriptionId = switchOf(root, "First").getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(descriptionId)?.textContent).toBe("The first stand-in.");
     expect(switchOf(root, "Second").hasAttribute("aria-describedby")).toBe(false);
   });
 
@@ -94,8 +94,8 @@ describe("mountSettingsView", () => {
       expect(await fakeBrowser.storage.sync.get("first")).toEqual({ first: false });
     });
     document.body.replaceChildren();
-    const again = await mount();
-    expect(switchOf(again, "First").getAttribute("aria-checked")).toBe("false");
+    const remounted = await mount();
+    expect(switchOf(remounted, "First").getAttribute("aria-checked")).toBe("false");
   });
 
   it("puts the switch back and says so when the save fails", async () => {
