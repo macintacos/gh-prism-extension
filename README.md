@@ -218,8 +218,20 @@ links to example pull requests.
 
 ### Settings
 
-Click gh-prism's icon in the browser toolbar to open its settings. A switch there applies
-to every open GitHub tab at once, with no reload.
+Click gh-prism's icon in the browser toolbar to open its settings. The first switch turns
+gh-prism off on every GitHub page, and applies when a page next loads. If any GitHub tab
+is open, flipping it offers to reload those tabs. Every other switch applies to every open
+GitHub tab at once, with no reload.
+
+<details>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, and File sidebar, turned on</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with three switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; and File sidebar, described as Groups changed files into sections and orders the diffs to match.">
+</picture>
+
+</details>
 
 ## Install
 
@@ -305,7 +317,9 @@ It asks your browser for access to only these hosts:
   commit's diff and file contents, and a pull request's code owners and reviewers. It
   reads each owning team's members, to tell who owns files through a team. On a commit
   page, it asks GitHub's commit search which commit comes next. When search finds none, it
-  reads the branches that hold the commit and the first branch's commits.
+  reads the branches that hold the commit and the first branch's commits. After you flip
+  the settings view's first switch, it finds your open GitHub tabs, and it reloads them if
+  you ask.
 - `https://patch-diff.githubusercontent.com/*`: where GitHub redirects diff downloads.
 - `https://raw.githubusercontent.com/*`: where GitHub redirects raw-file downloads.
 
@@ -327,6 +341,7 @@ syncs these to your other computers:
 - Whether clicking a line opens a comment box.
 - Whether collapsing a file marks it Viewed.
 - Whether the file sidebar is on.
+- Whether gh-prism is on.
 
 It keeps these on this computer only:
 

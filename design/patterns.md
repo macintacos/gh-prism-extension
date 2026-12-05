@@ -332,6 +332,15 @@ moves at once, and the colour fade stays. The focus ring sits on the track, 2px 
 Primer's ToggleSwitch places it, so it clears the On/Off text. `popup/settings-view.ts`
 builds it, and `popup/popup.css` styles it.
 
+While the master switch (the first switch, which turns gh-prism off) shows off, every
+other switch in the settings view is `aria-disabled="true"`, not natively `disabled`, so
+it stays in the tab order and a screen reader still hears its saved value. It keeps that
+value's `aria-checked` and On/Off text, and a click neither flips nor saves it. Its row's
+label, description, and On/Off text take `--fgColor-disabled`. The track takes
+`--controlTrack-bgColor-disabled` for its fill and `--controlTrack-borderColor-disabled`
+for its edge, the knob `--controlKnob-bgColor-disabled` and
+`--controlKnob-borderColor-disabled`, and the cursor is `not-allowed`.
+
 ## Tags
 
 A tag is a short word that qualifies the thing beside it, such as "No reviewer" or "Beta".
@@ -691,8 +700,13 @@ time instead.
 ## Primary button
 
 A call to act, such as "Sign in" or "Start reviewing", is Primer's medium primary Button.
-Two modules copy its classes by hand, `entrypoints/content/classic/notice.ts` (`PRIMARY`)
-and `entrypoints/content/sidebar/onboarding.ts`; a change to one is a change to both.
+Three modules copy its classes by hand, `entrypoints/content/classic/notice.ts`
+(`PRIMARY`), `entrypoints/content/sidebar/onboarding.ts`, and
+`entrypoints/popup/settings-view.ts` (`PRIMARY`, with the default Button's `BUTTON`); a
+change to one is a change to all three. `notice.ts`'s copy is the `<a>` form, which
+already shows a pointer cursor and inherits the page font. The settings view's copy is the
+`<button>` form: the popup's stylesheet does not reset the browser's button styles, so it
+adds `cursor-pointer` and `[font-family:inherit]`.
 
 ## Menu items
 
@@ -744,6 +758,17 @@ returns to its saved value, and a sentence below the list says the change wasn't
 the switch is back as it was. It is announced, through the notice's `role="status"`,
 because the switch the reviewer just pressed changed back. `popup/settings-view.ts` holds
 it.
+
+The settings view's off sentence is the fourth user. While the master switch shows off, a
+sentence directly after the list says gh-prism is off on GitHub until it is turned back
+on. It is not announced, because the master switch just pressed already announces its
+state; a screen reader reads it in place.
+
+After a master flip whose write landed, if any GitHub tab is open, the settings view
+offers to reload them: an announced `role="status"` sentence saying open tabs keep what
+they show until they reload, over two Buttons, "Reload GitHub tabs" (primary, § Primary
+button) and "Not now" (default). Either clears the offer and returns focus to the master
+switch. `popup/settings-view.ts` holds both.
 
 ## Dialogs
 

@@ -1,6 +1,7 @@
 /**
  * The settings the settings view shows, each an on/off switch in its own sync storage item, so a
- * write never overwrites another. A setting can turn a whole feature off, live in every open tab;
+ * write never overwrites another. The first, `MASTER_SWITCH`, turns all of gh-prism off from each
+ * page's next load. Any other setting can turn a whole feature off, live in every open tab;
  * the choices a reviewer makes on the page itself stay preferences, in `prefs.ts`. A key never
  * changes once released.
  */
@@ -33,8 +34,20 @@ export function defineSwitch<const K extends string>(
   };
 }
 
+/**
+ * Off, every content script returns before it draws, binds, observes, or listens: gh-prism is off
+ * on every GitHub page from its next load.
+ */
+export const MASTER_SWITCH = defineSwitch({
+  key: "enabled",
+  default: true,
+  label: "gh-prism on GitHub",
+  description: "Turn it off to see GitHub's own pages.",
+});
+
 /** Every setting, in the order the settings view shows them. */
 export const SETTINGS = [
+  MASTER_SWITCH,
   defineSwitch({
     key: "conversationPanel",
     default: true,
