@@ -82,7 +82,7 @@ vi.mock(import("../../entrypoints/content/visit/land"), async (importOriginal) =
   ...(await importOriginal()),
   showVisit: vi.fn((_page, _signal, { intent }) => {
     void intent(() => {});
-    return { startStructural: () => {} };
+    return { startStructural: () => {}, showSidebar: () => {} };
   }),
   showHeaderTab: vi.fn((_page, _signal, { intent }) => void intent(() => {})),
 }));
@@ -287,7 +287,7 @@ describe("content script", () => {
       const views: DiffstatView[] = [];
       vi.mocked(showVisit).mockImplementationOnce((_page, _signal, { diffstat }) => {
         views.push(diffstat.choice.view);
-        return { startStructural: () => {} };
+        return { startStructural: () => {}, showSidebar: () => {} };
       });
 
       await run();
@@ -536,7 +536,7 @@ describe("content script", () => {
       beforeEach(() => {
         vi.mocked(showVisit).mockImplementation((_page, _signal, { intent }) => {
           void intent(() => {});
-          return { startStructural };
+          return { startStructural, showSidebar: () => {} };
         });
       });
 

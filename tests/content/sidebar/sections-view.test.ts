@@ -158,10 +158,11 @@ describe("showSections", () => {
   });
 
   it("injects its stylesheet into the document head until aborted", () => {
-    const stylesheet = () => document.head.querySelector("style");
-    expect(stylesheet()?.textContent).toBe(css);
+    const stylesheet = () =>
+      [...document.head.querySelectorAll("style")].find((style) => style.textContent === css);
+    expect(stylesheet()).toBeInstanceOf(HTMLStyleElement);
     abort();
-    expect(stylesheet()).toBeNull();
+    expect(stylesheet()).toBeUndefined();
   });
 
   it("keeps one view when the sidebar comes back holding a stale one", () => {
@@ -178,7 +179,7 @@ describe("showSections", () => {
       teamAvatar: async () => undefined,
       teamRoster: async () => undefined,
       landHash: () => {},
-    });
+    }).showSidebar(fresh.signal);
     expect(document.querySelectorAll(".gh-prism-sections")).toHaveLength(1);
     expect(document.querySelectorAll(".gh-prism-sections .gh-prism-mark")).toHaveLength(1);
 

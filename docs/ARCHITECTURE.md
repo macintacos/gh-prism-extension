@@ -214,10 +214,12 @@ stateDiagram-v2
 ```
 
 [`entrypoints/content/visit/land.ts`](../entrypoints/content/visit/land.ts) runs on each
-page. `showVisit` always mounts seven views: the sidebar sections, the diff order, the j/k
-file keys, the diffstat, the on-screen and Viewed trackers that feed the sidebar, and a
-`startableStructural` view. That view constructs Structural mode (the structural painter
-and its per-file notices and loading line) only once it is started, either at once when
+page. `showVisit` mounts the diffstat, the on-screen tracker, and a `startableStructural`
+view, and holds the sidebar group's place with a startable view. The `showSidebar` it
+returns mounts the sidebar sections, the diff order, the j/k file keys, and the Viewed
+tracker that feeds the sidebar until its signal aborts, replaying the page's landing so
+far. The `startableStructural` view constructs Structural mode (the structural painter and
+its per-file notices and loading line) only once it is started, either at once when
 `showVisit` is given `structural`, which `index.ts` gives only while Structural mode is
 on, or later through the `startStructural` that `showVisit` returns. On a Files view the
 diffstat also stands in for each mounted file header's counts (`findFileDiffstat`) with
@@ -861,7 +863,7 @@ the PR reviewers give the user.
 
 The sidebar's shields are another reader. `showVisit` in
 [`visit/land.ts`](../entrypoints/content/visit/land.ts) hands the owners to the sidebar
-once they land, and drops them if the page has gone. `SectionTree` in
+once they land, and drops them if the page or the sidebar has gone. `SectionTree` in
 [`sidebar/section-tree.ts`](../entrypoints/content/sidebar/section-tree.ts) marks each
 owned file's rows in every section and every folder row above one, and the `@pierre/trees`
 patch draws a shield beside each: a file's in place of its icon, a folder's at its row's

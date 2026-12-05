@@ -1118,7 +1118,7 @@ const DEBOUNCE_MS = 50;
 interface ObserveOptions {
   readonly signal: AbortSignal;
   /** Mutations whose target sits inside `ignore` do not count. */
-  readonly ignore?: Node;
+  readonly ignore?: Pick<Node, "contains">;
 }
 
 /** Calls `onChange` 50 ms after the last mutation `init` observes under `target`. */

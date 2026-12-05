@@ -4,6 +4,7 @@ import { ADDED_HIGHLIGHT, REMOVED_HIGHLIGHT } from "../../../entrypoints/content
 import { STRUCTURAL_ATTRS } from "../../../entrypoints/content/diffs/structural-attrs";
 import type { StructuralMode } from "../../../entrypoints/content/diffs/structural-mode";
 import { LOADING_CLASS, NOTICE_CLASS } from "../../../entrypoints/content/diffs/structural-notices";
+import { visitViewed } from "../../../entrypoints/content/diffs/viewed";
 import {
   anchorOf,
   type FilesPage,
@@ -18,6 +19,7 @@ import {
   land,
   type PathFilter,
   showHeaderTab,
+  showVisit,
 } from "../../../entrypoints/content/visit/land";
 import {
   codeOwnerOf,
@@ -39,6 +41,7 @@ import {
   linkTo,
   loadFixture,
   loadHeaderFixture,
+  mountEveryDiff,
   openOverlay,
 } from "../../fixtures/files-page";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
@@ -53,6 +56,12 @@ import {
   sectionKeys,
   view,
 } from "../../fixtures/visit";
+
+// Wrapped unchanged, so a test can count `land`'s re-lists.
+vi.mock(import("../../../entrypoints/content/files-page"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, readChangedFiles: vi.fn(original.readChangedFiles) };
+});
 
 let controller: AbortController;
 let page: FilesPage;
@@ -582,6 +591,143 @@ describe("a visit narrowed to an owner", () => {
 
   it("lists every file when no code owners are read", async () => {
     expect(await narrowed()).toHaveLength(readChangedFiles(document.body).length);
+  });
+});
+
+describe("a visit's sidebar shown on its own signal", () => {
+  const landing = landedWith(new Map([["src/lib.rs", whole("docs")]]));
+  const covered = () => document.documentElement.dataset.ghPrismDiffs === "covered";
+  const ordered = () =>
+    [...(diffList().firstElementChild?.children ?? [])].filter(
+      (entry) => entry instanceof HTMLElement && entry.style.order !== "",
+    );
+  let sidebar: AbortController;
+  let landHash: ReturnType<typeof vi.fn<() => void>>;
+
+  const visit = (intent: PendingIntent) => {
+    landHash = vi.fn<() => void>();
+    return showVisit(page, controller.signal, {
+      intent,
+      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      viewed: visitViewed(undefined),
+      teamMembers: async () => undefined,
+      teamAvatar: async () => undefined,
+      teamRoster: async () => undefined,
+      landHash,
+    });
+  };
+  const show = ({ showSidebar }: ReturnType<typeof visit>) => {
+    sidebar = new AbortController();
+    showSidebar(sidebar.signal);
+  };
+
+  beforeEach(mountEveryDiff);
+
+  afterEach(() => {
+    sidebar?.abort();
+    controller.abort();
+    vi.runAllTimers();
+  });
+
+  it("lists the sections and orders the diffs at once when shown after intent lands", async () => {
+    const shown = visit(() => landing);
+    await afterDebounce();
+    expect(view()).toBeNull();
+
+    show(shown);
+
+    expect(covered()).toBe(false);
+    expect(filesIn("docs")).toContain("src/lib.rs");
+    expect(ordered()).not.toHaveLength(0);
+    await afterDebounce();
+    expect(covered()).toBe(false);
+  });
+
+  it("shows the progress bar when shown while intent is pending, then lands", async () => {
+    const pending = pendingIntent();
+    const shown = visit(pending.intent);
+    pending.progress({ checked: 1, total: 3 });
+
+    show(shown);
+    expect(progressBar()?.getAttribute("aria-valuenow")).toBe("1");
+
+    pending.resolve(landing);
+    await afterDebounce();
+    expect(progressBar()).toBeNull();
+    expect(filesIn("docs")).toContain("src/lib.rs");
+  });
+
+  it("leaves GitHub's tree, diff order, and the diffstat once its signal aborts", async () => {
+    const shown = visit(() => landing);
+    show(shown);
+    await afterDebounce();
+    const diffstat = document.querySelector(".gh-prism-diffstat");
+    expect(diffstat).toBeInstanceOf(HTMLElement);
+
+    sidebar.abort();
+
+    expect(view()).toBeNull();
+    expect(ordered()).toHaveLength(0);
+    expect(document.querySelector(".gh-prism-diffstat")).toBe(diffstat);
+  });
+
+  it("brings the sections and the order back when shown again", async () => {
+    const shown = visit(() => landing);
+    show(shown);
+    await afterDebounce();
+    sidebar.abort();
+
+    show(shown);
+
+    expect(filesIn("docs")).toContain("src/lib.rs");
+    expect(ordered()).not.toHaveLength(0);
+  });
+
+  it("re-lists a native tree change after a re-show, but not a change inside the sidebar", async () => {
+    const shown = visit(() => landing);
+    show(shown);
+    await afterDebounce();
+    sidebar.abort();
+    show(shown);
+    await afterDebounce();
+    const reads = vi.mocked(readChangedFiles).mock.calls.length;
+
+    view()?.append(document.createElement("span"));
+    await afterDebounce();
+    expect(vi.mocked(readChangedFiles).mock.calls.length).toBe(reads);
+
+    addNativeFile("src/new.rs", "src/lib.rs");
+    await afterDebounce();
+    expect(vi.mocked(readChangedFiles).mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it("draws its sections in the narrow layout's overlay when shown while it is open", async () => {
+    const shown = visit(() => landing);
+    const overlay = openOverlay();
+    await afterDebounce();
+
+    show(shown);
+
+    expect(view()?.nextElementSibling).toBe(overlay.querySelector('ul[role="tree"]'));
+  });
+
+  it("uncovers the diffs and lands the hash once when its signal aborts mid-read", async () => {
+    const pending = pendingIntent();
+    const shown = visit(pending.intent);
+    show(shown);
+    expect(covered()).toBe(true);
+
+    sidebar.abort();
+    expect(covered()).toBe(false);
+    expect(landHash).toHaveBeenCalledOnce();
+
+    pending.resolve(landing);
+    await afterDebounce();
+    show(shown);
+    await afterDebounce();
+    sidebar.abort();
+    controller.abort();
+    expect(landHash).toHaveBeenCalledOnce();
   });
 });
 

@@ -76,8 +76,9 @@ describe("showSections in the narrow layout's overlay", () => {
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,
       teamRoster: async () => undefined,
-      whatsNew: { version: "1.2.3", notes: "", dismiss: () => {} },
       landHash: () => {},
+    }).showSidebar(visit.signal, {
+      whatsNew: { version: "1.2.3", notes: "", dismiss: () => {} },
     });
     await open();
 

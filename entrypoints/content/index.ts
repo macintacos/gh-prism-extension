@@ -305,7 +305,7 @@ export default defineContentScript({
             const owner = route.diff.kind === "pr" ? ownerOf(location.search) : undefined;
             showReportLink(page, signal, reportOptions);
             showOwnerSection(page, signal, { codeOwners, prReviewers, navigate });
-            const { startStructural } = showVisit(page, signal, {
+            const { startStructural, showSidebar } = showVisit(page, signal, {
               intent,
               diffstat: visitDiffstat,
               viewed,
@@ -318,11 +318,14 @@ export default defineContentScript({
               filter,
               landHash,
               structural: structuralFor(),
-              // Not calling whatsNewForPage leaves its first showing for the page after the lift.
-              ...(onboarding.whileVeiled.aborted
-                ? { whatsNew: whatsNewForPage?.() }
-                : { onboarding: { choice: onboarding, save: saveOnboarded } }),
             });
+            showSidebar(
+              signal,
+              // Not calling whatsNewForPage leaves its first showing for the page after the lift.
+              onboarding.whileVeiled.aborted
+                ? { whatsNew: whatsNewForPage?.() }
+                : { onboarding: { choice: onboarding, save: saveOnboarded } },
+            );
             showDiffViewControl(page, signal, {
               choice: pageStructural(structural, () => {
                 const mode = structuralFor();
