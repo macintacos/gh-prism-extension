@@ -35,8 +35,9 @@ the departure as intended.
   sidebar louder than the page around it. Five controls are exceptions to this rule,
   because the maintainer asked for keys a reader can see without hovering: a commit's
   Older and Newer, the Conversation button (⇧\), the commit message toggle (⇧\), and
-  GitHub's file-tree toggle (\). Each shows its key as a keycap at rest. Every other
-  control keeps its key in its tooltip.
+  GitHub's file-tree toggle (\). Each shows its key as a keycap at rest unless the
+  reviewer turns keycap hints off in the settings view. Every other control keeps its key
+  in its tooltip.
 - **Keys: no `?` help and no `/` search.** The default binds both. On this page, GitHub
   binds `?` to its shortcut list and `/` to search, and gh-prism takes no key GitHub
   binds.

@@ -220,7 +220,8 @@ keys:
 - GitHub's file-tree toggle takes `\`. Its tooltip is GitHub's own, so only its
   `aria-keyshortcuts` and keycap name the key.
 
-Each also shows its key at rest as a keycap (`exceptions.md` says why):
+While the keycap hints setting is on, as it is by default, each also shows its key at rest
+as a keycap (`exceptions.md` says why):
 
 - Older and Newer hold it between the link's chevron and its label, so they read "‹ ⇧J
   Older" and "Newer ⇧K ›".
@@ -238,8 +239,8 @@ Each also shows its key at rest as a keycap (`exceptions.md` says why):
   inserts nothing into what React renders. `side.css` names the toggle a CSS anchor
   (`anchor-name: --gh-prism-tree-toggle`) and positions the keycap over its end padding
   (`position-anchor`), in `--fgColor-muted` like the toggle's icon. It takes no pointer,
-  so a click on it lands on the toggle. On touch screens, where the keycap is hidden, the
-  toggle keeps its icon-only width.
+  so a click on it lands on the toggle. Wherever the keycap is hidden, the toggle keeps
+  its icon-only width.
 
 The keycap is a `<kbd>` that GitHub's own `kbd` rule draws, the rule Markdown's `<kbd>`
 renders with: 11px monospace on `--bgColor-muted`, in a 1px `--borderColor-neutral-muted`
@@ -249,8 +250,12 @@ fallback draws it at half the letter's height. Inside a control, it takes the co
 colour, so it dims with a held-off link; the tree toggle's keycap, a sibling of its
 control, sets `--fgColor-muted`. It is hidden from assistive technology, which announces
 the key from the control's `aria-keyshortcuts` instead. Devices with no hover and a coarse
-pointer, such as touch screens, never show it. `keycap` in `ui/keycap.ts` builds it, and
-`ui/keycap.css`, which each control's sheet imports, hides it on touch screens.
+pointer, such as touch screens, never show it, and no page shows it while the keycap hints
+setting is off. `keycap` in `ui/keycap.ts` builds it, and `showKeycaps` there marks
+`<html>` with `data-gh-prism-keycaps` only while the setting is on and the screen is not a
+touch screen. `ui/keycap.css`, which each control's sheet imports, hides every keycap
+without that mark in one rule. `side.css` gives the tree toggle end padding for its keycap
+only while the same mark is set.
 
 ## Switches
 

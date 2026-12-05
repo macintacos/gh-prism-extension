@@ -341,6 +341,16 @@ settings are on: otherwise the first landing doesn't wait for it, and an address
 script follows `codeOwners` on its own, through its own
 `followSettings([CODE_OWNERS], …)`.
 
+`main` follows the keycap hints setting, `keycapHints`, per page through
+`mountWhileOn(settings.keycapHints, ctx.signal, …)`. While it is on, `showKeycaps` in
+[`ui/keycap.ts`](../entrypoints/content/ui/keycap.ts) marks `<html>` with
+`data-gh-prism-keycaps`. It follows `(hover: none) and (pointer: coarse)` through
+`matchMedia` and drops the mark while that matches. `ui/keycap.css` hides every keycap
+without the mark in one rule. `side.css` gives the tree toggle end padding for its keycap
+only while the mark is set. So a touch screen and the setting hide keycaps alike, and each
+control keeps the same width. Every key and its `aria-keyshortcuts` stay, and so does each
+tooltip.
+
 ## The Conversation panel
 
 On a pull request's Files changed tab,
