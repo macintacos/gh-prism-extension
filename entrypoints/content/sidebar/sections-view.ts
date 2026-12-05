@@ -767,6 +767,8 @@ export function showSections(
     closeOwners = card.close;
     return card;
   };
+  // Aborted to close the open owners dialog once the sidebar's code owners clear.
+  let openDialog = new AbortController();
   // Focus moves to the row first: the dialog hands focus back to what had it, and the shield's
   // focus would open its popover again.
   const openDetails = (shield: HTMLElement) => {
@@ -776,6 +778,7 @@ export function showSections(
     const { listed, returnFocus } = details;
     closeOwners();
     returnFocus();
+    openDialog = new AbortController();
 
     const { title, list, teams } = describeListing(doc, listed, { teamAvatar, filter });
     openOwnersDialog(doc, {
@@ -787,7 +790,7 @@ export function showSections(
       teamRoster,
       filter,
       returnFocus,
-      signal,
+      signal: AbortSignal.any([signal, openDialog.signal]),
     });
   };
   const hoverIntent = followHoverIntent(doc, signal, {
@@ -938,6 +941,11 @@ export function showSections(
       for (const listing of shown.values()) {
         listing.tree.showOwners(owned);
         showSectionShield(listing);
+      }
+      // Nothing left to show a code owner of, nor a team to expand through.
+      if (owned.size === 0) {
+        closeOwners();
+        openDialog.abort();
       }
     },
   };

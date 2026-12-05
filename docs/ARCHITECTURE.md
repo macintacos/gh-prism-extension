@@ -308,7 +308,8 @@ unmounts, so a page mount that runs first finds none and shows no button.
 
 `main` follows the file sidebar setting, `fileSidebar`, per page. While it is off, `main`
 mounts no report link, owner section, sidebar group (`showSidebar`), or `dockSidebar`, so
-GitHub's native tree shows where GitHub puts it and the diffs keep GitHub's order. The
+GitHub's native tree shows where GitHub puts it and the diffs keep GitHub's order. An
+address with `gh-prism-owner` lists every file with no wait, and keeps its parameter. The
 diffstat and Structural mode stay. The what's-new block's first view waits until the
 sidebar mounts (see § The what's-new block).
 
@@ -882,21 +883,25 @@ files, or for a user the files `ownershipOf` gives them, counting the owning tea
 members list them, PR reviewer or not. Every view therefore follows the narrowed listing
 as it follows GitHub's own filters, while section line totals and the diffstat keep
 counting the whole diff. `land` also hands the views the dropped files' diff anchors, kept
-for the whole page so a file stays hidden after its row leaves the tree, and
+while the filter holds so a file stays hidden after its row leaves the tree, and
 `diffs/order.ts` hides their diffs: by a rule on each region and virtualized row
 (`#diff-…` and `data-path-digest`) that a pull request's `hiddenDiffSelectors` in
 `files-page.ts` scopes to the diff list, and by a `data-gh-prism-hidden` attribute on a
-progressive list's entries, to close their gaps. With the parameter set, the page stays
-pending until the reads the filter needs land: the code owners for a team, and the PR
-reviewers and team members too for a user. It waits 10 s at most per read, then treats a
-read still out as failed, so a failed code owners read keeps every file, a failed PR
-reviewers read keeps the user's own, and team members still out keep what CODEOWNERS and
-the PR reviewers give the user.
+progressive list's entries, to close their gaps. The filter applies only while the sidebar
+shows. Then, with the parameter set, the page's first landing stays pending until the
+reads the filter needs land: the code owners for a team, and the PR reviewers and team
+members too for a user. It waits 10 s at most per read, then treats a read still out as
+failed, so a failed code owners read keeps every file, a failed PR reviewers read keeps
+the user's own, and team members still out keep what CODEOWNERS and the PR reviewers give
+the user. The `showOwners` that `showVisit` returns narrows a landed page through `land`'s
+`narrow`, without going pending, and lifts the filter when its signal aborts: the page
+lists every file again at once, and a landing still pending stops waiting on the reads.
 
-The sidebar's shields are another reader. The `showSidebar` that `showVisit` in
+The sidebar's shields are another reader. The `showOwners` that `showVisit` in
 [`visit/land.ts`](../entrypoints/content/visit/land.ts) returns hands the owners to the
-sidebar once they land, and drops them if the page or the sidebar has gone. `SectionTree`
-in [`sidebar/section-tree.ts`](../entrypoints/content/sidebar/section-tree.ts) marks each
+sidebar group shown now once they land, and clears them when its signal aborts, closing
+any owners popover or dialog the sidebar opened. `SectionTree` in
+[`sidebar/section-tree.ts`](../entrypoints/content/sidebar/section-tree.ts) marks each
 owned file's rows in every section and every folder row above one, and the `@pierre/trees`
 patch draws a shield beside each: a file's in place of its icon, a folder's at its row's
 end, while the row is hovered or focused. Resting the pointer on a shield for 200 ms or

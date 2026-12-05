@@ -3,9 +3,8 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { storage } from "wxt/utils/storage";
 import {
-  readCodeOwners,
   readOwnership,
-  readReviewersWithTeams,
+  readPendingOwnership,
   teamAvatarReader,
   teamMembersReader,
 } from "@/utils/github/code-owners";
@@ -219,11 +218,10 @@ export default defineContentScript({
             ...diffstat,
             pr: route.diff.kind === "pr" && !route.commitFiltered ? prKeyOf(route.diff) : undefined,
           };
-          const codeOwners = readCodeOwners(route.diff, fetch, visit);
           const teamMembers = teamMembersReader(fetch, visit);
           const teamAvatar = teamAvatarReader(fetch, visit);
           const teamRoster = teamRosterReader(fetch, visit);
-          const prReviewers = readReviewersWithTeams(route.diff, codeOwners, {
+          const ownership = readPendingOwnership(route.diff, {
             fetchFn: fetch,
             teamMembers,
             signal: visit,
@@ -241,7 +239,10 @@ export default defineContentScript({
           if (route.diff.kind === "pr")
             showReviewerFiles(document, visit, {
               findAuthors: findFilesCommentAuthors,
-              read: async () => ({ codeOwners: await codeOwners, prReviewers: await prReviewers }),
+              read: async () => ({
+                codeOwners: await ownership.codeOwners,
+                prReviewers: await ownership.prReviewers,
+              }),
               teamMembers,
               teamAvatar,
               teamRoster,
@@ -308,12 +309,13 @@ export default defineContentScript({
           };
           return (page, signal) => {
             const owner = route.diff.kind === "pr" ? ownerOf(location.search) : undefined;
-            const { startStructural, showSidebar } = showVisit(page, signal, {
+            const { startStructural, showSidebar, showOwners } = showVisit(page, signal, {
               intent,
               diffstat: visitDiffstat,
               viewed,
-              codeOwners,
-              prReviewers,
+              // The owner filter shows only in the sidebar, so only then does the first landing
+              // wait for it.
+              owners: settings.fileSidebar.on ? ownership : undefined,
               teamMembers,
               teamAvatar,
               teamRoster,
@@ -324,7 +326,7 @@ export default defineContentScript({
             });
             mountWhileOn(settings.fileSidebar, signal, (sidebarSignal) => {
               showReportLink(page, sidebarSignal, reportOptions);
-              showOwnerSection(page, sidebarSignal, { codeOwners, prReviewers, navigate });
+              showOwnerSection(page, sidebarSignal, { ...ownership, navigate });
               showSidebar(
                 sidebarSignal,
                 // Not calling whatsNewForPage leaves its first showing for a later mount: after
@@ -333,6 +335,8 @@ export default defineContentScript({
                   ? { whatsNew: whatsNewForPage?.() }
                   : { onboarding: { choice: onboarding, save: saveOnboarded } },
               );
+              // Draws on the sidebar group shown now.
+              showOwners(sidebarSignal, ownership);
             });
             showDiffViewControl(page, signal, {
               choice: pageStructural(structural, () => {
@@ -390,8 +394,8 @@ export default defineContentScript({
               });
             if (prOwnersGuard)
               showPrOwnersButton(page, signal, {
-                codeOwners,
-                prReviewers,
+                codeOwners: ownership.codeOwners,
+                prReviewers: ownership.prReviewers,
                 guard: prOwnersGuard,
                 teamMembers,
                 teamAvatar,

@@ -23,6 +23,7 @@ import {
 } from "../../../entrypoints/content/visit/land";
 import {
   codeOwnerOf,
+  type PendingOwnership,
   type PrCodeOwners,
   type PrReviewer,
   type TeamMembersOf,
@@ -57,6 +58,7 @@ import {
   alwaysOn,
   filesIn,
   mountsVisit,
+  pendingOwnersOf,
   progressBar,
   sectionKeys,
   view,
@@ -475,7 +477,8 @@ describe("a visit narrowed to an owner", () => {
     owner = "@octocat",
     teamMembers?: TeamMembersOf,
   ) => {
-    remountWith(() => result, undefined, { owner, codeOwners, prReviewers, teamMembers });
+    const owners = codeOwners && pendingOwnersOf(codeOwners, prReviewers);
+    remountWith(() => result, undefined, { owner, owners, teamMembers });
     await afterDebounce();
     return allListed();
   };
@@ -596,6 +599,161 @@ describe("a visit narrowed to an owner", () => {
 
   it("lists every file when no code owners are read", async () => {
     expect(await narrowed()).toHaveLength(readChangedFiles(document.body).length);
+  });
+});
+
+describe("an owner filter that stops and starts showing", () => {
+  const every = () =>
+    readChangedFiles(document.body)
+      .map(({ path }) => path)
+      .toSorted();
+  const allListed = () => sectionKeys().flatMap((key) => (key ? filesIn(key) : []));
+  const libOwned = (): PendingOwnership =>
+    pendingOwnersOf(
+      Promise.resolve(
+        new Map([
+          ["src/lib.rs", { owners: [codeOwnerOf("@octocat")], ownedByViewer: false }],
+          ["src/engine.rs", { owners: [codeOwnerOf("@hubot")], ownedByViewer: false }],
+        ]),
+      ),
+      Promise.resolve([]),
+    );
+  const hiddenEntries = () => document.querySelectorAll("[data-gh-prism-hidden]");
+  const hideRules = () =>
+    [...document.querySelectorAll("style")].filter((style) =>
+      style.textContent?.includes("[data-path-digest="),
+    );
+  const shieldRules = () =>
+    [...document.querySelectorAll<HTMLElement>(".gh-prism-tree")].flatMap((host) =>
+      [...(host.shadowRoot?.querySelectorAll("style") ?? [])].filter((style) =>
+        style.textContent?.includes("[data-item-shield="),
+      ),
+    );
+  let sidebar: AbortController;
+
+  const visit = (intent: PendingIntent, owners?: PendingOwnership) => {
+    const mounted = showVisit(page, controller.signal, {
+      intent,
+      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      viewed: visitViewed(undefined),
+      teamMembers: async () => undefined,
+      teamAvatar: async () => undefined,
+      teamRoster: async () => undefined,
+      owner: "@octocat",
+      owners,
+      landHash: () => {},
+    });
+    sidebar = new AbortController();
+    mounted.showSidebar(sidebar.signal);
+    return mounted;
+  };
+
+  beforeEach(mountEveryDiff);
+
+  afterEach(() => {
+    sidebar?.abort();
+    controller.abort();
+    vi.runAllTimers();
+  });
+
+  it("lists every file at once, with no hold, when the page isn't narrowed with its owner's reads", async () => {
+    visit(() => result);
+    await Promise.resolve();
+
+    expect(allListed().toSorted()).toEqual(every());
+  });
+
+  it("lists every file again at once once the filter stops showing, unhiding the diffs it hid", async () => {
+    const owners = libOwned();
+    const { showOwners } = visit(() => result, owners);
+    const shown = new AbortController();
+    showOwners(shown.signal, owners);
+    await afterDebounce();
+    expect(allListed()).toEqual(["src/lib.rs"]);
+    expect(hiddenEntries().length).toBeGreaterThan(0);
+    expect(hideRules()).not.toEqual([]);
+
+    shown.abort();
+
+    expect(allListed().toSorted()).toEqual(every());
+    expect(hiddenEntries()).toHaveLength(0);
+    expect(hideRules()).toEqual([]);
+  });
+
+  it("narrows a landed page to its owner once the filter shows again, without going pending", async () => {
+    const owners = libOwned();
+    const { showOwners } = visit(() => result, owners);
+    const first = new AbortController();
+    showOwners(first.signal, owners);
+    await afterDebounce();
+    first.abort();
+
+    showOwners(new AbortController().signal, owners);
+    expect(progressBar()).toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
+    expect(progressBar()).toBeNull();
+  });
+
+  it("drops the sidebar's code owner shields when they stop showing", async () => {
+    const owners = libOwned();
+    const { showOwners } = visit(() => result, owners);
+    const shown = new AbortController();
+    showOwners(shown.signal, owners);
+    await afterDebounce();
+    expect(shieldRules()).not.toEqual([]);
+
+    shown.abort();
+    await afterDebounce();
+
+    expect(shieldRules()).toEqual([]);
+  });
+
+  it("lists every file, with no 10 s wait, when the filter stops showing while intent is pending", async () => {
+    const pending = pendingIntent();
+    const neverRead = new Promise<never>(() => {});
+    const owners = pendingOwnersOf(neverRead, neverRead);
+    const { showOwners } = visit(pending.intent, owners);
+    const shown = new AbortController();
+    showOwners(shown.signal, owners);
+
+    shown.abort();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed().toSorted()).toEqual(every());
+  });
+
+  it("keeps the filter a later showing set when the first landing settles", async () => {
+    const pending = pendingIntent();
+    const first = pendingOwnersOf(new Promise<never>(() => {}));
+    const { showOwners } = visit(pending.intent, first);
+
+    const later = libOwned();
+    showOwners(new AbortController().signal, later);
+    await afterDebounce();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
+  });
+
+  it("keeps its owner's filter when it stops and starts showing again before intent lands", async () => {
+    const pending = pendingIntent();
+    const owners = libOwned();
+    const { showOwners } = visit(pending.intent, owners);
+    const first = new AbortController();
+    showOwners(first.signal, owners);
+
+    first.abort();
+    showOwners(new AbortController().signal, owners);
+    await afterDebounce();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
   });
 });
 

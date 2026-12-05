@@ -66,8 +66,8 @@ button when that button shows.
 - On the Conversation and Files changed tabs, the shield also shows beside a comment
   author who owns changed files, PR reviewer or not.
 - **Only files owned by…** in the file tree's filter menu, or `gh-prism-owner=<owner>` in
-  the Files changed URL, shows only one owner's files. The owner is a team such as
-  `org/team`, or a user's login.
+  the Files changed URL, shows only one owner's files while the file sidebar is on. The
+  owner is a team such as `org/team`, or a user's login.
 - GitHub shows you teams only in your own organizations, so a user's filter leaves out
   files they own through a team you can't see.
 
