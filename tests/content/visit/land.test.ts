@@ -634,7 +634,7 @@ describe("an owner filter that stops and starts showing", () => {
   const visit = (intent: PendingIntent, owners?: PendingOwnership) => {
     const mounted = showVisit(page, controller.signal, {
       intent,
-      diffstat: { choice: { view: "breakout" }, save: () => {} },
+      diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
       viewed: visitViewed(undefined),
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,
