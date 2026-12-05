@@ -4265,8 +4265,12 @@ test("Tab from a code owner's shield enters their long list, which scrolls by ke
 
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  // A key pressed mid-scroll can be lost, and Tab before the last frame lands on the Scroll down
+  // arrow, which then hides and drops focus.
+  await scrollSettled(list);
   await page.keyboard.press("End");
   await expect.poll(() => scrolledToEnd(list)).toBe(true);
+  await scrollSettled(list);
   await page.keyboard.press("Tab");
   await expect(page.locator(".gh-prism-reviewer-files a.gh-prism-owner-filter")).toBeFocused();
   await page.keyboard.press("Tab");
