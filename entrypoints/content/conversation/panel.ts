@@ -381,11 +381,12 @@ function mountPanel(
   );
   const body = el(doc, "div", "gh-prism-conversation-body");
   const aside = el(doc, "aside", "gh-prism-conversation", header, body);
-  const { separator, size } = columnSeparator(aside, {
+  const { separator, size } = columnSeparator(doc, {
     choice,
     saveWidth,
     label: `Resize ${name}`,
     onSize: (width) => {
+      aside.style.width = `${width}px`;
       if (isColumn()) doc.documentElement.style.setProperty(WIDTH_PROPERTY, `${width}px`);
     },
     widest: (viewport) =>
