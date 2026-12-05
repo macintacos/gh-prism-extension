@@ -25,6 +25,7 @@ import {
   afterDebounce,
   filesIn,
   mountsVisit,
+  pendingOwnersOf,
   rowsIn,
   sectionKeys,
   view,
@@ -89,14 +90,18 @@ const allShielded = () => sectionKeys().flatMap((section) => shieldedIn(section 
 
 /** Mounts a visit landing `result` whose code owners settle as `owners`, and lets both land. */
 async function landedOwned(owners: PrCodeOwners | undefined, result = landedWith()): Promise<void> {
-  remountWith(() => Promise.resolve(result), undefined, { codeOwners: Promise.resolve(owners) });
+  remountWith(() => Promise.resolve(result), undefined, {
+    owners: pendingOwnersOf(Promise.resolve(owners)),
+  });
   await afterDebounce();
 }
 
 /** Mounts a visit whose code owners stay pending until the returned function settles them. */
 function remountPending(): (owners: PrCodeOwners) => void {
   let resolve: (owners: PrCodeOwners) => void = () => {};
-  remountWith(undefined, undefined, { codeOwners: new Promise((settle) => (resolve = settle)) });
+  remountWith(undefined, undefined, {
+    owners: pendingOwnersOf(new Promise((settle) => (resolve = settle))),
+  });
   return (owners) => resolve(owners);
 }
 
@@ -123,7 +128,7 @@ describe("showSections", () => {
       let land: () => void = () => {};
       const intent = new Promise<void>((settle) => (land = settle)).then(() => landedWith());
       remountWith(() => intent, undefined, {
-        codeOwners: Promise.resolve(ownersOf(["src/engine.rs"])),
+        owners: pendingOwnersOf(Promise.resolve(ownersOf(["src/engine.rs"]))),
       });
       await afterDebounce();
 
@@ -263,8 +268,10 @@ describe("showSections", () => {
     it("shields only the rows an owner filter keeps", async () => {
       remountWith(() => Promise.resolve(landedWith()), undefined, {
         owner: "@o/frontend",
-        codeOwners: Promise.resolve(
-          tokensOf({ "src/lib.rs": ["@o/frontend"], "src/engine.rs": ["@o/platform"] }),
+        owners: pendingOwnersOf(
+          Promise.resolve(
+            tokensOf({ "src/lib.rs": ["@o/frontend"], "src/engine.rs": ["@o/platform"] }),
+          ),
         ),
       });
       await afterDebounce();
@@ -802,7 +809,9 @@ describe("showSections", () => {
       it("lists each owning team's first members, then a button to show all", async () => {
         const members = JSON.parse(large);
         remountWith(() => Promise.resolve(landedWith()), undefined, {
-          codeOwners: Promise.resolve(tokensOf({ "src/engine.rs": ["@o/team", "@octocat"] })),
+          owners: pendingOwnersOf(
+            Promise.resolve(tokensOf({ "src/engine.rs": ["@o/team", "@octocat"] })),
+          ),
           teamMembers: async (team) => (team === "@o/team" ? members : undefined),
         });
         await afterDebounce();
@@ -818,7 +827,9 @@ describe("showSections", () => {
       it("shows only each owning team's files from its filter icon in its box", async () => {
         const navigate = vi.fn();
         remountWith(() => Promise.resolve(landedWith()), undefined, {
-          codeOwners: Promise.resolve(tokensOf({ "src/engine.rs": ["@o/team", "@octocat"] })),
+          owners: pendingOwnersOf(
+            Promise.resolve(tokensOf({ "src/engine.rs": ["@o/team", "@octocat"] })),
+          ),
           filter: {
             linkOf: (token) => ({ href: `https://x.test/${token}`, shown: false }),
             navigate,
@@ -913,6 +924,36 @@ describe("a section header's code owners shield", () => {
     ownedPaths();
 
     expect(sectionShield("implementation")?.hidden).toBe(true);
+  });
+
+  it("drops every code owners shield, rows' and sections', once given no code owners", async () => {
+    await owned();
+
+    ownedPaths();
+
+    expect(revealedIn("implementation")).toEqual([]);
+    expect(sectionShield("implementation")?.hidden).toBe(true);
+  });
+
+  it("closes its owners dialog once given no code owners", async () => {
+    await owned();
+    const shield = sectionShield("implementation");
+    if (shield) clickAt(shield, { detail: 1 });
+    expect(dialogs()).toHaveLength(1);
+
+    ownedPaths();
+
+    expect(dialogs()).toEqual([]);
+  });
+
+  it("closes its owners card once given no code owners", async () => {
+    await owned();
+    await focusOpen(sectionShield("implementation"));
+    expect(popovers()).toHaveLength(1);
+
+    ownedPaths();
+
+    expect(popovers()).toEqual([]);
   });
 
   it("appears once code owners land", async () => {

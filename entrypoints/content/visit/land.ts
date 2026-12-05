@@ -10,8 +10,8 @@
 import {
   ownerFilter,
   ownershipOf,
+  type PendingOwnership,
   type PrCodeOwners,
-  type PrReviewer,
   type TeamAvatarOf,
   type TeamMembersOf,
 } from "@/utils/github/code-owners";
@@ -64,8 +64,9 @@ export interface LandingView {
   landed?(result: IntentResult): void;
   /**
    * The native tree's files in their sections: right after landing, then after each change to the
-   * tree. `hidden` holds the diff anchors of every file gh-prism's own filter has left out of the
-   * sections on this page, including those whose rows have since left the tree.
+   * tree. `hidden` holds the diff anchors of every file gh-prism's own filter, the one now applied,
+   * has left out of the sections on this page, including those whose rows have since left the
+   * tree; it empties when the filter changes.
    */
   sections?(sections: readonly FileSection[], hidden: ReadonlySet<string>): void;
   /**
@@ -82,6 +83,11 @@ export interface LandingView {
  * is logged and lands path-only, as `failed`. `keep`, when given, must not reject; it is part of
  * landing: the page stays pending until intent and `keep` have both settled, then lists only the
  * tree's files `keep` keeps; settling `undefined` keeps every file.
+ *
+ * Returns `narrow`, which swaps the filter while the page lasts: `undefined` lists every file
+ * again at once; a promise narrows to what its filter keeps once it settles, without going
+ * pending; the filter already asked for changes nothing; ignored once `signal` aborts. A swap
+ * while pending stops the landing waiting on `keep`.
  */
 export function land(
   page: FilesPage,
@@ -96,10 +102,9 @@ export function land(
     ignore?: Pick<Node, "contains">;
     keep?: Promise<PathFilter | undefined>;
   },
-): void {
+): (next: Promise<PathFilter | undefined> | undefined) => void {
   let result: IntentResult | undefined;
   let filter: PathFilter | undefined;
-  // A filter never changes once settled, so a file it drops stays dropped after its row is gone.
   const hidden = new Set<string>();
   let shown: NativeTree = page;
   const relist = () => {
@@ -115,6 +120,28 @@ export function land(
     relist();
   };
 
+  let asked = keep;
+  let swapped = false;
+  const released = Promise.withResolvers<undefined>();
+  const held = keep && Promise.race([keep, released.promise]);
+  const filterTo = (next: PathFilter | undefined) => {
+    filter = next;
+    // ponytail: a new filter forgets the files the last one dropped whose rows have since left the
+    // tree; their diffs show until the rows return. Keep a per-filter record if that bites.
+    hidden.clear();
+    relist();
+  };
+  const narrow = (next: Promise<PathFilter | undefined> | undefined) => {
+    if (next === asked || signal.aborted) return;
+    asked = next;
+    swapped = true;
+    released.resolve(undefined);
+    if (!next) return filterTo(undefined);
+    void next.then((settled) => {
+      if (asked === next && !signal.aborted) filterTo(settled);
+    });
+  };
+
   let earlyProgress: IntentProgress | undefined;
   let pending = false;
   const read = intent((progress) => {
@@ -122,12 +149,13 @@ export function land(
     else for (const view of views) view.progress?.(progress);
   });
 
-  if (read instanceof Promise || keep) {
+  if (read instanceof Promise || held) {
     pending = true;
     for (const view of views) view.pending?.();
     if (earlyProgress) for (const view of views) view.progress?.(earlyProgress);
-    void Promise.all([orFailed(Promise.resolve(read)), keep]).then(([landed, settled]) => {
-      if (!signal.aborted) settle(landed, settled);
+    void Promise.all([orFailed(Promise.resolve(read)), held]).then(([landed, settled]) => {
+      // Once `narrow` has run, `filter` holds its filter, or will once it settles.
+      if (!signal.aborted) settle(landed, swapped ? filter : settled);
     });
   } else {
     settle(read);
@@ -152,6 +180,8 @@ export function land(
     },
     { signal },
   );
+
+  return narrow;
 }
 
 /**
@@ -222,6 +252,11 @@ type StartableSidebar = LandingView & {
    * Ignored while a shown group is still live.
    */
   show(until: AbortSignal, options?: SidebarOptions): void;
+  /**
+   * Draws `codeOwners` on the group shown now once they land, and clears them when `until` aborts
+   * while the group lives. Ignored while no group is shown.
+   */
+  showOwners(until: AbortSignal, codeOwners: Promise<PrCodeOwners | undefined>): void;
 };
 
 /**
@@ -233,14 +268,12 @@ function startableSidebar(
   page: FilesPage,
   signal: AbortSignal,
   {
-    codeOwners,
     teamMembers,
     teamAvatar,
     teamRoster,
     filter,
     landHash,
   }: {
-    codeOwners?: Promise<PrCodeOwners | undefined>;
     teamMembers: TeamMembersOf;
     teamAvatar: TeamAvatarOf;
     teamRoster: TeamRosterOf;
@@ -248,7 +281,13 @@ function startableSidebar(
     landHash: () => void;
   },
 ): StartableSidebar {
-  let shown: { list: ReturnType<typeof showSections>; views: readonly LandingView[] } | undefined;
+  let shown:
+    | {
+        list: ReturnType<typeof showSections>;
+        views: readonly LandingView[];
+        live: AbortSignal;
+      }
+    | undefined;
   // The latest nav mounted, kept after teardown so its removal is still the sidebar's own change.
   let latestNav: Node | undefined;
   let wasPending = false;
@@ -298,9 +337,6 @@ function startableSidebar(
       const list = showSections(page, live, { teamMembers, teamAvatar, teamRoster, filter });
       latestNav = list.root;
       if (onboarding) showOnboarding(list.root, live, onboarding);
-      void codeOwners?.then((read) => {
-        if (read && !live.aborted) list.owners(read);
-      });
       if (whatsNew) list.root.prepend(whatsNewBlock(page.sidebar.ownerDocument, whatsNew));
 
       const group: LandingView[] = [
@@ -308,7 +344,7 @@ function startableSidebar(
         showDiffOrder(page, live, { landHash }),
         followFileKeys(page, live, () => onboarding?.choice.whileVeiled.aborted === false),
       ];
-      shown = { list, views: group };
+      shown = { list, views: group, live };
 
       // Replayed in `land`'s own step order.
       if (lastTree) for (const view of group) view.shownIn?.(lastTree);
@@ -327,27 +363,35 @@ function startableSidebar(
         if (!signal.aborted && !lastResult && reorderable(page)) landHash();
       });
     },
+    showOwners(until, codeOwners) {
+      if (!shown) return;
+      const { list, live } = shown;
+
+      void codeOwners.then((read) => {
+        if (read && !live.aborted && !until.aborted) list.owners(read);
+      });
+      until.addEventListener("abort", () => list.owners(new Map()), { signal: live });
+    },
   };
 }
 
 /**
  * Mounts the diffstat, the on-screen tracker, and the Viewed tracker on one page of a visit, holds
  * its sidebar group's place, and lands `intent` on them until `signal` aborts; the returned
- * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages.
- * `codeOwners` and `prReviewers` are the visit's code owners and PR reviewers, read apart; each can
- * land after the sidebar draws or not at all, and never rejects. The sidebar shows the code owners
- * once they land, reading a team's members through `teamMembers`, its avatar through `teamAvatar`,
- * and its whole roster through `teamRoster`, the visit's readers. `owner`, the code owner the
- * page's URL names, if any, holds the page pending until the reads its filter needs land, the code
- * owners for a team and the PR reviewers too for a user, then the members of the owning teams for a
- * user, each for 10 s at most, then narrows the sidebar and the diffs to that owner's files,
- * counting the teams GitHub names a user as reviewing for and the owning teams whose members list
- * them, PR reviewer or not. A read still out by then counts as failed: every file shows when the
- * code owners can't be read, and when the PR reviewers can't, a user keeps the files CODEOWNERS
- * names them for and those of the owning teams whose members list them. `filter`, when given, makes
- * each code owner's name in the sidebar's popovers and dialogs filter by that owner. `landHash`,
- * the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar torn down
- * mid-read leaves a reorderable diff list uncovered.
+ * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages. The
+ * sidebar reads a team's members through `teamMembers`, its avatar through `teamAvatar`, and its
+ * whole roster through `teamRoster`, the visit's readers. `owner` is the code owner the page's URL
+ * names, if any; `owners`, when given with it, holds the page's first landing pending until the
+ * reads `owner`'s filter needs land, the code owners for a team and the PR reviewers too for a
+ * user, then the members of the owning teams for a user, each for 10 s at most, then narrows the
+ * sidebar and the diffs to that owner's files, counting the teams GitHub names a user as reviewing
+ * for and the owning teams whose members list them, PR reviewer or not. A read still out by then
+ * counts as failed: every file shows when the code owners can't be read, and when the PR reviewers
+ * can't, a user keeps the files CODEOWNERS names them for and those of the owning teams whose
+ * members list them. Without `owners` the page lands at once with every file. `filter`, when
+ * given, makes each code owner's name in the sidebar's popovers and dialogs filter by that owner.
+ * `landHash`, the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar
+ * torn down mid-read leaves a reorderable diff list uncovered.
  * `structural`, when given, shows Structural mode on the diffs, requesting the files on screen;
  * the returned `startStructural` shows a mode later, ignored while a started mode is still live.
  *
@@ -357,6 +401,10 @@ function startableSidebar(
  * shown group is still live. A group shown after landing orders the diffs at once, with no cover.
  * `whatsNew`, when given, opens the sidebar with its block. `onboarding`, when given, covers the
  * sidebar's sections and holds the j/k keys until it lifts.
+ *
+ * `showOwners` shows `ownership`'s code owners on the sidebar group shown now and narrows the page
+ * to `owner`'s files once the reads land, without going pending, until `until` or `signal` aborts;
+ * the sidebar then drops its shields and the page lists every file again at once.
  */
 export function showVisit(
   page: FilesPage,
@@ -365,8 +413,7 @@ export function showVisit(
     intent,
     diffstat,
     viewed,
-    codeOwners,
-    prReviewers,
+    owners,
     teamMembers,
     teamAvatar,
     teamRoster,
@@ -378,8 +425,7 @@ export function showVisit(
     intent: PendingIntent;
     diffstat: DiffstatOptions;
     viewed: VisitViewed;
-    codeOwners?: Promise<PrCodeOwners | undefined>;
-    prReviewers?: Promise<readonly PrReviewer[] | undefined>;
+    owners?: PendingOwnership;
     teamMembers: TeamMembersOf;
     teamAvatar: TeamAvatarOf;
     teamRoster: TeamRosterOf;
@@ -391,12 +437,12 @@ export function showVisit(
 ): {
   startStructural: (mode: StructuralMode) => void;
   showSidebar: (until: AbortSignal, options?: SidebarOptions) => void;
+  showOwners: (until: AbortSignal, ownership: PendingOwnership) => void;
 } {
   const structuralView = startableStructural(page, signal);
   if (structural) structuralView.start(structural);
 
   const sidebar = startableSidebar(page, signal, {
-    codeOwners,
     teamMembers,
     teamAvatar,
     teamRoster,
@@ -419,15 +465,31 @@ export function showVisit(
     followViewed(page, viewed, sidebar.viewed, signal),
   ];
 
-  const keep =
-    owner === undefined || codeOwners === undefined
-      ? undefined
-      : filterOf(owner, codeOwners, prReviewers, teamMembers);
+  // One filter per reads object, so `showOwners` given the reads the first landing waits on hands
+  // `narrow` the same promise, and nothing changes.
+  const filters = new WeakMap<PendingOwnership, Promise<PathFilter | undefined>>();
+  const filterFor = (named: string, ownership: PendingOwnership) => {
+    const built = filters.get(ownership) ?? filterOf(named, ownership, teamMembers);
+    filters.set(ownership, built);
+    return built;
+  };
 
   // The sidebar draws inside the tree's container, so its own changes, mounting and unmounting
   // included, must not re-list.
-  land(page, intent, views, { signal, ignore: sidebar, keep });
-  return { startStructural: structuralView.start, showSidebar: sidebar.show };
+  const narrow = land(page, intent, views, {
+    signal,
+    ignore: sidebar,
+    keep: owner === undefined || !owners ? undefined : filterFor(owner, owners),
+  });
+
+  const showOwners = (until: AbortSignal, ownership: PendingOwnership) => {
+    sidebar.showOwners(until, ownership.codeOwners);
+    if (owner === undefined) return;
+
+    narrow(filterFor(owner, ownership));
+    until.addEventListener("abort", () => narrow(undefined), { signal });
+  };
+  return { startStructural: structuralView.start, showSidebar: sidebar.show, showOwners };
 }
 
 const READ_TIMEOUT_MS = 10_000;
@@ -440,12 +502,12 @@ const settledWithin = <T>(read: Promise<T | undefined> | undefined): Promise<T |
  * The filter keeping `owner`'s files, once the reads it needs have settled or timed out: a team's
  * files need only `codeOwners`; a user's also count the teams `prReviewers` names for them and the
  * owning teams whose members `teamMembers` lists them among, PR reviewer or not. A user whose
- * teams' members time out keeps the files CODEOWNERS or `prReviewers` give them.
+ * teams' members time out keeps the files CODEOWNERS or `prReviewers` give them. Keeps every file,
+ * asking no team's members, once the reads' `until` has aborted.
  */
 async function filterOf(
   owner: string,
-  codeOwners: Promise<PrCodeOwners | undefined>,
-  prReviewers: Promise<readonly PrReviewer[] | undefined> | undefined,
+  { codeOwners, prReviewers, until }: PendingOwnership,
   teamMembers: TeamMembersOf,
 ): Promise<PathFilter | undefined> {
   const isTeam = owner.includes("/");
@@ -453,7 +515,7 @@ async function filterOf(
     settledWithin(codeOwners),
     isTeam ? undefined : settledWithin(prReviewers),
   ]);
-  if (!read) return undefined;
+  if (!read || until.aborted) return undefined;
   const owned = isTeam
     ? undefined
     : await settledWithin(

@@ -3,6 +3,7 @@ import { isConversationFrame } from "@/utils/github/conversation-frame";
 import { readHeaderTabPr } from "@/utils/github/files-route";
 import { teamRosterReader } from "@/utils/github/team-roster";
 import { findCommentAuthors } from "../files-page";
+import { type LiveSetting, mountWhileOn } from "../live-settings";
 import { isEditable } from "../ui/dom";
 import { toggleKeyOf } from "../ui/toggle-keys";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
@@ -57,31 +58,34 @@ export function dressConversationFrame(win: Window): void {
 /**
  * When `win` is the Conversation panel's frame, opens gh-prism's files popup and code owner
  * details dialog from a code-owner shield in its Reviewers list or beside a comment author, read
- * through `fetchFn` until `signal` aborts, as the Conversation tab does but without the filter
- * link. Does nothing elsewhere.
+ * through `fetchFn`, as the Conversation tab does but without the filter link, while `codeOwners`
+ * is on and until `signal` aborts. Does nothing elsewhere.
  */
 export function showFrameReviewerFiles(
   win: Window,
   fetchFn: typeof fetch,
+  codeOwners: LiveSetting,
   signal: AbortSignal,
 ): void {
   const pr = isPanelFrame(win) ? readHeaderTabPr(win.location.pathname) : undefined;
   if (!pr) return;
 
-  const teamMembers = teamMembersReader(fetchFn, signal);
-  const show = () =>
-    showReviewerFiles(win.document, signal, {
-      read: () => readOwnership(pr, { fetchFn, teamMembers, signal }),
-      teamMembers,
-      teamAvatar: teamAvatarReader(fetchFn, signal),
-      teamRoster: teamRosterReader(fetchFn, signal),
-      findAuthors: findCommentAuthors,
-    });
+  mountWhileOn(codeOwners, signal, (whileOn) => {
+    const teamMembers = teamMembersReader(fetchFn, whileOn);
+    const show = () =>
+      showReviewerFiles(win.document, whileOn, {
+        read: () => readOwnership(pr, { fetchFn, teamMembers, signal: whileOn }),
+        teamMembers,
+        teamAvatar: teamAvatarReader(fetchFn, whileOn),
+        teamRoster: teamRosterReader(fetchFn, whileOn),
+        findAuthors: findCommentAuthors,
+      });
 
-  // showReviewerFiles mounts its sheet in the head, which document_start precedes.
-  if (win.document.readyState === "loading")
-    win.document.addEventListener("DOMContentLoaded", show, { once: true });
-  else show();
+    // showReviewerFiles mounts its sheet in the head, which document_start precedes.
+    if (win.document.readyState === "loading")
+      win.document.addEventListener("DOMContentLoaded", show, { once: true, signal: whileOn });
+    else show();
+  });
 }
 
 const isPanelFrame = (win: Window) =>

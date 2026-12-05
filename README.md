@@ -58,7 +58,8 @@ On a pull request, a file with code owners shows a shield when you hover or focu
 Rest the pointer on the shield to see who owns the file, or click it for details. The
 shield button at the left end of the Files changed toolbar lists every changed file by its
 code owners, and marks the files no current reviewer owns. It sits after the Conversation
-button when that button shows.
+button when that button shows. The Code owners switch in gh-prism's settings turns all of
+this off, and gh-prism then reads no code owners.
 
 - On the Conversation tab, the shield beside a team or person in the Reviewers list lists
   the changed files they own. The shield button at the right end of the Reviewers heading
@@ -66,8 +67,8 @@ button when that button shows.
 - On the Conversation and Files changed tabs, the shield also shows beside a comment
   author who owns changed files, PR reviewer or not.
 - **Only files owned by…** in the file tree's filter menu, or `gh-prism-owner=<owner>` in
-  the Files changed URL, shows only one owner's files. The owner is a team such as
-  `org/team`, or a user's login.
+  the Files changed URL, shows only one owner's files while the file sidebar is on. The
+  owner is a team such as `org/team`, or a user's login.
 - GitHub shows you teams only in your own organizations, so a user's filter leaves out
   files they own through a team you can't see.
 
@@ -225,11 +226,11 @@ is open, flipping it offers to reload those tabs. Every other switch applies to 
 GitHub tab at once, with no reload.
 
 <details>
-<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, and Lines changed by section, turned on</summary>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, Lines changed by section, and Code owners, turned on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with four switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; and Lines changed by section, described as Splits the lines-changed count in the header and each file header by section.">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with five switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; and Code owners, described as Shows who owns each changed file beside files, reviewers, and comment authors, and filters files by owner.">
 </picture>
 
 </details>
@@ -343,6 +344,7 @@ syncs these to your other computers:
 - Whether clicking a line opens a comment box.
 - Whether collapsing a file marks it Viewed.
 - Whether the file sidebar is on.
+- Whether code owner features are on.
 - Whether gh-prism is on.
 
 It keeps these on this computer only:

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import * as prefs from "../../utils/prefs";
 import {
+  CODE_OWNERS,
   defineSwitch,
   MASTER_SWITCH,
   readSetting,
@@ -86,6 +87,12 @@ describe("SETTINGS", () => {
     expect(MASTER_SWITCH.key).toBe("enabled");
     expect(MASTER_SWITCH.default).toBe(true);
     expect(await readSetting(MASTER_SWITCH)).toBe(true);
+  });
+
+  it("lists the code owners switch last, on by default", async () => {
+    expect(settings.at(-1)).toBe(CODE_OWNERS);
+    expect(CODE_OWNERS.key).toBe("codeOwners");
+    expect(await readSetting(CODE_OWNERS)).toBe(true);
   });
 
   it("gives every setting its own key", () => {

@@ -30,6 +30,9 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
   and `mountWhileOn` unmounts and remounts the feature live without touching the rest of
   the page. Never rename a released key: `defineSwitch` takes no `version` or
   `migrations`, so a new key resets every user's choice.
+- **Follow a setting in a content script's own `main` when that script mounts a feature
+  the setting covers.** Only `content/index.ts` has `main`'s batched read, so
+  `conversation-frame.content.ts` follows `codeOwners` through its own `followSettings`.
 - **Return from every content script's `main` before it draws, binds, observes, or listens
   when `readSetting(MASTER_SWITCH)` reads off, and do the same in a new content script.**
   `tests/content/index-wiring.test.ts` § while gh-prism is turned off and

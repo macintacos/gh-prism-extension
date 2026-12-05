@@ -1,6 +1,7 @@
 import { defineContentScript } from "wxt/utils/define-content-script";
-import { MASTER_SWITCH, readSetting } from "@/utils/settings";
+import { CODE_OWNERS, MASTER_SWITCH, readSetting } from "@/utils/settings";
 import { dressConversationFrame, showFrameReviewerFiles } from "./content/conversation/frame";
+import { followSettings } from "./content/live-settings";
 
 export default defineContentScript({
   matches: ["https://github.com/*/*/pull/*"],
@@ -10,6 +11,7 @@ export default defineContentScript({
     if (!(await readSetting(MASTER_SWITCH))) return;
 
     dressConversationFrame(window);
-    showFrameReviewerFiles(window, fetch, ctx.signal);
+    const { codeOwners } = await followSettings([CODE_OWNERS], ctx.signal);
+    showFrameReviewerFiles(window, fetch, codeOwners, ctx.signal);
   },
 });
