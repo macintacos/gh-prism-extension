@@ -38,12 +38,12 @@ export async function mountSettingsView(
   const doc = root.ownerDocument;
   const notice = el(doc, "p", `gh-prism-settings-notice ${SENTENCE}`);
   notice.setAttribute("role", "status");
-  const off = el(doc, "p", `gh-prism-settings-off ${SENTENCE}`);
+  const offSentence = el(doc, "p", `gh-prism-settings-off ${SENTENCE}`);
   const offer = reloadOffer(doc, tabs);
 
   const others: HTMLButtonElement[] = [];
   const showMaster = (on: boolean): void => {
-    off.textContent = on ? "" : OFF;
+    offSentence.textContent = on ? "" : OFF;
     for (const toggle of others) {
       if (on) toggle.removeAttribute("aria-disabled");
       else toggle.setAttribute("aria-disabled", "true");
@@ -74,7 +74,7 @@ export async function mountSettingsView(
       el(doc, "h1", "tw:m-0 tw:text-body-medium tw:font-semibold tw:text-balance", "Settings"),
     ),
     el(doc, "ul", "gh-prism-settings tw:m-0 tw:list-none tw:p-0", ...rows.map(({ li }) => li)),
-    off,
+    offSentence,
     notice,
     offer.root,
   );
@@ -137,8 +137,8 @@ function reloadOffer(
       try {
         // Matches through the github.com host permission alone; gh-prism asks for no `tabs`
         // permission.
-        const found = await tabs.query({ url: "https://github.com/*" });
-        ids = found.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
+        const githubTabs = await tabs.query({ url: "https://github.com/*" });
+        ids = githubTabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
       } catch (error: unknown) {
         console.error("gh-prism: finding open GitHub tabs failed", error);
         ids = [];

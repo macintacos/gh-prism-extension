@@ -119,7 +119,9 @@ test("turning gh-prism off in the settings view leaves a reloaded pull request w
   await expect(pr.locator("[class*='gh-prism'], [id^='gh-prism']")).toHaveCount(0);
   expect(
     await pr.evaluate(() =>
-      [...document.querySelectorAll("style")].some((s) => s.textContent?.includes("gh-prism")),
+      [...document.querySelectorAll("style")].some((style) =>
+        style.textContent?.includes("gh-prism"),
+      ),
     ),
   ).toBe(false);
 
