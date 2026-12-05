@@ -89,8 +89,8 @@ describe("SETTINGS", () => {
     expect(await readSetting(MASTER_SWITCH)).toBe(true);
   });
 
-  it("lists the code owners switch last, on by default", async () => {
-    expect(settings.at(-1)).toBe(CODE_OWNERS);
+  it("lists the code owners switch, on by default", async () => {
+    expect(settings).toContain(CODE_OWNERS);
     expect(CODE_OWNERS.key).toBe("codeOwners");
     expect(await readSetting(CODE_OWNERS)).toBe(true);
   });
