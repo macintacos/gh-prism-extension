@@ -1688,35 +1688,39 @@ describe("content script", () => {
       expectUndisturbed();
     });
 
+    const pressShiftBackslash = () =>
+      !document.body.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "|",
+          code: "Backslash",
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    const conversationButtons = () => document.querySelectorAll(".gh-prism-conversation-button");
+    const shownPanel = () => document.getElementById("gh-prism-conversation");
+
+    /** Puts a pull request's toolbar in the fixture and lets the real Conversation panel mount. */
+    async function mountConversationButtonFixture() {
+      const actual = await vi.importActual<
+        typeof import("../../entrypoints/content/conversation/panel")
+      >("../../entrypoints/content/conversation/panel");
+      vi.mocked(conversationPanel).mockImplementation(actual.conversationPanel);
+      vi.stubGlobal("fetch", () => new Promise(() => {}));
+
+      const page = findFilesPage(document);
+      const row = page && findFilesToolbar(page);
+      if (!row) throw new Error("fixture has no toolbar");
+      row.outerHTML = prToolbar;
+    }
+
     describe("Conversation panel", () => {
-      const pressShiftBackslash = () =>
-        !document.body.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "|",
-            code: "Backslash",
-            shiftKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      const conversationButtons = () => document.querySelectorAll(".gh-prism-conversation-button");
-      const shownPanel = () => document.getElementById("gh-prism-conversation");
       const pinnedAttribute = () =>
         document.documentElement.getAttribute("data-gh-prism-conversation");
       const turn = (on: boolean) => fakeBrowser.storage.sync.set({ conversationPanel: on });
 
-      beforeEach(async () => {
-        const actual = await vi.importActual<
-          typeof import("../../entrypoints/content/conversation/panel")
-        >("../../entrypoints/content/conversation/panel");
-        vi.mocked(conversationPanel).mockImplementation(actual.conversationPanel);
-        vi.stubGlobal("fetch", () => new Promise(() => {}));
-
-        const page = findFilesPage(document);
-        const row = page && findFilesToolbar(page);
-        if (!row) throw new Error("fixture has no toolbar");
-        row.outerHTML = prToolbar;
-      });
+      beforeEach(mountConversationButtonFixture);
 
       it("shows no Conversation button or panel, and binds no Shift+\\, while off", async () => {
         await turn(false);
@@ -1816,6 +1820,42 @@ describe("content script", () => {
         await vi.waitFor(() => expect(conversationButtons()).toHaveLength(1));
         expect(row().firstElementChild).toBe(conversationButtons()[0]);
         expect(conversationButtons()[0]?.nextElementSibling).toBe(owners);
+      });
+    });
+
+    describe("Keycap hints", () => {
+      const keycapsShown = () => document.documentElement.hasAttribute("data-gh-prism-keycaps");
+
+      it("hides keycap hints while off, leaving the Conversation button and its key binding in place", async () => {
+        await mountConversationButtonFixture();
+
+        await run();
+        await afterMutations();
+        expect(keycapsShown()).toBe(true);
+        const button = conversationButtons()[0];
+        const cap = button?.querySelector(".gh-prism-key");
+        if (!button || !cap) throw new Error("no Conversation button with a keycap");
+        const markup = button.outerHTML;
+
+        await fakeBrowser.storage.sync.set({ keycapHints: false });
+        await vi.waitFor(() => expect(keycapsShown()).toBe(false));
+        expect(button.isConnected).toBe(true);
+        expect(cap.isConnected).toBe(true);
+        expect(button.outerHTML).toBe(markup);
+        expect(pressShiftBackslash()).toBe(true);
+        expect(shownPanel()?.hidden).toBe(false);
+
+        await fakeBrowser.storage.sync.set({ keycapHints: true });
+        await vi.waitFor(() => expect(keycapsShown()).toBe(true));
+      });
+
+      it("never sets the attribute on a document loaded with keycap hints off", async () => {
+        await fakeBrowser.storage.sync.set({ keycapHints: false });
+
+        await run();
+        await afterMutations();
+
+        expect(keycapsShown()).toBe(false);
       });
     });
 

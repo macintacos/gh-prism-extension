@@ -96,6 +96,7 @@ import { showReportLink } from "./sidebar/report";
 import { dockSidebar, type Side, type SideChoice } from "./sidebar/side";
 import type { WhatsNew } from "./sidebar/whats-new";
 import type { ColumnWidthChoice } from "./ui/column-width";
+import { showKeycaps } from "./ui/keycap";
 import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners-toolbar";
 import { pressGuard } from "./ui/press-guard";
 import { showHeaderTab, showVisit } from "./visit/land";
@@ -120,8 +121,9 @@ const CACHED_DIFFS = 50;
  * a commit's page, shows its message rendered as Markdown, above the diffs or in a column beside
  * them, with a switch to its plain text and a toolbar toggle that hides it. On a pull request's
  * classic Files changed page, explains why gh-prism is off there, and, unless the Code owners
- * setting is off, shields its review comment authors. While gh-prism is turned off in its
- * settings, none of this runs.
+ * setting is off, shields its review comment authors. Everywhere, shows its controls' keycaps
+ * unless the Keycap hints setting is off. While gh-prism is turned off in its settings, none of
+ * this runs.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.
@@ -179,6 +181,9 @@ export default defineContentScript({
       followOnboarding(ctx),
       followSettings(SETTINGS, ctx.signal),
     ]);
+
+    mountWhileOn(settings.keycapHints, ctx.signal, (whileOn) => showKeycaps(window, whileOn));
+
     const side = sideChoiceOf(savedSide);
     // Shared by every visit, so a width set on one page carries to the next in the tab.
     const overlayWidth: ColumnWidthChoice = {

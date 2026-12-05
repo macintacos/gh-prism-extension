@@ -1,8 +1,7 @@
-/* No GitHub hooks: every rule selects only gh-prism's own classes. */
+/* No GitHub hooks: every rule selects only gh-prism's own classes and attributes. */
 
-/* A touch screen has no keyboard to press the key on. */
-@media (hover: none) and (pointer: coarse) {
-  .gh-prism-key {
-    display: none;
-  }
+/* Hidden unless `showKeycaps` has set `data-gh-prism-keycaps` on `<html>`; it decides when
+   keycaps show. `:root` never matches in a shadow root. */
+:root:not([data-gh-prism-keycaps]) .gh-prism-key {
+  display: none;
 }

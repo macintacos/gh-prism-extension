@@ -36,15 +36,14 @@
   }
 }
 
-/* Touch screens hide the key, so the toggle keeps its icon-only width there. */
-@media not ((hover: none) and (pointer: coarse)) {
-  :root[data-gh-prism-side]
-  :is([class*="RegularTreeToggle"], [class*="MobileTreeToggle"], [aria-controls="diff_file_tree"]) {
-    width: auto;
-    /* Primer pads only a small IconButton; a commit's toggle is medium. */
-    padding-inline: var(--base-size-8, 8px)
-      calc(var(--base-size-8, 8px) + var(--base-size-4, 4px) + 20px);
-  }
+/* The toggle makes room for its key only where `showKeycaps` shows it, so a hidden key leaves
+   the icon-only width. */
+:root[data-gh-prism-side][data-gh-prism-keycaps]
+:is([class*="RegularTreeToggle"], [class*="MobileTreeToggle"], [aria-controls="diff_file_tree"]) {
+  width: auto;
+  /* Primer pads only a small IconButton; a commit's toggle is medium. */
+  padding-inline: var(--base-size-8, 8px)
+    calc(var(--base-size-8, 8px) + var(--base-size-4, 4px) + 20px);
 }
 
 /* The key sits inside the toggle's end padding. It is no control, so a click on it lands on the
