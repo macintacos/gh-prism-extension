@@ -333,29 +333,30 @@ function startableSidebar(
 /**
  * Mounts the diffstat, the on-screen tracker, and the Viewed tracker on one page of a visit, holds
  * its sidebar group's place, and lands `intent` on them until `signal` aborts; the returned
- * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages. `codeOwners` and `prReviewers`
- * are the visit's code owners and PR reviewers, read apart; each can land after the sidebar draws
- * or not at all, and never rejects. The sidebar shows the code owners once they land, reading a
- * team's members through `teamMembers`, its avatar through `teamAvatar`, and its whole roster
- * through `teamRoster`, the visit's readers. `owner`, the code owner the page's URL names, if any,
- * holds the page pending until the reads its filter needs land, the code owners for a team and the
- * PR reviewers too for a user, then the members of the owning teams for a user, each for 10 s at
- * most, then narrows the sidebar and the diffs to that owner's files, counting the teams GitHub
- * names a user as reviewing for and the owning teams whose members list them, PR reviewer or not.
- * A read still out by then counts as failed: every file shows when the code owners can't be read,
- * and when the PR reviewers can't, a user keeps the files CODEOWNERS names them for and those of
- * the owning teams whose members list them. `filter`, when given, makes each code owner's name in
- * the sidebar's popovers and dialogs filter by that owner. `landHash`, the visit's, lands the URL's
- * hash once the diffs are revealed, or once a sidebar torn down mid-read leaves a reorderable diff
- * list uncovered.
+ * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages.
+ * `codeOwners` and `prReviewers` are the visit's code owners and PR reviewers, read apart; each can
+ * land after the sidebar draws or not at all, and never rejects. The sidebar shows the code owners
+ * once they land, reading a team's members through `teamMembers`, its avatar through `teamAvatar`,
+ * and its whole roster through `teamRoster`, the visit's readers. `owner`, the code owner the
+ * page's URL names, if any, holds the page pending until the reads its filter needs land, the code
+ * owners for a team and the PR reviewers too for a user, then the members of the owning teams for a
+ * user, each for 10 s at most, then narrows the sidebar and the diffs to that owner's files,
+ * counting the teams GitHub names a user as reviewing for and the owning teams whose members list
+ * them, PR reviewer or not. A read still out by then counts as failed: every file shows when the
+ * code owners can't be read, and when the PR reviewers can't, a user keeps the files CODEOWNERS
+ * names them for and those of the owning teams whose members list them. `filter`, when given, makes
+ * each code owner's name in the sidebar's popovers and dialogs filter by that owner. `landHash`,
+ * the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar torn down
+ * mid-read leaves a reorderable diff list uncovered.
  * `structural`, when given, shows Structural mode on the diffs, requesting the files on screen;
  * the returned `startStructural` shows a mode later, ignored while a started mode is still live.
  *
  * `showSidebar` mounts the sidebar's sections, the diff order, and the j/k file keys until its
  * signal or `signal` aborts, replaying the page's landing so far and the latest Viewed files, which
- * the Viewed tracker keeps recording on `signal` while no sidebar is shown; it is ignored while a shown group is still live. A group shown after landing orders the
- * diffs at once, with no cover. `whatsNew`, when given, opens the sidebar with its block.
- * `onboarding`, when given, covers the sidebar's sections and holds the j/k keys until it lifts.
+ * the Viewed tracker keeps recording on `signal` while no sidebar is shown; it is ignored while a
+ * shown group is still live. A group shown after landing orders the diffs at once, with no cover.
+ * `whatsNew`, when given, opens the sidebar with its block. `onboarding`, when given, covers the
+ * sidebar's sections and holds the j/k keys until it lifts.
  */
 export function showVisit(
   page: FilesPage,
