@@ -127,7 +127,10 @@ const listed = () =>
 /** Every file the sidebar's sections list. */
 const allListed = () => sectionKeys().flatMap((key) => (key ? filesIn(key) : []));
 
-/** A visit waiting on `intent`, narrowed by `owners` to `owner` if given, whose sidebar stays unshown. */
+/**
+ * A visit waiting on `intent`, narrowed by `owners` to `owner` if given, whose sidebar stays
+ * unshown.
+ */
 const visitWith = (
   intent: PendingIntent,
   {

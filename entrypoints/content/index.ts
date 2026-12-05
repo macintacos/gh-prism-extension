@@ -328,7 +328,8 @@ export default defineContentScript({
               diffstat: visitDiffstat,
               viewed,
               // Only while the sidebar and code owners both show does the first landing wait for
-              // the owner filter. The same object reaches `showOwners`, so that call keeps the hold.
+              // the owner filter. The same object reaches `showOwners`, so that call keeps the
+              // hold.
               owners:
                 settings.fileSidebar.on && settings.codeOwners.on ? ownershipFor() : undefined,
               teamMembers,
