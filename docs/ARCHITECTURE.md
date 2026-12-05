@@ -278,7 +278,7 @@ off unmounts the feature the way GitHub replacing its page does. Nothing else on
 hears the change: every other feature keeps its nodes, and the page keeps its scroll
 position, open panels, and focus.
 
-The Conversation panel is the first setting that mounts and unmounts a feature. Per pull
+The Conversation panel follows its setting, `conversationPanel`, at two scopes. Per pull
 request visit, `mountWhileOn(settings.conversationPanel, visit, …)` builds the panel under
 the setting's signal, where `settings` is `followSettings`' result in `main`. Turning the
 setting off tears the panel down: its sheet, listeners, Shift+\\, aside, and the room the
@@ -286,7 +286,8 @@ page gave the pinned column. Teardown leaves the saved open and pinned choice un
 so turning the setting on rebuilds the panel from the tab's `ConversationChoice` as the
 reviewer left it. Per page, a second `mountWhileOn` mounts the button and
 `followRightPanel`. It registers after the visit's, so on a turn-on it runs after the
-panel is rebuilt and reads the new panel.
+panel is rebuilt and reads the new panel; the visit's mount clears the panel when it
+unmounts, so a page mount that runs first finds none and shows no button.
 
 ## The Conversation panel
 
@@ -910,15 +911,16 @@ Opening it reads each owning team's members and the team's avatar; the visit rea
 most once per team, so a later open sends nothing. When the pull request has reviewers,
 the PR reviewer read has already fetched the members, so no open requests members. The
 roster read waits for Show all or a member search. `showPrOwnersButton` in
-`ui/pr-owners.ts` mounts the button on its own: once the reads settle, it finds the
-toolbar row with `findFilesToolbar` and places the button right after the Conversation
-button when one is in the row, else first. Its stylesheet, `ui/pr-owners.css`, is plain
-CSS holding the button's base look and tooltip, and each host sizes and places it with its
-own rules. On Files changed those rules live in `ui/pr-owners-toolbar.css`, which imports
-`ui/pr-owners.css` and mounts as a head `<style>` while the button shows. On the
-Conversation tab, `conversation/reviewer-files.ts` puts the same button just before each
-Reviewers heading that `findReviewersHeadings` in `files-page.ts` finds, at the heading's
-inline end. That button opens the dialog from the ownership the tab has already read.
+[`ui/pr-owners-toolbar.ts`](../entrypoints/content/ui/pr-owners-toolbar.ts) mounts the
+button on its own: once the reads settle, it finds the toolbar row with `findFilesToolbar`
+and places the button right after the Conversation button when one is in the row, else
+first. Its stylesheet, `ui/pr-owners.css`, is plain CSS holding the button's base look and
+tooltip, and each host sizes and places it with its own rules. On Files changed those
+rules live in `ui/pr-owners-toolbar.css`, which imports `ui/pr-owners.css` and mounts as a
+head `<style>` while the button shows. On the Conversation tab,
+`conversation/reviewer-files.ts` puts the same button just before each Reviewers heading
+that `findReviewersHeadings` in `files-page.ts` finds, at the heading's inline end. That
+button opens the dialog from the ownership the tab has already read.
 `conversation/reviewer-files.css` imports `ui/pr-owners.css` too.
 
 On the Conversation tab, a code-owner shield beside a PR reviewer in a Reviewers list

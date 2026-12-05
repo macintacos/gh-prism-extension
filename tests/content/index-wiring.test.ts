@@ -1738,11 +1738,11 @@ describe("content script", () => {
           expect(shownPanel()).toBeNull();
           expect(pinnedAttribute()).toBeNull();
           expect(html.style.getPropertyValue("--gh-prism-conversation-width")).toBe("");
-          expect(pressShiftBackslash()).toBe(false);
           expect(
             await fakeBrowser.storage.sync.get(["conversationOpen", "conversationPinned"]),
           ).toEqual({ conversationOpen: true, conversationPinned: true });
         });
+        expect(pressShiftBackslash()).toBe(false);
         observers.resizeAll();
         expect(pinnedAttribute()).toBeNull();
 
@@ -1752,6 +1752,8 @@ describe("content script", () => {
           expect(buttons()[0]?.getAttribute("aria-expanded")).toBe("true");
           expect(pinnedAttribute()).toBe("pinned");
         });
+        (buttons()[0] as HTMLElement).click();
+        expect(shownPanel()?.hidden).toBe(true);
       });
 
       it("closes the panel open over the page when turned off, and reopens it when turned on", async () => {

@@ -96,7 +96,7 @@ import { showReportLink } from "./sidebar/report";
 import { dockSidebar, type Side, type SideChoice } from "./sidebar/side";
 import type { WhatsNew } from "./sidebar/whats-new";
 import type { ColumnWidthChoice } from "./ui/column-width";
-import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners";
+import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners-toolbar";
 import { pressGuard } from "./ui/press-guard";
 import { showHeaderTab, showVisit } from "./visit/land";
 import { watchClassicPages, watchFilesPages, watchHeaderPages } from "./visit/watch";
@@ -109,14 +109,14 @@ const CACHED_DIFFS = 50;
  * diffstat, docks the sidebar on the saved side with a switch, adds a link to report a
  * miscategorized file, adds an "Only files owned by…" section to GitHub's filter menu, on a pull
  * request adds a button opening its Conversation in a panel unless the Conversation panel setting
- * is off, and, after an update, opens the
- * sidebar with that release's notes, and, for a new user, veils the sidebar's sections with an
- * introduction until they dismiss it. On a pull request's header tabs, stands in for the diffstat,
- * and on Conversation lists a code owner's files from their Reviewers sidebar shield. On
- * Conversation and Files changed, lists them from the shield beside their comments. On a commit's
- * page, shows its message rendered as Markdown, above the diffs or in a column beside them, with a
- * switch to its plain text and a toolbar toggle that hides it. On a pull request's classic Files
- * changed page, explains why gh-prism is off there, and shields its review comment authors.
+ * is off, and, after an update, opens the sidebar with that release's notes, and, for a new user,
+ * veils the sidebar's sections with an introduction until they dismiss it. On a pull request's
+ * header tabs, stands in for the diffstat, and on Conversation lists a code owner's files from
+ * their Reviewers sidebar shield. On Conversation and Files changed, lists them from the shield
+ * beside their comments. On a commit's page, shows its message rendered as Markdown, above the
+ * diffs or in a column beside them, with a switch to its plain text and a toolbar toggle that hides
+ * it. On a pull request's classic Files changed page, explains why gh-prism is off there, and
+ * shields its review comment authors.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.
@@ -280,6 +280,7 @@ export default defineContentScript({
                 saveWidth: saveConversationWidth,
                 visit: whileOn,
               });
+              whileOn.addEventListener("abort", () => (panel = undefined), { once: true });
             });
           }
           const prOwnersGuard =
@@ -368,7 +369,8 @@ export default defineContentScript({
             });
             if (route.diff.kind === "pr")
               mountWhileOn(settings.conversationPanel, signal, (whileOn) => {
-                // The visit's mount registered first, so a turn-on has already rebuilt `panel`.
+                // The visit's mount, registered first, built this turn-on's panel; none if that
+                // order breaks.
                 if (!panel) return;
                 showConversationButton(page, whileOn, panel);
                 followRightPanel(document, panel.refit, { signal: whileOn });
