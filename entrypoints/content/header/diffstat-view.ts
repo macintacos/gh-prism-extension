@@ -56,12 +56,7 @@ type CountersOptions = DiffstatOptions & {
   readonly signal: AbortSignal;
 };
 
-/** Where an in-flow tooltip sits: under its owner, at its end. */
-const IN_FLOW = "tw:absolute tw:top-[calc(100%+6px)] tw:right-0";
-
-const TIP_GAP = 6;
-
-const TIP = `gh-prism-tip ${IN_FLOW} tw:z-100 tw:w-max tw:rounded-medium tw:bg-[var(--overlay-bgColor,var(--bgColor-default))] tw:[box-shadow:var(--shadow-floating-small)] tw:text-fg-default tw:font-normal tw:leading-body-small tw:text-start tw:whitespace-normal`;
+const TIP = `gh-prism-tip tw:w-max tw:rounded-medium tw:bg-[var(--overlay-bgColor,var(--bgColor-default))] tw:[box-shadow:var(--shadow-floating-small)] tw:text-fg-default tw:font-normal tw:leading-body-small tw:text-start tw:whitespace-normal`;
 
 /** A tooltip laid out by the `layout` classes, hidden from screen readers. */
 function tip(doc: Document, layout: string, ...children: Node[]): HTMLElement {
@@ -272,23 +267,24 @@ function followFileHeaders(files: FilesPage, landing: Landing, counters: Counter
 
   follow();
   observeDiffs(files.diffs, follow, { signal: counters.signal });
-  followFileTips(files.diffs, counters.signal);
   counters.signal.addEventListener("abort", () => {
     for (const [row, counter] of shown) drop(row, counter);
   });
 }
 
-/** What shows a file stand-in's tooltip: a pill in its breakout, or the whole button in total. */
-const FILE_TIP_OWNER =
-  ".gh-prism-file-diffstat[data-view='breakout'] > .gh-prism-pill, .gh-prism-file-diffstat[data-view='total']";
+/** What shows a stand-in's tooltip: a pill in its breakout, or the whole button in total. */
+const TIP_OWNER =
+  ".gh-prism-diffstat[data-view='breakout'] > .gh-prism-pill, .gh-prism-diffstat[data-view='total']";
+
+const TIP_GAP = 6;
 
 /**
- * Shows the file stand-ins' tooltips under `diffs` in the top layer, since a file's region clips
- * whatever leaves its box: one popover, holding a copy of the hovered pill's tip, or the total
- * view's breakdown while hovered or focused. It goes once `signal` aborts.
+ * Shows every stand-in's tooltips in `doc`'s top layer, since GitHub's header rows paint over the
+ * page header's tips and a file's region clips its header's: one popover, holding a copy of the
+ * hovered pill's tip, or the total view's breakdown while hovered or keyboard-focused. It goes once
+ * `signal` aborts.
  */
-function followFileTips(diffs: Element, signal: AbortSignal): void {
-  const doc = diffs.ownerDocument;
+function followTips(doc: Document, signal: AbortSignal): void {
   const popover = el(doc, "div", "");
   popover.setAttribute("popover", "manual");
   // The pills' words already say what it shows.
@@ -304,7 +300,6 @@ function followFileTips(diffs: Element, signal: AbortSignal): void {
     const source = owner.querySelector(":scope > .gh-prism-tip");
     if (!source) return hide();
     popover.className = source.className;
-    popover.classList.remove(...IN_FLOW.split(" "));
     popover.replaceChildren(...[...source.childNodes].map((node) => node.cloneNode(true)));
     hide();
     popover.showPopover();
@@ -313,10 +308,10 @@ function followFileTips(diffs: Element, signal: AbortSignal): void {
     place(popover, new DOMRect(left, top - TIP_GAP, width, height + 2 * TIP_GAP));
   };
   const ownerAt = (target: EventTarget | null) =>
-    target instanceof Element ? target.closest(FILE_TIP_OWNER) : null;
+    target instanceof Element ? target.closest(TIP_OWNER) : null;
 
   const options = { signal };
-  diffs.addEventListener(
+  doc.addEventListener(
     "pointerover",
     ({ target }) => {
       const owner = ownerAt(target);
@@ -324,7 +319,7 @@ function followFileTips(diffs: Element, signal: AbortSignal): void {
     },
     options,
   );
-  diffs.addEventListener(
+  doc.addEventListener(
     "pointerout",
     (event) => {
       const owner = ownerAt(event.target);
@@ -333,17 +328,17 @@ function followFileTips(diffs: Element, signal: AbortSignal): void {
     },
     options,
   );
-  diffs.addEventListener(
+  doc.addEventListener(
     "focusin",
     ({ target }) => {
       const owner = ownerAt(target);
-      if (owner?.matches(".gh-prism-file-diffstat")) show(owner);
+      if (owner?.matches(":focus-visible")) show(owner);
     },
     options,
   );
-  diffs.addEventListener("focusout", hide, options);
+  doc.addEventListener("focusout", hide, options);
   // A click switches the view, so the tip it showed no longer matches the button.
-  diffs.addEventListener("click", hide, options);
+  doc.addEventListener("click", hide, options);
   signal.addEventListener("abort", () => {
     hide();
     popover.remove();
@@ -371,6 +366,7 @@ function showCounters(
 
   const style = Object.assign(header.doc.createElement("style"), { textContent: css });
   followHeader(header, totalsOf(landing), counters);
+  followTips(header.doc, signal);
   header.doc.head.append(style);
   if (files) followFileHeaders(files, landing, counters);
   signal.addEventListener("abort", () => style.remove());

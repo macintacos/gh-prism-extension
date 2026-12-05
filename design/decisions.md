@@ -6,6 +6,19 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-04: The header counter's tooltips move to the top layer
+
+- **Asked:** EXC-2422 found that hovering the header diffstat's Implementation pill opened
+  its tooltip behind the "Files changed" tab.
+- **Compared:** raising the in-flow tooltip's `z-index` above GitHub's tab strip (101, so
+  102 or more), against showing it in the one top-layer popover the file headers' tooltips
+  already used.
+- **Won:** the top layer.
+- **Why:** it paints above every `z-index` on the page, so it holds on every header tab
+  and commit page without chasing GitHub's numbers, and it leaves one tooltip mechanism. A
+  known effect: the header's tooltip moves from right-aligned under the counter to
+  `ui/place.ts`'s start-aligned or flipped placement, and gains the popover's fade-in.
+
 ## 2026-11-18: The scroll cue's arrow sits as far from the card's edge as from the footer
 
 - **Asked:** the maintainer found the "Scroll down" arrow in a code owner hover card too

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   findFileDiffstat,
   findFilesPage,
@@ -26,6 +26,13 @@ HTMLElement.prototype.showPopover = function (this: HTMLElement) {
 HTMLElement.prototype.hidePopover = function (this: HTMLElement) {
   popoversShown.delete(this);
 };
+const popover = () => document.querySelector<HTMLElement>("body > [popover]");
+const shownTip = () => {
+  const node = popover();
+  return node && popoversShown.has(node) ? node : null;
+};
+const point = (type: string, target: Element | null | undefined, relatedTarget?: Element) =>
+  target?.dispatchEvent(new PointerEvent(type, { bubbles: true, relatedTarget }));
 
 function sectionToggle(section: string): HTMLButtonElement {
   const toggle = document.querySelector(`.gh-prism-section[data-section="${section}"] h3 button`);
@@ -409,6 +416,44 @@ describe("the header's lines-changed counter", () => {
       expect(iconOf(pill)).toBe(iconOf(heading));
     }
   });
+
+  describe("tooltip, in the top layer", () => {
+    it("titles a hovered pill's tooltip with its section", async () => {
+      await landed(counted);
+
+      point("pointerover", pills()[0]?.querySelector("svg"));
+
+      expect(shownTip()?.querySelector("strong")?.textContent).toBe("Implementation");
+      expect(shownTip()?.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("shows on a header tab with no files", () => {
+      abort();
+      const page = findFilesPage(document);
+      if (!page) throw new Error("fixture lacks the Files changed markup");
+      const controller = new AbortController();
+      onTestFinished(() => controller.abort());
+      showDiffstat(headerOf(page), {
+        choice: { view: "breakout" },
+        save: () => {},
+        signal: controller.signal,
+      }).landed?.(counted);
+
+      point("pointerover", pills()[0]?.querySelector("svg"));
+
+      expect(shownTip()?.querySelector("strong")?.textContent).toBe("Implementation");
+    });
+
+    it("shows the breakdown while the total view is keyboard-focused", async () => {
+      await landed(counted);
+      counter()?.click();
+      counter()?.blur();
+
+      counter()?.focus();
+
+      expect(shownTip()?.querySelector(".gh-prism-tip-total")?.textContent).toBe("Total+1,251−358");
+    });
+  });
 });
 
 describe("each file header's lines-changed counter", () => {
@@ -615,14 +660,6 @@ describe("each file header's lines-changed counter", () => {
   });
 
   describe("tooltip, in the top layer", () => {
-    const popover = () => document.querySelector<HTMLElement>("body > [popover]");
-    const shownTip = () => {
-      const node = popover();
-      return node && popoversShown.has(node) ? node : null;
-    };
-    const point = (type: string, target: Element | null | undefined, relatedTarget?: Element) =>
-      target?.dispatchEvent(new PointerEvent(type, { bubbles: true, relatedTarget }));
-
     it("titles a hovered file pill's tooltip with its section", () => {
       show(loadCommitFixture).landed(commit);
 

@@ -179,15 +179,16 @@ tooltip for it to open leftward from the button's end. Only the mark's opens on 
 alone, since the mark takes no focus. Inside the header counter's tooltips, and each file
 header's counter's, which take no pointer, the mark's own tooltip never opens.
 
-The file headers' counter tooltips look the same as the header counter's but sit in the
-top layer, because each file's region clips whatever leaves its box. A collapsed file's
-region is only its header, so a tooltip opening below it would never show. The page holds
-one `popover="manual"` tooltip for all of them. In the breakout, it shows a copy of the
-hovered pill's tooltip. In the total view, GitHub's own counts, it shows the breakdown
-while the counter is hovered or keyboard-focused. `ui/place.ts` places it 6px below the
-pill or counter, start-aligned, or above it where the viewport has no room below.
-`header/diffstat-view.ts` builds it and hides it from assistive technology, because each
-pill's hidden words already say the same.
+The header counter's tooltips and each file header's counter's sit in the top layer:
+GitHub's header rows paint over anything the header counter opens in flow, and each file's
+region clips whatever leaves its box, so a collapsed file's tooltip opening below its
+header would never show. The page holds one `popover="manual"` tooltip for all of them.
+Each counter's own tooltips are hidden templates that never show in place. In the
+breakout, the popover shows a copy of the hovered pill's tooltip. In the total view,
+GitHub's own counts, it shows the breakdown while the counter is hovered or
+keyboard-focused. `ui/place.ts` places it 6px below the pill or counter, start-aligned, or
+above it where the viewport has no room below. `header/diffstat-view.ts` builds it and
+hides it from assistive technology, because each pill's hidden words already say the same.
 
 The owner filter icons' tooltips (§ Owner identities) look the same but sit in the top
 layer, because their surfaces scroll, and an `::after` there would widen the scroller's
