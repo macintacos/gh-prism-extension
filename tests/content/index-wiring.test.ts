@@ -56,6 +56,7 @@ import prToolbar from "../fixtures/files-page-toolbar.html?raw";
 import { installLayoutMenu } from "../fixtures/layout-menu";
 import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
 import prLayoutMenu from "../fixtures/layout-menu-pr.html?raw";
+import { stubResizeObserver } from "../fixtures/resize-observer";
 import { setViewport } from "../fixtures/viewport";
 
 // happy-dom has no Popover API.
@@ -1667,6 +1668,136 @@ describe("content script", () => {
       await fakeBrowser.storage.sync.set({ standIn: true });
       await vi.waitFor(() => expect(document.querySelectorAll("#stand-in")).toHaveLength(1));
       expectUndisturbed();
+    });
+
+    describe("Conversation panel", () => {
+      const pressShiftBackslash = () =>
+        !document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "|",
+            code: "Backslash",
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      const buttons = () => document.querySelectorAll(".gh-prism-conversation-button");
+      const shownPanel = () => document.getElementById("gh-prism-conversation");
+      const pinnedAttribute = () =>
+        document.documentElement.getAttribute("data-gh-prism-conversation");
+      const turn = (conversationPanel: boolean) =>
+        fakeBrowser.storage.sync.set({ conversationPanel });
+
+      beforeEach(async () => {
+        const actual = await vi.importActual<
+          typeof import("../../entrypoints/content/conversation/panel")
+        >("../../entrypoints/content/conversation/panel");
+        vi.mocked(conversationPanel).mockImplementation(actual.conversationPanel);
+        vi.stubGlobal("fetch", () => new Promise(() => {}));
+
+        const page = findFilesPage(document);
+        const row = page && findFilesToolbar(page);
+        if (!row) throw new Error("fixture has no toolbar");
+        row.outerHTML = prToolbar;
+      });
+
+      it("shows no Conversation button or panel, and binds no Shift+\\, while off", async () => {
+        await turn(false);
+
+        await run();
+        await afterMutations();
+
+        expect(conversationPanel).not.toHaveBeenCalled();
+        expect(buttons()).toHaveLength(0);
+        expect(shownPanel()).toBeNull();
+        expect(pressShiftBackslash()).toBe(false);
+      });
+
+      it("unpins the panel when turned off, and pins it again as left when turned on", async () => {
+        await fakeBrowser.storage.sync.set({ conversationPinned: true, conversationOpen: true });
+        await fakeBrowser.storage.local.set({ conversationWidth: 520 });
+        setViewport({ width: 1400, height: 768 });
+        onTestFinished(() => setViewport({ width: 1024, height: 768 }));
+        const observers = stubResizeObserver();
+        onTestFinished(observers.restore);
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          '<div id="diff-comparison-viewer-container"><div class="prc-PageLayout-SidebarWrapper-kLG4B"></div></div>',
+        );
+        const html = document.documentElement;
+
+        await run();
+        await afterMutations();
+        expect(pinnedAttribute()).toBe("pinned");
+        expect(html.style.getPropertyValue("--gh-prism-conversation-width")).not.toBe("");
+        expect(buttons()).toHaveLength(1);
+
+        await turn(false);
+        await vi.waitFor(async () => {
+          expect(buttons()).toHaveLength(0);
+          expect(shownPanel()).toBeNull();
+          expect(pinnedAttribute()).toBeNull();
+          expect(html.style.getPropertyValue("--gh-prism-conversation-width")).toBe("");
+          expect(pressShiftBackslash()).toBe(false);
+          expect(
+            await fakeBrowser.storage.sync.get(["conversationOpen", "conversationPinned"]),
+          ).toEqual({ conversationOpen: true, conversationPinned: true });
+        });
+        observers.resizeAll();
+        expect(pinnedAttribute()).toBeNull();
+
+        await turn(true);
+        await vi.waitFor(() => {
+          expect(buttons()).toHaveLength(1);
+          expect(buttons()[0]?.getAttribute("aria-expanded")).toBe("true");
+          expect(pinnedAttribute()).toBe("pinned");
+        });
+      });
+
+      it("closes the panel open over the page when turned off, and reopens it when turned on", async () => {
+        await run();
+        await afterMutations();
+
+        expect(pressShiftBackslash()).toBe(true);
+        expect(shownPanel()?.hidden).toBe(false);
+        expect(pinnedAttribute()).not.toBe("pinned");
+
+        await turn(false);
+        await vi.waitFor(() => expect(shownPanel()).toBeNull());
+
+        await turn(true);
+        await vi.waitFor(() => expect(shownPanel()?.hidden).toBe(false));
+        expect(pinnedAttribute()).not.toBe("pinned");
+      });
+
+      it("keeps the code owners button in the toolbar row while the panel is off", async () => {
+        vi.mocked(readCodeOwners).mockResolvedValue(
+          new Map([["src/app.ts", { owners: [{ token: "@o/web" }], ownedByViewer: false }]]),
+        );
+        vi.mocked(readReviewersWithTeams).mockResolvedValue([]);
+        const row = () => {
+          const page = findFilesPage(document);
+          const toolbar = page && findFilesToolbar(page);
+          if (!toolbar) throw new Error("no toolbar");
+          return toolbar;
+        };
+
+        await run();
+        await afterMutations();
+        const owners = row().querySelector(":scope > .gh-prism-pr-owners");
+        expect(owners).not.toBeNull();
+        expect(buttons()[0]?.nextElementSibling).toBe(owners);
+
+        await turn(false);
+        await vi.waitFor(() => expect(buttons()).toHaveLength(0));
+        expect(owners?.isConnected).toBe(true);
+        expect(row().firstElementChild).toBe(owners);
+
+        await turn(true);
+        await vi.waitFor(() => expect(buttons()).toHaveLength(1));
+        expect(row().firstElementChild).toBe(buttons()[0]);
+        expect(buttons()[0]?.nextElementSibling).toBe(owners);
+      });
     });
   });
 });

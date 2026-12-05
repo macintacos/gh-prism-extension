@@ -65,6 +65,7 @@ import {
 import { type StepLinksOptions, showStepLinks } from "./commit/step-links";
 import {
   type ConversationChoice,
+  type ConversationPanel,
   conversationPanel,
   fitsPinned,
   showConversationButton,
@@ -88,7 +89,7 @@ import { visitViewed } from "./diffs/viewed";
 import { type WrapChoice, wrapLinesItem } from "./diffs/wrap-lines";
 import { findCommentAuthors, findFilesCommentAuthors, followRightPanel } from "./files-page";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
-import { followSettings } from "./live-settings";
+import { followSettings, mountWhileOn } from "./live-settings";
 import type { OnboardingChoice } from "./sidebar/onboarding";
 import { showOwnerSection } from "./sidebar/owner-section";
 import { showReportLink } from "./sidebar/report";
@@ -107,7 +108,8 @@ const CACHED_DIFFS = 50;
  * the `gh-prism-owner` owner's files when set, orders the diffs to match, stands in for the
  * diffstat, docks the sidebar on the saved side with a switch, adds a link to report a
  * miscategorized file, adds an "Only files owned by…" section to GitHub's filter menu, on a pull
- * request adds a button opening its Conversation in a panel, and, after an update, opens the
+ * request adds a button opening its Conversation in a panel unless the Conversation panel setting
+ * is off, and, after an update, opens the
  * sidebar with that release's notes, and, for a new user, veils the sidebar's sections with an
  * introduction until they dismiss it. On a pull request's header tabs, stands in for the diffstat,
  * and on Conversation lists a code owner's files from their Reviewers sidebar shield. On
@@ -149,6 +151,7 @@ export default defineContentScript({
       whatsNewForPage,
       introChoice,
       onboarding,
+      settings,
     ] = await Promise.all([
       readSavedSide(),
       readSavedDiffstat(),
@@ -263,19 +266,22 @@ export default defineContentScript({
           // ponytail: the panel lives per visit, so a same-PR route change that starts a new
           // visit (e.g. into one commit's diff) reloads the frame; key the panel by PR if that
           // bites.
-          const panel =
-            route.diff.kind === "pr"
-              ? conversationPanel(document, {
-                  pr: route.diff,
-                  choice: conversation,
-                  fetch,
-                  allowFraming: allowConversationFrame,
-                  savePinned,
-                  saveOpen,
-                  saveWidth: saveConversationWidth,
-                  visit,
-                })
-              : undefined;
+          let panel: ConversationPanel | undefined;
+          if (route.diff.kind === "pr") {
+            const pr = route.diff;
+            mountWhileOn(settings.conversationPanel, visit, (whileOn) => {
+              panel = conversationPanel(document, {
+                pr,
+                choice: conversation,
+                fetch,
+                allowFraming: allowConversationFrame,
+                savePinned,
+                saveOpen,
+                saveWidth: saveConversationWidth,
+                visit: whileOn,
+              });
+            });
+          }
           const prOwnersGuard =
             route.diff.kind === "pr" ? prOwnersPressGuard(document, visit) : undefined;
           const diffViewGuard = pressGuard(document, visit);
@@ -360,10 +366,13 @@ export default defineContentScript({
               overlayWidth,
               saveOverlayWidth: saveFilesOverlayWidth,
             });
-            if (panel) {
-              showConversationButton(page, signal, panel);
-              followRightPanel(document, panel.refit, { signal });
-            }
+            if (route.diff.kind === "pr")
+              mountWhileOn(settings.conversationPanel, signal, (whileOn) => {
+                // The visit's mount registered first, so a turn-on has already rebuilt `panel`.
+                if (!panel) return;
+                showConversationButton(page, whileOn, panel);
+                followRightPanel(document, panel.refit, { signal: whileOn });
+              });
             if (prOwnersGuard)
               showPrOwnersButton(page, signal, {
                 codeOwners,
