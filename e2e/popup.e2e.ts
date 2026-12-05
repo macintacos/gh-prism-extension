@@ -85,7 +85,7 @@ test("the file sidebar switch hides and shows gh-prism's sidebar on an open File
   await expect(tree).toBeHidden();
 });
 
-/** Flips gh-prism on GitHub in the settings view and accepts its offer, resolving once `pr` reloads. */
+/** Flips the "gh-prism on GitHub" switch in the settings view and accepts its reload offer, resolving once `pr` reloads. */
 async function flipAndReload(popup: Page, pr: Page) {
   await popup.getByRole("switch", { name: "gh-prism on GitHub" }).click();
   const reloaded = pr.waitForEvent("load");
@@ -104,14 +104,11 @@ test("turning gh-prism off in the settings view leaves a reloaded pull request w
   await context.route(PR_URL, (route) =>
     route.fulfill({ contentType: "text/html", body: PR_BODY }),
   );
+  const sections = pr.locator(".gh-prism-sections");
+  await pr.goto(PR_URL);
+  await expect(sections).toBeVisible();
   const popup = await context.newPage();
   await popup.goto(await popupUrlOf(context));
-  await popup.evaluate(() =>
-    (globalThis as unknown as { chrome: WxtBrowser }).chrome.storage.sync.set({ onboarded: true }),
-  );
-
-  await pr.goto(PR_URL);
-  await expect(pr.locator(".gh-prism-sections")).toBeVisible();
 
   await flipAndReload(popup, pr);
   // No event marks gh-prism's absence; on a routed page its head sheets mount well within a second.
@@ -124,5 +121,5 @@ test("turning gh-prism off in the settings view leaves a reloaded pull request w
   ).toBe(false);
 
   await flipAndReload(popup, pr);
-  await expect(pr.locator(".gh-prism-sections")).toBeVisible();
+  await expect(sections).toBeVisible();
 });

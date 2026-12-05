@@ -224,11 +224,11 @@ is open, flipping it offers to reload those tabs. Every other switch applies to 
 GitHub tab at once, with no reload.
 
 <details>
-<summary>Screenshot: the settings view with its switches, gh-prism on GitHub and Conversation panel, turned on</summary>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, and File sidebar, turned on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with two switches, both set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages, and Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs.">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with three switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; and File sidebar, described as Groups changed files into sections and orders the diffs to match.">
 </picture>
 
 </details>
