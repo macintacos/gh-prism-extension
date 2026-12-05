@@ -54,8 +54,8 @@ const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 
 /**
  * The fixture loads no GitHub sheet, so this stands in for the rules that fit a table to its file
- * and position a code cell and the "+" it hangs (the engine.rs data-cell twins carry the "+" GitHub left on R22), and for its
- * smooth-scrolling `html`.
+ * and position a code cell and the "+" it hangs (the engine.rs data-cell twins carry the "+"
+ * GitHub left on R22), and for its smooth-scrolling `html`.
  */
 const FIT_TABLES =
   '<style>html { scroll-behavior: smooth; } .width-full { width: 100%; } [class*="tableLayoutFixed"] { table-layout: fixed; } td:is(.diff-text-cell, [data-diff-cell="text"]) { position: relative; } [class*="addCommentButton__"] { position: absolute; }</style>';

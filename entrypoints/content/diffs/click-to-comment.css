@@ -6,9 +6,9 @@
    the option is on, data-gh-prism-click-comment-select on <html> while Shift is held, and
    data-gh-prism-comment-range on each code cell a drag covers. */
 
-/* The cell, not its code, which stops short of the cell's edges. A thread or open
-   box renders inside the cell, so a cell holding one stays untinted. An overlay, not a background
-   colour, so added and deleted lines keep GitHub's inline tint under it. */
+/* The cell, not its code, which stops short of the cell's edges. A thread or open box renders
+   inside the cell, so a cell holding one stays untinted. An overlay, not a background colour, so
+   added and deleted lines keep GitHub's inline tint under it. */
 html[data-gh-prism-click-comment]
   td:is(.diff-text-cell, [data-diff-cell="text"]):hover:has(button[aria-label="Add comment"]):not(
     [data-gh-prism-comment-range],
