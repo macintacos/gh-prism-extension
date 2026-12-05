@@ -85,6 +85,52 @@ test("the file sidebar switch hides and shows gh-prism's sidebar on an open File
   await expect(tree).toBeHidden();
 });
 
+test("the code owners switch takes the code owners button off an open Files view and back", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+  await context.route("https://github.com/**", (route) => route.fulfill({ status: 404 }));
+  await context.route(PR_URL, (route) =>
+    route.fulfill({ contentType: "text/html", body: PR_BODY }),
+  );
+  await context.route("**/page_data/codeowners", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        isEnabled: true,
+        ownershipByPath: { "src/lib.rs": { isOwnedByViewer: false, owners: ["@o/frontend"] } },
+      }),
+    }),
+  );
+  await context.route("**/page_data/review_requests", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: readFileSync(
+        join(import.meta.dirname, "../tests/fixtures/review-requests-sandbox.json"),
+        "utf8",
+      ),
+    }),
+  );
+  const button = page.locator(".gh-prism-pr-owners");
+  await page.goto(PR_URL);
+  await expect(button).toBeVisible();
+
+  const popup = await context.newPage();
+  await popup.goto(await popupUrlOf(context));
+  const toggle = popup.getByRole("switch", { name: "Code owners" });
+  await toggle.click();
+
+  await expect(toggle).not.toBeChecked();
+  await expect(button).toHaveCount(0);
+
+  await toggle.click();
+
+  await expect(toggle).toBeChecked();
+  await expect(button).toBeVisible();
+});
+
 /**
  * Flips the "gh-prism on GitHub" switch in the settings view and accepts its reload offer,
  * resolving once `pr` reloads.
