@@ -276,7 +276,8 @@ export default defineContentScript({
                   visit,
                 })
               : undefined;
-          const prOwnersGuard = panel && prOwnersPressGuard(document, visit);
+          const prOwnersGuard =
+            route.diff.kind === "pr" ? prOwnersPressGuard(document, visit) : undefined;
           const diffViewGuard = pressGuard(document, visit);
           const landHash = hashLanding(document, visit);
           // Built on a page's first use while on, and again if the mode is turned back on in this
@@ -360,19 +361,19 @@ export default defineContentScript({
               saveOverlayWidth: saveFilesOverlayWidth,
             });
             if (panel) {
-              const conversationButton = showConversationButton(page, signal, panel);
-              if (conversationButton && prOwnersGuard)
-                showPrOwnersButton(conversationButton, signal, {
-                  codeOwners,
-                  prReviewers,
-                  guard: prOwnersGuard,
-                  teamMembers,
-                  teamAvatar,
-                  teamRoster,
-                  filter,
-                });
+              showConversationButton(page, signal, panel);
               followRightPanel(document, panel.refit, { signal });
             }
+            if (prOwnersGuard)
+              showPrOwnersButton(page, signal, {
+                codeOwners,
+                prReviewers,
+                guard: prOwnersGuard,
+                teamMembers,
+                teamAvatar,
+                teamRoster,
+                filter,
+              });
           };
         },
         onMissing: () =>

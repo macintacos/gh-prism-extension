@@ -73,7 +73,7 @@ function show(
 ) {
   const anchor = showConversationButton(page(), signal, panel);
   if (!anchor) throw new Error("fixture has no toolbar");
-  showPrOwnersButton(anchor, signal, {
+  showPrOwnersButton(page(), signal, {
     codeOwners,
     prReviewers,
     guard,
@@ -93,9 +93,8 @@ function showSandbox(fetchFn: typeof fetch) {
     teamMembers,
     signal: visit.signal,
   });
-  const anchor = showConversationButton(page(), visit.signal, panel);
-  if (!anchor) throw new Error("fixture has no toolbar");
-  showPrOwnersButton(anchor, visit.signal, {
+  showConversationButton(page(), visit.signal, panel);
+  showPrOwnersButton(page(), visit.signal, {
     codeOwners,
     prReviewers,
     guard,
@@ -130,7 +129,7 @@ afterEach(() => {
 });
 
 describe("showPrOwnersButton", () => {
-  it("sits right after its anchor once both reads settle", async () => {
+  it("sits right after the Conversation button once both reads settle", async () => {
     let answer: (reviewers: readonly PrReviewer[]) => void = () => {};
     const anchor = show(Promise.resolve(OWNED), new Promise((resolve) => (answer = resolve)));
     await settled();
@@ -140,6 +139,56 @@ describe("showPrOwnersButton", () => {
     await settled();
 
     expect(anchor.nextElementSibling).toBe(ownersButton());
+  });
+
+  /** Shows the code owners button alone, as a page with no Conversation button does. */
+  function showAlone() {
+    showPrOwnersButton(page(), visit.signal, {
+      codeOwners: Promise.resolve(OWNED),
+      prReviewers: Promise.resolve([]),
+      guard,
+      teamMembers: async () => undefined,
+      teamAvatar: async () => undefined,
+      teamRoster: async () => undefined,
+    });
+  }
+
+  const toolbar = () => document.querySelector("section.toolbar__ztHN6");
+
+  it("leads the toolbar row without a Conversation button", async () => {
+    showAlone();
+
+    await settled();
+
+    expect(toolbar()?.firstElementChild).toBe(ownersButton());
+  });
+
+  it("follows a Conversation button mounted after it", async () => {
+    showAlone();
+    await settled();
+
+    const conversation = showConversationButton(page(), visit.signal, panel);
+
+    expect(conversation?.nextElementSibling).toBe(ownersButton());
+  });
+
+  it("mounts its toolbar sheet while it shows", async () => {
+    showAlone();
+    await settled();
+    expect(document.head.querySelectorAll("style")).toHaveLength(1);
+
+    visit.abort();
+
+    expect(document.head.querySelectorAll("style")).toHaveLength(0);
+  });
+
+  it("pushes the toolbar's end group to the far end on its own", async () => {
+    showAlone();
+    await settled();
+
+    const end = toolbar()?.querySelector(':scope > [data-component="Stack"]:last-child');
+    if (!end) throw new Error("fixture has no end group");
+    expect(getComputedStyle(end).marginInlineStart).toBe("auto");
   });
 
   it("shows when a changed file has a code owner but the PR reviewers can't be read", async () => {
@@ -175,8 +224,9 @@ describe("showPrOwnersButton", () => {
     expect(ownersButton()).toBeUndefined();
   });
 
-  it("shows no button once its anchor has left the page", async () => {
-    show().remove();
+  it("shows no button once the toolbar row has left the page", async () => {
+    show();
+    toolbar()?.remove();
 
     await settled();
 

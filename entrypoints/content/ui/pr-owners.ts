@@ -2,7 +2,7 @@
  * gh-prism's code owners button, which opens the code owner details dialog for the whole pull
  * request, and its place in Files changed's toolbar. Its base look and tooltip live in
  * `ui/pr-owners.css`, which each host's sheet `@import`s and places with its own rule; on Files
- * changed that is `conversation/panel.css`.
+ * changed that is `ui/pr-owners-toolbar.css`.
  */
 
 import {
@@ -11,9 +11,13 @@ import {
   type PrCodeOwners,
   type PrReviewer,
 } from "@/utils/github/code-owners";
+import { CONVERSATION_BUTTON } from "../conversation/panel";
+import { type FilesPage, findFilesToolbar } from "../files-page";
 import { describePullRequest } from "../sidebar/owners-popover";
 import { el, icon, SHIELD_LOCK } from "./dom";
 import { type OwnersDialogContent, openOwnersDialog } from "./owners-dialog";
+// ?inline: a plain import would ship in the manifest, styling every github.com page.
+import css from "./pr-owners-toolbar.css?inline";
 
 const CLASS = "gh-prism-pr-owners";
 /** Every code owners button, the toolbar's and the Reviewers headings'. */
@@ -80,12 +84,13 @@ export function prOwnersPressGuard(doc: Document, visit: AbortSignal): PrOwnersP
 }
 
 /**
- * Once `codeOwners` and `prReviewers` settle, puts the code owners button right after `anchor`
- * when `codeOwners` names an owner for a changed file and `anchor` is still in the page, until
- * `signal` aborts. `guard` is the visit's, so a press outlives the page that started it.
+ * Once `codeOwners` and `prReviewers` settle, puts the code owners button in `page`'s toolbar row,
+ * right after the Conversation button or else first, when `codeOwners` names an owner for a
+ * changed file, until `signal` aborts. `guard` is the visit's, so a press outlives the page that
+ * started it.
  */
 export function showPrOwnersButton(
-  anchor: HTMLElement,
+  page: FilesPage,
   signal: AbortSignal,
   {
     codeOwners,
@@ -96,8 +101,9 @@ export function showPrOwnersButton(
 ): void {
   void Promise.all([codeOwners, prReviewers]).then(([owners, reviewers]) => {
     const ownership = { codeOwners: owners, prReviewers: reviewers };
-    if (signal.aborted || !anchor.isConnected || !ownsAnyFile(ownership)) return;
-    const doc = anchor.ownerDocument;
+    const toolbar = findFilesToolbar(page);
+    if (signal.aborted || !toolbar || !ownsAnyFile(ownership)) return;
+    const doc = toolbar.ownerDocument;
 
     const button = prOwnersButton(doc);
     const open = () =>
@@ -112,7 +118,16 @@ export function showPrOwnersButton(
 
     // A DOM clone of the toolbar, such as a restored snapshot, can carry an earlier button.
     for (const stale of doc.querySelectorAll(TOOLBAR_BUTTON)) stale.remove();
-    anchor.after(button);
-    signal.addEventListener("abort", () => button.remove());
+    const style = Object.assign(doc.createElement("style"), { textContent: css });
+    doc.head.append(style);
+
+    // Header-scoped, never adjacency: Refined GitHub inserts its own elements into the row.
+    const conversation = toolbar.querySelector(`:scope > ${CONVERSATION_BUTTON}`);
+    if (conversation) conversation.after(button);
+    else toolbar.prepend(button);
+    signal.addEventListener("abort", () => {
+      button.remove();
+      style.remove();
+    });
   });
 }
