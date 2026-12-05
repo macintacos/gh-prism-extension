@@ -105,21 +105,20 @@ const CACHED_DIFFS = 50;
 
 /**
  * On every Files view on github.com, stands in for the diffstat unless the Lines changed by
- * section setting is off, on a pull request adds a button
- * opening its Conversation in a panel unless the Conversation panel setting is off, and, while the
- * file sidebar setting is on, shows the sidebar's sections, narrowed on a pull request to the
- * `gh-prism-owner` owner's files when set, orders the diffs to match, docks the sidebar on the
- * saved side with a switch, adds a link to report a miscategorized file, adds an "Only files owned
- * by…" section to GitHub's filter menu, and, after an update, opens the sidebar with that release's
- * notes, and, for a new user, veils the sidebar's sections with an introduction until they dismiss
- * it. On a pull request's header tabs, stands in for the diffstat unless the Lines changed by
- * section setting is off, and on Conversation lists a code
- * owner's files from their Reviewers sidebar shield. On Conversation and Files changed, lists them
- * from the shield beside their comments. On a commit's page, shows its message rendered as
- * Markdown, above the diffs or in a column beside them, with a switch to its plain text and a
- * toolbar toggle that hides it. On a pull request's classic Files changed page, explains why
- * gh-prism is off there, and shields its review comment authors. While gh-prism is turned off in
- * its settings, none of this runs.
+ * section setting is off, on a pull request adds a button opening its Conversation in a panel
+ * unless the Conversation panel setting is off, and, while the file sidebar setting is on, shows
+ * the sidebar's sections, narrowed on a pull request to the `gh-prism-owner` owner's files when
+ * set, orders the diffs to match, docks the sidebar on the saved side with a switch, adds a link
+ * to report a miscategorized file, adds an "Only files owned by…" section to GitHub's filter menu,
+ * and, after an update, opens the sidebar with that release's notes, and, for a new user, veils
+ * the sidebar's sections with an introduction until they dismiss it. On a pull request's header
+ * tabs, stands in for the diffstat unless the Lines changed by section setting is off, and on
+ * Conversation lists a code owner's files from their Reviewers sidebar shield. On Conversation and
+ * Files changed, lists them from the shield beside their comments. On a commit's page, shows its
+ * message rendered as Markdown, above the diffs or in a column beside them, with a switch to its
+ * plain text and a toolbar toggle that hides it. On a pull request's classic Files changed page,
+ * explains why gh-prism is off there, and shields its review comment authors. While gh-prism is
+ * turned off in its settings, none of this runs.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.

@@ -2,7 +2,8 @@
  * Breaks the header's lines-changed counter out by section once intent lands, on a commit's page
  * or any of a pull request's tabs, and each file header's counts on a Files view: a pill per
  * section with the lines it adds and removes. A click on any of them switches them all between
- * that breakout and GitHub's own totals. A setting turns them all off, giving GitHub's counters back.
+ * that breakout and GitHub's own totals. A setting turns them all off, giving GitHub's counters
+ * back.
  */
 
 import { type Landing, landingOf, type SectionLines, sum, totalsOf } from "@/utils/intent/landing";
@@ -41,7 +42,7 @@ export interface DiffstatChoice {
 
 /**
  * The browser tab's view choice for `showDiffstat` to apply, how to persist a switch, and the
- * setting that turns the diffstat off.
+ * setting that turns the stand-ins off.
  */
 export interface DiffstatOptions {
   readonly choice: DiffstatChoice;
@@ -56,8 +57,11 @@ export interface DiffstatOptions {
   readonly pr?: string;
 }
 
-/** `showDiffstat`'s options for one landing: the tab's choice, and when to give the page back. */
-type CountersOptions = DiffstatOptions & {
+/**
+ * What `showCounters` needs for one landing: the tab's view and switch, and when to give the page
+ * back.
+ */
+type CountersOptions = Pick<DiffstatOptions, "choice" | "save"> & {
   readonly files?: FilesPage;
   readonly signal: AbortSignal;
 };
@@ -360,7 +364,7 @@ function followTips(doc: Document, signal: AbortSignal): void {
 function showCounters(
   header: Header,
   landing: Landing,
-  { choice, save, files, signal }: Pick<CountersOptions, "choice" | "save" | "files" | "signal">,
+  { choice, save, files, signal }: CountersOptions,
 ): void {
   const renders = new Set<() => void>();
   const toggle = () => {
@@ -387,14 +391,15 @@ function showCounters(
  */
 export function showDiffstat(
   header: Header,
-  { choice, save, setting, pr, files, signal }: CountersOptions,
+  { choice, save, setting, pr, files, signal }: DiffstatOptions & CountersOptions,
 ): Required<Pick<LandingView, "pending" | "landed">> {
   let shown = new AbortController();
   const show = (landing: Landing | undefined) => {
     shown.abort();
     shown = new AbortController();
     if (!landing) return;
-    // Mounts again on each turn-on, with this landing, until the next landing replaces it.
+    // Gated per landing, not around showDiffstat: land sends each step once, so only a landing's
+    // own mount can replay it on a turn-on.
     mountWhileOn(setting, AbortSignal.any([signal, shown.signal]), (until) =>
       showCounters(header, landing, { choice, save, files, signal: until }),
     );
