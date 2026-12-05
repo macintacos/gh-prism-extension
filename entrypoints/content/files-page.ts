@@ -1117,7 +1117,7 @@ const DEBOUNCE_MS = 50;
 
 interface ObserveOptions {
   readonly signal: AbortSignal;
-  /** Mutations whose target sits inside `ignore` do not count. */
+  /** Mutations inside `ignore`, or that only add or remove nodes inside it, do not count. */
   readonly ignore?: Pick<Node, "contains">;
 }
 
@@ -1129,8 +1129,13 @@ function observeDebounced(
   { signal, ignore }: ObserveOptions,
 ): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const ignored = (r: MutationRecord) =>
+    ignore !== undefined &&
+    (ignore.contains(r.target) ||
+      (r.type === "childList" &&
+        [...r.addedNodes, ...r.removedNodes].every((node) => ignore.contains(node))));
   const observer = new MutationObserver((records) => {
-    if (records.every((r) => ignore?.contains(r.target))) return;
+    if (records.every(ignored)) return;
     clearTimeout(timer);
     timer = setTimeout(onChange, DEBOUNCE_MS);
   });

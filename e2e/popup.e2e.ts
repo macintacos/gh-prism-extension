@@ -74,12 +74,13 @@ test("the file sidebar switch hides and shows gh-prism's sidebar on an open File
   const toggle = popup.getByRole("switch", { name: "File sidebar" });
   await toggle.click();
 
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).not.toBeChecked();
   await expect(sections).toHaveCount(0);
   await expect(tree).toBeVisible();
 
   await toggle.click();
 
+  await expect(toggle).toBeChecked();
   await expect(sections).toBeVisible();
   await expect(tree).toBeHidden();
 });

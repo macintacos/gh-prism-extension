@@ -38,15 +38,19 @@ import {
   byId,
   closeOverlay,
   diffList,
+  foundPage,
   linkTo,
   loadFixture,
   loadHeaderFixture,
+  loadViewedFixture,
   mountEveryDiff,
   openOverlay,
+  VIEWED_LIB_RS,
 } from "../../fixtures/files-page";
 import prSplit from "../../fixtures/files-page-diff-split.html?raw";
 import { stubHighlights } from "../../fixtures/highlights";
 import { landedWith, pendingIntent, whole } from "../../fixtures/intent";
+import { rowIn } from "../../fixtures/sections-view";
 import {
   addNativeFile,
   afterDebounce,
@@ -728,6 +732,61 @@ describe("a visit's sidebar shown on its own signal", () => {
     sidebar.abort();
     controller.abort();
     expect(landHash).toHaveBeenCalledOnce();
+  });
+
+  it("shows a file viewed while it was off, once shown again", async () => {
+    loadViewedFixture();
+    page = foundPage();
+    const shown = visit(() => landing);
+    show(shown);
+    await afterDebounce();
+    sidebar.abort();
+
+    const toggle = byId(VIEWED_LIB_RS).querySelector('button[aria-label$="Viewed"]');
+    toggle?.setAttribute("aria-pressed", "true");
+    toggle?.setAttribute("aria-label", "Viewed");
+    await vi.advanceTimersByTimeAsync(0);
+    byId(VIEWED_LIB_RS).parentElement?.remove();
+    await afterDebounce();
+    show(shown);
+
+    const row = rowIn("docs", "src/lib.rs");
+    expect(getComputedStyle(row).getPropertyValue("--gh-prism-viewed").trim()).toBe("1");
+  });
+
+  it("re-lists nothing when shown and hidden after landing", async () => {
+    const shown = visit(() => landing);
+    await afterDebounce();
+    const reads = vi.mocked(readChangedFiles).mock.calls.length;
+
+    show(shown);
+    await afterDebounce();
+    sidebar.abort();
+    await afterDebounce();
+
+    expect(vi.mocked(readChangedFiles).mock.calls.length).toBe(reads);
+  });
+
+  it("leaves the hash to GitHub when its signal aborts mid-read over a virtualized list", () => {
+    diffList().insertAdjacentHTML(
+      "beforeend",
+      '<div data-index="0"><div role="region"></div></div>',
+    );
+    const shown = visit(pendingIntent().intent);
+    show(shown);
+
+    sidebar.abort();
+
+    expect(landHash).not.toHaveBeenCalled();
+  });
+
+  it("leaves the hash to the next page when the page goes mid-read", () => {
+    const shown = visit(pendingIntent().intent);
+    show(shown);
+
+    controller.abort();
+
+    expect(landHash).not.toHaveBeenCalled();
   });
 });
 

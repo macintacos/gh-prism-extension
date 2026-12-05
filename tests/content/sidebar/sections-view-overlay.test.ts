@@ -21,7 +21,7 @@ import {
 } from "../../fixtures/sections-view";
 import { afterDebounce, mountsVisit, view } from "../../fixtures/visit";
 
-// Spied so tests can reach the hooks of the sidebar showVisit mounted.
+// Spied so tests can reach the hooks of the sidebar showSidebar mounted.
 vi.mock(import("../../../entrypoints/content/sidebar/sections-view"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, showSections: vi.fn(original.showSections) };

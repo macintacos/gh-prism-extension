@@ -33,6 +33,7 @@ import {
   type NativeTree,
   observeTree,
   readChangedFiles,
+  reorderable,
 } from "../files-page";
 import { type DiffstatOptions, showDiffstat } from "../header/diffstat-view";
 import { type OnboardingOptions, showOnboarding } from "../sidebar/onboarding";
@@ -51,7 +52,8 @@ export type PathFilter = (path: string) => boolean;
 
 /**
  * What a view draws as a page's intent lands. `land` calls every view's hook for a step before any
- * view's hook for the next.
+ * view's hook for the next. `startableSidebar` and `startableStructural` record these steps and
+ * replay them to views mounted late; a new step needs a replay there too.
  */
 export interface LandingView {
   /** Intent, or the filter `land` was given, is still pending: draw the pending state. */
@@ -144,7 +146,7 @@ export function land(
       showIn(overlay);
       observeTree(overlay.sidebar, relist, { signal: closed, ignore });
       closed.addEventListener("abort", () => {
-        // Teardown aborts closed too, after the sidebar has removed its nav.
+        // Teardown aborts closed too.
         if (!signal.aborted) showIn(page);
       });
     },
@@ -209,7 +211,11 @@ export interface SidebarOptions {
 /** A page's sidebar group that mounts nothing until shown; see `showVisit`'s `showSidebar`. */
 type StartableSidebar = LandingView & {
   onScreen(paths: ReadonlySet<string>): void;
-  /** Whether `node` sits in the sidebar mounted now; `land` ignores the sidebar's own changes. */
+  viewed(paths: ReadonlySet<string>): void;
+  /**
+   * Whether `node` sits in the latest nav the sidebar mounted; `land` ignores the sidebar's own
+   * changes.
+   */
   contains(node: Node): boolean;
   /**
    * Mounts the group until `until` or the page's signal aborts, replaying the landing so far.
@@ -220,13 +226,13 @@ type StartableSidebar = LandingView & {
 
 /**
  * The sidebar group of one page, recording each landing step and forwarding it to the group shown
- * now, if any. A group torn down while intent is pending lands the hash, since no reveal will.
+ * now, if any. A group torn down while intent is pending over a reorderable diff list lands the
+ * hash, since no reveal will.
  */
 function startableSidebar(
   page: FilesPage,
   signal: AbortSignal,
   {
-    viewed,
     codeOwners,
     teamMembers,
     teamAvatar,
@@ -234,7 +240,6 @@ function startableSidebar(
     filter,
     landHash,
   }: {
-    viewed: VisitViewed;
     codeOwners?: Promise<PrCodeOwners | undefined>;
     teamMembers: TeamMembersOf;
     teamAvatar: TeamAvatarOf;
@@ -243,87 +248,92 @@ function startableSidebar(
     landHash: () => void;
   },
 ): StartableSidebar {
-  let shown:
-    | {
-        live: AbortSignal;
-        root: Node;
-        views: readonly LandingView[];
-        onScreen: StartableSidebar["onScreen"];
-      }
-    | undefined;
-  let pending = false;
-  let progress: IntentProgress | undefined;
-  let result: IntentResult | undefined;
-  let tree: NativeTree | undefined;
-  let sections: [readonly FileSection[], ReadonlySet<string>] | undefined;
-  let onScreen: ReadonlySet<string> | undefined;
-  const views = () => (shown && !shown.live.aborted ? shown.views : []);
+  let shown: { list: ReturnType<typeof showSections>; views: readonly LandingView[] } | undefined;
+  // The latest nav mounted, kept after teardown so its removal is still the sidebar's own change.
+  let root: Node | undefined;
+  let wasPending = false;
+  let lastProgress: IntentProgress | undefined;
+  let lastResult: IntentResult | undefined;
+  let lastTree: NativeTree | undefined;
+  let lastSections: [readonly FileSection[], ReadonlySet<string>] | undefined;
+  let lastOnScreen: ReadonlySet<string> | undefined;
+  let lastViewed: ReadonlySet<string> | undefined;
+
+  const views = () => shown?.views ?? [];
 
   return {
     pending() {
-      pending = true;
+      wasPending = true;
       for (const view of views()) view.pending?.();
     },
     progress(latest) {
-      progress = latest;
+      lastProgress = latest;
       for (const view of views()) view.progress?.(latest);
     },
     landed(landed) {
-      result = landed;
+      lastResult = landed;
       for (const view of views()) view.landed?.(landed);
     },
     sections(...args) {
-      sections = args;
+      lastSections = args;
       for (const view of views()) view.sections?.(...args);
     },
     shownIn(latest) {
-      tree = latest;
+      lastTree = latest;
       for (const view of views()) view.shownIn?.(latest);
     },
     onScreen(paths) {
-      onScreen = paths;
-      if (shown && !shown.live.aborted) shown.onScreen(paths);
+      lastOnScreen = paths;
+      shown?.list.onScreen(paths);
     },
-    contains: (node) => (shown && !shown.live.aborted ? shown.root.contains(node) : false),
+    viewed(paths) {
+      lastViewed = paths;
+      shown?.list.viewed(paths);
+    },
+    contains: (node) => root?.contains(node) ?? false,
     show(until, { whatsNew, onboarding } = {}) {
-      if (shown && !shown.live.aborted) return;
+      if (shown) return;
+
       const live = AbortSignal.any([signal, until]);
       const list = showSections(page, live, { teamMembers, teamAvatar, teamRoster, filter });
+      root = list.root;
       if (onboarding) showOnboarding(list.root, live, onboarding);
       void codeOwners?.then((read) => {
         if (read && !live.aborted) list.owners(read);
       });
       if (whatsNew) list.root.prepend(whatsNewBlock(page.sidebar.ownerDocument, whatsNew));
+
       const group: LandingView[] = [
         list,
         showDiffOrder(page, live, { landHash }),
         followFileKeys(page, live, () => onboarding?.choice.whileVeiled.aborted === false),
-        followViewed(page, viewed, list.viewed, live),
       ];
-      shown = { live, root: list.root, views: group, onScreen: list.onScreen };
+      shown = { list, views: group };
 
       // Replayed in `land`'s own step order.
-      if (tree) for (const view of group) view.shownIn?.(tree);
-      if (result) for (const view of group) view.landed?.(result);
-      else if (pending) {
+      if (lastTree) for (const view of group) view.shownIn?.(lastTree);
+      if (lastResult) for (const view of group) view.landed?.(lastResult);
+      else if (wasPending) {
         for (const view of group) view.pending?.();
-        if (progress) for (const view of group) view.progress?.(progress);
+        if (lastProgress) for (const view of group) view.progress?.(lastProgress);
       }
-      if (sections) for (const view of group) view.sections?.(...sections);
-      if (onScreen) list.onScreen(onScreen);
+      if (lastSections) for (const view of group) view.sections?.(...lastSections);
+      if (lastOnScreen) list.onScreen(lastOnScreen);
+      if (lastViewed) list.viewed(lastViewed);
 
       // Registered after the group's own, so it runs once the cover is gone.
       live.addEventListener("abort", () => {
-        if (!signal.aborted && !result) landHash();
+        shown = undefined;
+        if (!signal.aborted && !lastResult && reorderable(page)) landHash();
       });
     },
   };
 }
 
 /**
- * Mounts the diffstat and the on-screen tracker on one page of a visit, holds its sidebar group's
- * place, and lands `intent` on them until `signal` aborts; the returned `showSidebar` mounts the
- * group. `viewed` is the visit's Viewed state, shared by its pages. `codeOwners` and `prReviewers`
+ * Mounts the diffstat, the on-screen tracker, and the Viewed tracker on one page of a visit, holds
+ * its sidebar group's place, and lands `intent` on them until `signal` aborts; the returned
+ * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages. `codeOwners` and `prReviewers`
  * are the visit's code owners and PR reviewers, read apart; each can land after the sidebar draws
  * or not at all, and never rejects. The sidebar shows the code owners once they land, reading a
  * team's members through `teamMembers`, its avatar through `teamAvatar`, and its whole roster
@@ -336,13 +346,14 @@ function startableSidebar(
  * and when the PR reviewers can't, a user keeps the files CODEOWNERS names them for and those of
  * the owning teams whose members list them. `filter`, when given, makes each code owner's name in
  * the sidebar's popovers and dialogs filter by that owner. `landHash`, the visit's, lands the URL's
- * hash once the diffs are revealed, or once a sidebar torn down mid-read leaves them uncovered.
+ * hash once the diffs are revealed, or once a sidebar torn down mid-read leaves a reorderable diff
+ * list uncovered.
  * `structural`, when given, shows Structural mode on the diffs, requesting the files on screen;
  * the returned `startStructural` shows a mode later, ignored while a started mode is still live.
  *
- * `showSidebar` mounts the sidebar's sections, the diff order, the j/k file keys, and the Viewed
- * tracker that feeds the sections until its signal or `signal` aborts, replaying the page's landing
- * so far; it is ignored while a shown group is still live. A group shown after landing orders the
+ * `showSidebar` mounts the sidebar's sections, the diff order, and the j/k file keys until its
+ * signal or `signal` aborts, replaying the page's landing so far and the latest Viewed files, which
+ * the Viewed tracker keeps recording on `signal` while no sidebar is shown; it is ignored while a shown group is still live. A group shown after landing orders the
  * diffs at once, with no cover. `whatsNew`, when given, opens the sidebar with its block.
  * `onboarding`, when given, covers the sidebar's sections and holds the j/k keys until it lifts.
  */
@@ -382,8 +393,8 @@ export function showVisit(
 } {
   const structuralView = startableStructural(page, signal);
   if (structural) structuralView.start(structural);
+
   const sidebar = startableSidebar(page, signal, {
-    viewed,
     codeOwners,
     teamMembers,
     teamAvatar,
@@ -391,6 +402,7 @@ export function showVisit(
     filter,
     landHash,
   });
+
   const views: LandingView[] = [
     sidebar,
     showDiffstat(headerOf(page), { ...diffstat, files: page, signal }),
@@ -403,12 +415,16 @@ export function showVisit(
       signal,
     ),
     structuralView,
+    followViewed(page, viewed, sidebar.viewed, signal),
   ];
+
   const keep =
     owner === undefined || codeOwners === undefined
       ? undefined
       : filterOf(owner, codeOwners, prReviewers, teamMembers);
-  // The sidebar draws inside the tree's container, so its own changes must not re-list.
+
+  // The sidebar draws inside the tree's container, so its own changes, mounting and unmounting
+  // included, must not re-list.
   land(page, intent, views, { signal, ignore: sidebar, keep });
   return { startStructural: structuralView.start, showSidebar: sidebar.show };
 }

@@ -1812,7 +1812,10 @@ describe("content script", () => {
         document.body.dispatchEvent(event);
         return event.defaultPrevented;
       };
-      const turn = (fileSidebar: boolean) => fakeBrowser.storage.sync.set({ fileSidebar });
+      const turn = async (fileSidebar: boolean) => {
+        await fakeBrowser.storage.sync.set({ fileSidebar });
+        await vi.waitFor(() => expect(sections() === null).toBe(!fileSidebar));
+      };
       const lastSignal = (fn: typeof showOwnerSection | typeof dockSidebar) =>
         vi.mocked(fn).mock.calls.at(-1)?.[1];
       const SIDEBAR_PAGES = [
@@ -1857,7 +1860,7 @@ describe("content script", () => {
       });
 
       it.each(SIDEBAR_PAGES)(
-        "turns off live on $page, leaving GitHub's tree, order, and keys",
+        "turns off live on $page, leaving GitHub's order and keys",
         async (files) => {
           await open(files);
           expect(sections()).not.toBeNull();
@@ -1871,7 +1874,6 @@ describe("content script", () => {
           const hash = location.hash;
 
           await turn(false);
-          await vi.waitFor(() => expect(sections()).toBeNull());
 
           expect(ordered()).toHaveLength(0);
           expect(document.querySelector(".gh-prism-report")).toBeNull();
@@ -1890,14 +1892,13 @@ describe("content script", () => {
       it.each(SIDEBAR_PAGES)("turns back on live on $page", async (files) => {
         await open(files);
         await turn(false);
-        await vi.waitFor(() => expect(sections()).toBeNull());
         const owners = vi.mocked(showOwnerSection).mock.calls.length;
         const docks = vi.mocked(dockSidebar).mock.calls.length;
 
         await turn(true);
-        await vi.waitFor(() => expect(sections()).not.toBeNull());
 
         expect(ordered()).not.toHaveLength(0);
+        expect(document.querySelector(".gh-prism-report")).not.toBeNull();
         expect(vi.mocked(showOwnerSection).mock.calls.length).toBe(owners + 1);
         expect(vi.mocked(dockSidebar).mock.calls.length).toBe(docks + 1);
         expect(lastSignal(showOwnerSection)?.aborted).toBe(false);
@@ -1906,20 +1907,27 @@ describe("content script", () => {
       });
 
       it("keeps the onboarding and what's new choices across off and on", async () => {
-        await fakeBrowser.storage.local.set({ whatsNewSeen: { dismissed: "0.0.0" } });
+        vi.stubEnv("WXT_RELEASE_NOTES", "- Faster sections");
+        vi.spyOn(fakeBrowser.runtime, "getManifest").mockReturnValue({
+          manifest_version: 3,
+          name: "gh-prism",
+          version: "1.2.3",
+        });
         const stored = async () => [
           await fakeBrowser.storage.sync.get("onboarded"),
           await fakeBrowser.storage.local.get("whatsNewSeen"),
         ];
-        const before = await stored();
         await open(SIDEBAR_PAGES[0]);
+        await vi.waitFor(async () =>
+          expect((await fakeBrowser.storage.local.get("whatsNewSeen")).whatsNewSeen).toBeDefined(),
+        );
+        const before = await stored();
 
         await turn(false);
-        await vi.waitFor(() => expect(sections()).toBeNull());
         await turn(true);
-        await vi.waitFor(() => expect(sections()).not.toBeNull());
 
         expect(await stored()).toEqual(before);
+        expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).toBeNull();
       });
 
       it("veils the sections again on the way back on until the onboarding is dismissed", async () => {
@@ -1927,9 +1935,7 @@ describe("content script", () => {
         await open(SIDEBAR_PAGES[0]);
 
         await turn(false);
-        await vi.waitFor(() => expect(sections()).toBeNull());
         await turn(true);
-        await vi.waitFor(() => expect(sections()).not.toBeNull());
 
         expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).not.toBeNull();
         expect(await fakeBrowser.storage.sync.get("onboarded")).toEqual({});
@@ -1958,9 +1964,7 @@ describe("content script", () => {
           expect(await seen()).toBeUndefined();
 
           await turn(true);
-          await vi.waitFor(() =>
-            expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull(),
-          );
+          expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull();
         },
       );
     });
