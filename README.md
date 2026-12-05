@@ -223,6 +223,16 @@ gh-prism off on every GitHub page, and applies when a page next loads. If any Gi
 is open, flipping it offers to reload those tabs. Every other switch applies to every open
 GitHub tab at once, with no reload.
 
+<details>
+<summary>Screenshot: the settings view with its first switch, gh-prism on GitHub, turned on</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with one switch: gh-prism on GitHub, described as Turn it off to see GitHub's own pages, set to On.">
+</picture>
+
+</details>
+
 ## Install
 
 Install gh-prism from the
