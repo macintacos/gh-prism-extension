@@ -6,6 +6,24 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-05: The Conversation panel switch's wording
+
+- **Asked:** EXC-2440 asked for a setting that turns the Conversation panel off.
+- **Compared:** no alternatives. The drafted label and description were checked against
+  `README.md`, `brief.md`, and `patterns.md` § the settings view's switch, and kept.
+- **Won:** the label "Conversation panel", and the description "Read and reply to a pull
+  request's Conversation beside its diffs, from Files changed's toolbar or Shift+\\."
+- **Why:**
+  - **Label:** it is the name `README.md` and `brief.md` give the surface, and
+    `patterns.md` § settings view names a switch by its label, so it matches what the
+    reviewer sees on the page.
+  - **One sentence:** the description shows as one line under the label and is the
+    switch's accessible description, so it stays short.
+  - **"Conversation":** capitalised as GitHub's tab name, as the repository's `README.md`
+    writes it.
+  - **The key and the toolbar:** `brief.md` says to show the key a control takes, and
+    naming where the button lives tells a reader who turns the switch off what disappears.
+
 ## 2026-12-05: The settings view's switches, theme, and heading
 
 - **Asked:** EXC-2437 asked for a settings view in the toolbar icon's popup, with one

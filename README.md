@@ -55,8 +55,9 @@ Implementation, Tests, Docs & Comments, Config, and Generated / lockfiles.
 
 On a pull request, a file with code owners shows a shield when you hover or focus its row.
 Rest the pointer on the shield to see who owns the file, or click it for details. The
-shield button right after the Conversation button in the Files changed toolbar lists every
-changed file by its code owners, and marks the files no current reviewer owns.
+shield button at the left end of the Files changed toolbar lists every changed file by its
+code owners, and marks the files no current reviewer owns. It sits after the Conversation
+button when that button shows.
 
 - On the Conversation tab, the shield beside a team or person in the Reviewers list lists
   the changed files they own. The shield button at the right end of the Reviewers heading
@@ -127,7 +128,8 @@ The lines-changed count in the header splits into one count per section.
 
 On Files changed, the Conversation button at the left end of the toolbar, or
 <kbd>Shift</kbd>+<kbd>&#92;</kbd>, opens the pull request's Conversation tab in a panel on
-the left, so you can read and reply to it without leaving the diffs.
+the left, so you can read and reply to it without leaving the diffs. The Conversation
+panel switch in gh-prism's settings turns it off and removes both the button and the key.
 
 - Pin the panel to keep it open as a column beside the diffs, and drag its edge to resize
   it. Unpinned, it covers the page, and a click outside it or <kbd>Esc</kbd> closes it.
@@ -316,7 +318,7 @@ syncs these to your other computers:
 - Which side the sidebar is on.
 - Whether the header shows lines changed by section or GitHub's total.
 - Whether a commit's message shows as Markdown or plain text.
-- Whether the Conversation panel is pinned, and whether it's open.
+- Whether the Conversation panel is on, whether it's pinned, and whether it's open.
 - Whether you hid the commit message.
 - Whether Structural mode is on.
 - Whether diffs wrap long lines.

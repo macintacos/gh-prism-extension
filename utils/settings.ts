@@ -34,7 +34,15 @@ export function defineSwitch<const K extends string>(
 }
 
 /** Every setting, in the order the settings view shows them. */
-export const SETTINGS = [] as const satisfies readonly SwitchSetting[];
+export const SETTINGS = [
+  defineSwitch({
+    key: "conversationPanel",
+    default: true,
+    label: "Conversation panel",
+    description:
+      "Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\\.",
+  }),
+] as const satisfies readonly SwitchSetting[];
 
 /**
  * `saved` when it is on or off, else `setting`'s default: a value of another shape, such as one

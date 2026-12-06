@@ -18,6 +18,7 @@ export default defineConfig({
         /loading-view\.css/,
         /notice\.css/,
         /owner-section\.css/,
+        /ui\/pr-owners-toolbar\.css/,
       ],
     },
   },
