@@ -10,6 +10,7 @@ import {
   afterDebounce,
   filesIn,
   mountsVisit,
+  pendingOwnersOf,
   progressBar,
   sectionKeys,
   sheetsStyling,
@@ -510,7 +511,7 @@ describe("the diffs beside the sections", () => {
       history.replaceState(null, "", "#diff-0a08R2");
       remountWith(() => Promise.resolve(landedWith()), undefined, {
         owner: "octocat",
-        codeOwners: Promise.resolve(new Map()),
+        owners: pendingOwnersOf(Promise.resolve(new Map())),
       });
       await afterDebounce();
       window.dispatchEvent(new Event("keydown"));

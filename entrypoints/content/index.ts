@@ -3,9 +3,9 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { storage } from "wxt/utils/storage";
 import {
-  readCodeOwners,
+  type PendingOwnership,
   readOwnership,
-  readReviewersWithTeams,
+  readPendingOwnership,
   teamAvatarReader,
   teamMembersReader,
 } from "@/utils/github/code-owners";
@@ -108,17 +108,20 @@ const CACHED_DIFFS = 50;
  * section setting is off, on a pull request adds a button opening its Conversation in a panel
  * unless the Conversation panel setting is off, and, while the file sidebar setting is on, shows
  * the sidebar's sections, narrowed on a pull request to the `gh-prism-owner` owner's files when
- * set, orders the diffs to match, docks the sidebar on the saved side with a switch, adds a link
- * to report a miscategorized file, adds an "Only files owned by…" section to GitHub's filter menu,
- * and, after an update, opens the sidebar with that release's notes, and, for a new user, veils
- * the sidebar's sections with an introduction until they dismiss it. On a pull request's header
- * tabs, stands in for the diffstat unless the Lines changed by section setting is off, and on
- * Conversation lists a code owner's files from their Reviewers sidebar shield. On Conversation and
- * Files changed, lists them from the shield beside their comments. On a commit's page, shows its
- * message rendered as Markdown, above the diffs or in a column beside them, with a switch to its
- * plain text and a toolbar toggle that hides it. On a pull request's classic Files changed page,
- * explains why gh-prism is off there, and shields its review comment authors. While gh-prism is
- * turned off in its settings, none of this runs.
+ * set and the Code owners setting is on, orders the diffs to match, docks the sidebar on the saved
+ * side with a switch, adds a link to report a miscategorized file, adds an "Only files owned by…"
+ * section to GitHub's filter menu unless the Code owners setting is off, and, after an update,
+ * opens the sidebar with that release's notes, and, for a new user, veils the sidebar's sections
+ * with an introduction until they dismiss it. On a pull request's Files changed, adds a code owners
+ * button to its toolbar unless the Code owners setting is off. On a pull request's header tabs,
+ * stands in for the diffstat unless the Lines changed by section setting is off, and, unless the
+ * Code owners setting is off, on Conversation lists a code owner's files from their Reviewers
+ * sidebar shield, and on Conversation and Files changed from the shield beside their comments. On
+ * a commit's page, shows its message rendered as Markdown, above the diffs or in a column beside
+ * them, with a switch to its plain text and a toolbar toggle that hides it. On a pull request's
+ * classic Files changed page, explains why gh-prism is off there, and, unless the Code owners
+ * setting is off, shields its review comment authors. While gh-prism is turned off in its
+ * settings, none of this runs.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.
@@ -219,15 +222,22 @@ export default defineContentScript({
             ...diffstat,
             pr: route.diff.kind === "pr" && !route.commitFiltered ? prKeyOf(route.diff) : undefined,
           };
-          const codeOwners = readCodeOwners(route.diff, fetch, visit);
           const teamMembers = teamMembersReader(fetch, visit);
           const teamAvatar = teamAvatarReader(fetch, visit);
           const teamRoster = teamRosterReader(fetch, visit);
-          const prReviewers = readReviewersWithTeams(route.diff, codeOwners, {
-            fetchFn: fetch,
-            teamMembers,
-            signal: visit,
-          });
+          // Call only while code owners are on. Reads on the visit's first use, and again after
+          // each turn-on.
+          let ownership: PendingOwnership | undefined;
+          const ownershipFor = () => {
+            if (!ownership || ownership.until.aborted) {
+              ownership = readPendingOwnership(route.diff, {
+                fetchFn: fetch,
+                teamMembers,
+                signal: AbortSignal.any([visit, settings.codeOwners.whileOn]),
+              });
+            }
+            return ownership;
+          };
           const filter =
             route.diff.kind === "pr"
               ? {
@@ -239,14 +249,19 @@ export default defineContentScript({
           // Reads the visit's own promises and shares its cached team readers, so badging sends
           // no request per comment.
           if (route.diff.kind === "pr")
-            showReviewerFiles(document, visit, {
-              findAuthors: findFilesCommentAuthors,
-              read: async () => ({ codeOwners: await codeOwners, prReviewers: await prReviewers }),
-              teamMembers,
-              teamAvatar,
-              teamRoster,
-              filter,
-            });
+            mountWhileOn(settings.codeOwners, visit, (whileOn) =>
+              showReviewerFiles(document, whileOn, {
+                findAuthors: findFilesCommentAuthors,
+                read: async () => {
+                  const { codeOwners, prReviewers } = ownershipFor();
+                  return { codeOwners: await codeOwners, prReviewers: await prReviewers };
+                },
+                teamMembers,
+                teamAvatar,
+                teamRoster,
+                filter,
+              }),
+            );
           // Route data is fresh only until GitHub's first navigation.
           const viewed = visitViewed(fullLoad ? readViewedSeed(document, route.diff) : undefined);
           const collapseMarked = new Set<string>();
@@ -308,12 +323,15 @@ export default defineContentScript({
           };
           return (page, signal) => {
             const owner = route.diff.kind === "pr" ? ownerOf(location.search) : undefined;
-            const { startStructural, showSidebar } = showVisit(page, signal, {
+            const { startStructural, showSidebar, showOwners } = showVisit(page, signal, {
               intent,
               diffstat: visitDiffstat,
               viewed,
-              codeOwners,
-              prReviewers,
+              // Only while the sidebar and code owners both show does the first landing wait for
+              // the owner filter. The same object reaches `showOwners`, so that call keeps the
+              // hold.
+              owners:
+                settings.fileSidebar.on && settings.codeOwners.on ? ownershipFor() : undefined,
               teamMembers,
               teamAvatar,
               teamRoster,
@@ -324,7 +342,6 @@ export default defineContentScript({
             });
             mountWhileOn(settings.fileSidebar, signal, (sidebarSignal) => {
               showReportLink(page, sidebarSignal, reportOptions);
-              showOwnerSection(page, sidebarSignal, { codeOwners, prReviewers, navigate });
               showSidebar(
                 sidebarSignal,
                 // Not calling whatsNewForPage leaves its first showing for a later mount: after
@@ -333,6 +350,13 @@ export default defineContentScript({
                   ? { whatsNew: whatsNewForPage?.() }
                   : { onboarding: { choice: onboarding, save: saveOnboarded } },
               );
+              mountWhileOn(settings.codeOwners, sidebarSignal, (ownersSignal) => {
+                const ownership = ownershipFor();
+                const { codeOwners, prReviewers } = ownership;
+                showOwnerSection(page, ownersSignal, { codeOwners, prReviewers, navigate });
+                // After `showSidebar`: ignored before a sidebar group shows.
+                showOwners(ownersSignal, ownership);
+              });
             });
             showDiffViewControl(page, signal, {
               choice: pageStructural(structural, () => {
@@ -389,14 +413,17 @@ export default defineContentScript({
                 followRightPanel(document, panel.refit, { signal: whileOn });
               });
             if (prOwnersGuard)
-              showPrOwnersButton(page, signal, {
-                codeOwners,
-                prReviewers,
-                guard: prOwnersGuard,
-                teamMembers,
-                teamAvatar,
-                teamRoster,
-                filter,
+              mountWhileOn(settings.codeOwners, signal, (ownersSignal) => {
+                const { codeOwners, prReviewers } = ownershipFor();
+                showPrOwnersButton(page, ownersSignal, {
+                  codeOwners,
+                  prReviewers,
+                  guard: prOwnersGuard,
+                  teamMembers,
+                  teamAvatar,
+                  teamRoster,
+                  filter,
+                });
               });
           };
         },
@@ -411,25 +438,27 @@ export default defineContentScript({
         const intent = shareIntent((onProgress) =>
           intentFor({ diff: pr, commitFiltered: false }, visit, sources, onProgress),
         );
-        const teamMembers = teamMembersReader(fetch, visit);
         // Shields Reviewers rows and Conversation comment authors, and adds a code owners button
         // beside each Reviewers heading. Rides the header visit, so it runs only where
         // findHeaderPage finds the counter's slot.
-        showReviewerFiles(document, visit, {
-          read: () => readOwnership(pr, { fetchFn: fetch, teamMembers, signal: visit }),
-          teamMembers,
-          teamAvatar: teamAvatarReader(fetch, visit),
-          teamRoster: teamRosterReader(fetch, visit),
-          findAuthors: findCommentAuthors,
-          filter: {
-            linkOf: (token) =>
-              ownerFilterLink(
-                `${location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/files`,
-                undefined,
-                token,
-              ),
-            navigate,
-          },
+        mountWhileOn(settings.codeOwners, visit, (whileOn) => {
+          const teamMembers = teamMembersReader(fetch, whileOn);
+          showReviewerFiles(document, whileOn, {
+            read: () => readOwnership(pr, { fetchFn: fetch, teamMembers, signal: whileOn }),
+            teamMembers,
+            teamAvatar: teamAvatarReader(fetch, whileOn),
+            teamRoster: teamRosterReader(fetch, whileOn),
+            findAuthors: findCommentAuthors,
+            filter: {
+              linkOf: (token) =>
+                ownerFilterLink(
+                  `${location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/files`,
+                  undefined,
+                  token,
+                ),
+              navigate,
+            },
+          });
         });
         const visitDiffstat = { ...diffstat, pr: prKeyOf(pr) };
         return (page, signal) => showHeaderTab(page, signal, { intent, diffstat: visitDiffstat });
@@ -439,15 +468,17 @@ export default defineContentScript({
     watchClassicPages(
       window,
       (route, visit) => {
-        const teamMembers = teamMembersReader(fetch, visit);
         // No filter: the classic page ignores gh-prism-owner, so the action would reload it
         // unfiltered.
-        showReviewerFiles(document, visit, {
-          findAuthors: findFilesCommentAuthors,
-          read: () => readOwnership(route.diff, { fetchFn: fetch, teamMembers, signal: visit }),
-          teamMembers,
-          teamAvatar: teamAvatarReader(fetch, visit),
-          teamRoster: teamRosterReader(fetch, visit),
+        mountWhileOn(settings.codeOwners, visit, (whileOn) => {
+          const teamMembers = teamMembersReader(fetch, whileOn);
+          showReviewerFiles(document, whileOn, {
+            findAuthors: findFilesCommentAuthors,
+            read: () => readOwnership(route.diff, { fetchFn: fetch, teamMembers, signal: whileOn }),
+            teamMembers,
+            teamAvatar: teamAvatarReader(fetch, whileOn),
+            teamRoster: teamRosterReader(fetch, whileOn),
+          });
         });
         return (page, signal) =>
           showClassicNotice(page, signal, { choice: notice, save: saveDismissed });

@@ -6,6 +6,7 @@ import { findFilesPage } from "../../entrypoints/content/files-page";
 import type { DiffstatOptions } from "../../entrypoints/content/header/diffstat-view";
 import type { LiveSetting } from "../../entrypoints/content/live-settings";
 import { type SidebarOptions, showVisit } from "../../entrypoints/content/visit/land";
+import type { PendingOwnership, PrCodeOwners, PrReviewer } from "../../utils/github/code-owners";
 import type { IntentResult, PendingIntent } from "../../utils/intent/read";
 import { byId, loadFixture } from "./files-page";
 import { landedWith } from "./intent";
@@ -64,6 +65,13 @@ export function addNativeFile(path: string, after: string): void {
  */
 export const afterDebounce = () => vi.advanceTimersByTimeAsync(100);
 
+/** Code owners and PR reviewers read as given, until `until` aborts. */
+export const pendingOwnersOf = (
+  codeOwners: Promise<PrCodeOwners | undefined>,
+  prReviewers: Promise<readonly PrReviewer[] | undefined> = Promise.resolve(undefined),
+  until: AbortSignal = new AbortController().signal,
+): PendingOwnership => ({ codeOwners, prReviewers, until });
+
 /** Mounts a landed visit on the loaded fixture before each test, and aborts it after. */
 export function mountsVisit() {
   let controller = new AbortController();
@@ -73,9 +81,9 @@ export function mountsVisit() {
 
   /**
    * Replaces the mounted visit with one that waits on `intent`, in a tab whose header counter
-   * holds `diffstat`'s choice and saves through it, narrowed to `owner` by `codeOwners` and
-   * `prReviewers` if given, reading teams' members through `teamMembers`, offering `filter`'s
-   * actions in its dialogs.
+   * holds `diffstat`'s choice and saves through it, showing `owners` and narrowed by them to
+   * `owner` if given, reading teams' members through `teamMembers`, offering `filter`'s actions in
+   * its dialogs.
    */
   const remountWith = (
     intent: PendingIntent = () => landedWith(),
@@ -86,13 +94,12 @@ export function mountsVisit() {
     },
     {
       owner,
-      codeOwners,
-      prReviewers,
+      owners,
       teamMembers = async () => undefined,
       filter,
       structural,
       onboarding,
-    }: Pick<VisitOptions, "owner" | "codeOwners" | "prReviewers" | "filter" | "structural"> &
+    }: Pick<VisitOptions, "owner" | "owners" | "filter" | "structural"> &
       Pick<SidebarOptions, "onboarding"> &
       Partial<Pick<VisitOptions, "teamMembers">> = {},
   ): ((mode: StructuralMode) => void) => {
@@ -105,22 +112,22 @@ export function mountsVisit() {
       controller = new AbortController();
       const page = findFilesPage(document);
       if (!page) throw new Error("fixture lacks the Files changed markup");
-      let showSidebar: (until: AbortSignal, options?: SidebarOptions) => void;
-      ({ startStructural, showSidebar } = showVisit(page, controller.signal, {
+      const visited = showVisit(page, controller.signal, {
         intent,
         diffstat,
         viewed,
         owner,
-        codeOwners,
-        prReviewers,
+        owners,
         teamMembers,
         teamAvatar: async () => undefined,
         teamRoster: async () => undefined,
         filter,
         structural,
         landHash,
-      }));
-      showSidebar(controller.signal, { onboarding });
+      });
+      startStructural = visited.startStructural;
+      visited.showSidebar(controller.signal, { onboarding });
+      if (owners) visited.showOwners(controller.signal, owners);
     };
     render();
     return (mode) => startStructural(mode);

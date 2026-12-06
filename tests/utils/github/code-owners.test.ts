@@ -10,6 +10,7 @@ import {
   type PrCodeOwners,
   type PrReviewer,
   readCodeOwners,
+  readPendingOwnership,
   readPrReviewers,
   readTeamAvatar,
   readTeamMembers,
@@ -428,6 +429,35 @@ describe("readPrReviewers", () => {
       teams: ["@nodejs/crypto", "@nodejs/security-wg"],
       codeOwner: true,
     });
+  });
+});
+
+describe("readPendingOwnership", () => {
+  const readWith = (fetchFn: typeof fetch, signal: AbortSignal) =>
+    readPendingOwnership(sandbox, { fetchFn, teamMembers: vi.fn(), signal });
+
+  it("ends with the reads' signal", () => {
+    const controller = new AbortController();
+
+    const { until } = readWith(sandboxFetch(), controller.signal);
+    controller.abort();
+
+    expect(until.aborted).toBe(true);
+  });
+
+  it("reads both on the reads' signal, landing nothing once it aborts", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const controller = new AbortController();
+    controller.abort();
+    const fetchFn = vi.fn((_: RequestInfo | URL, init?: RequestInit) =>
+      init?.signal?.aborted ? Promise.reject(init.signal.reason) : sandboxFetch()(_, init),
+    );
+
+    const { codeOwners, prReviewers } = readWith(fetchFn, controller.signal);
+
+    expect(await codeOwners).toBeUndefined();
+    expect(await prReviewers).toBeUndefined();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });
 

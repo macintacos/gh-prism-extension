@@ -23,6 +23,7 @@ import {
 } from "../../../entrypoints/content/visit/land";
 import {
   codeOwnerOf,
+  type PendingOwnership,
   type PrCodeOwners,
   type PrReviewer,
   type TeamMembersOf,
@@ -57,6 +58,7 @@ import {
   alwaysOn,
   filesIn,
   mountsVisit,
+  pendingOwnersOf,
   progressBar,
   sectionKeys,
   view,
@@ -121,6 +123,44 @@ const mount = (
 
 const listed = () =>
   received.at(-1)?.flatMap(({ entries }) => entries.map(({ file }) => file.path));
+
+/** Every file the sidebar's sections list. */
+const allListed = () => sectionKeys().flatMap((key) => (key ? filesIn(key) : []));
+
+/**
+ * A visit waiting on `intent`, narrowed by `owners` to `owner` if given, whose sidebar stays
+ * unshown.
+ */
+const visitWith = (
+  intent: PendingIntent,
+  {
+    owner,
+    owners,
+    landHash = () => {},
+  }: { owner?: string; owners?: PendingOwnership; landHash?: () => void } = {},
+) =>
+  showVisit(page, controller.signal, {
+    intent,
+    diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
+    viewed: visitViewed(undefined),
+    teamMembers: async () => undefined,
+    teamAvatar: async () => undefined,
+    teamRoster: async () => undefined,
+    owner,
+    owners,
+    landHash,
+  });
+
+/** Mounts every diff before each test, and aborts the visit and `sidebar()`'s signal after. */
+function mountsDiffsUntil(sidebar: () => AbortController | undefined) {
+  beforeEach(mountEveryDiff);
+
+  afterEach(() => {
+    sidebar()?.abort();
+    controller.abort();
+    vi.runAllTimers();
+  });
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -461,7 +501,6 @@ describe("structural mode on a visit", () => {
 
 describe("a visit narrowed to an owner", () => {
   const { remountWith } = mountsVisit();
-  const allListed = () => sectionKeys().flatMap((key) => (key ? filesIn(key) : []));
   const ownedBy = (paths: Record<string, string>): PrCodeOwners =>
     new Map(
       Object.entries(paths).map(([path, token]) => [
@@ -475,7 +514,8 @@ describe("a visit narrowed to an owner", () => {
     owner = "@octocat",
     teamMembers?: TeamMembersOf,
   ) => {
-    remountWith(() => result, undefined, { owner, codeOwners, prReviewers, teamMembers });
+    const owners = codeOwners && pendingOwnersOf(codeOwners, prReviewers);
+    remountWith(() => result, undefined, { owner, owners, teamMembers });
     await afterDebounce();
     return allListed();
   };
@@ -594,8 +634,161 @@ describe("a visit narrowed to an owner", () => {
     );
   });
 
+  it("lists every file, asking no team's members, once the reads have stopped", async () => {
+    const teamMembers = vi.fn<TeamMembersOf>(async () => undefined);
+    const stopped = new AbortController();
+    stopped.abort();
+    remountWith(() => result, undefined, {
+      owner: "@octocat",
+      owners: pendingOwnersOf(
+        Promise.resolve(ownedBy({ "src/lib.rs": "@o/frontend" })),
+        Promise.resolve([]),
+        stopped.signal,
+      ),
+      teamMembers,
+    });
+    await afterDebounce();
+
+    expect(teamMembers).not.toHaveBeenCalled();
+    expect(allListed()).toHaveLength(readChangedFiles(document.body).length);
+  });
+
   it("lists every file when no code owners are read", async () => {
     expect(await narrowed()).toHaveLength(readChangedFiles(document.body).length);
+  });
+});
+
+describe("an owner filter that stops and starts showing", () => {
+  const every = () =>
+    readChangedFiles(document.body)
+      .map(({ path }) => path)
+      .toSorted();
+  const libOwned = (): PendingOwnership =>
+    pendingOwnersOf(
+      Promise.resolve(
+        new Map([
+          ["src/lib.rs", { owners: [codeOwnerOf("@octocat")], ownedByViewer: false }],
+          ["src/engine.rs", { owners: [codeOwnerOf("@hubot")], ownedByViewer: false }],
+        ]),
+      ),
+      Promise.resolve([]),
+    );
+  const hiddenEntries = () => document.querySelectorAll("[data-gh-prism-hidden]");
+  const hideRules = () =>
+    [...document.querySelectorAll("style")].filter((style) =>
+      style.textContent?.includes("[data-path-digest="),
+    );
+  const shieldRules = () =>
+    [...document.querySelectorAll<HTMLElement>(".gh-prism-tree")].flatMap((host) =>
+      [...(host.shadowRoot?.querySelectorAll("style") ?? [])].filter((style) =>
+        style.textContent?.includes("[data-item-shield="),
+      ),
+    );
+  let sidebar: AbortController;
+
+  const visit = (intent: PendingIntent, owners?: PendingOwnership) => {
+    const mounted = visitWith(intent, { owner: "@octocat", owners });
+    sidebar = new AbortController();
+    mounted.showSidebar(sidebar.signal);
+    return mounted;
+  };
+  /** A landed page showing `src/lib.rs`'s owner's filter until `shown` aborts. */
+  const showingLibOwned = async () => {
+    const owners = libOwned();
+    const { showOwners } = visit(() => result, owners);
+    const shown = new AbortController();
+    showOwners(shown.signal, owners);
+    await afterDebounce();
+    return { owners, showOwners, shown };
+  };
+
+  mountsDiffsUntil(() => sidebar);
+
+  it("lists every file at once, with no hold, when the page isn't narrowed with its owner's reads", async () => {
+    visit(() => result);
+    await Promise.resolve();
+
+    expect(allListed().toSorted()).toEqual(every());
+  });
+
+  it("lists every file again at once once the filter stops showing, unhiding the diffs it hid", async () => {
+    const { shown } = await showingLibOwned();
+    expect(allListed()).toEqual(["src/lib.rs"]);
+    expect(hiddenEntries().length).toBeGreaterThan(0);
+    expect(hideRules()).not.toEqual([]);
+
+    shown.abort();
+
+    expect(allListed().toSorted()).toEqual(every());
+    expect(hiddenEntries()).toHaveLength(0);
+    expect(hideRules()).toEqual([]);
+  });
+
+  it("narrows a landed page to its owner once the filter shows again, without going pending", async () => {
+    const { owners, showOwners, shown } = await showingLibOwned();
+    shown.abort();
+
+    showOwners(new AbortController().signal, owners);
+    expect(progressBar()).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
+    expect(progressBar()).toBeNull();
+  });
+
+  it("drops the sidebar's code owner shields when they stop showing", async () => {
+    const { shown } = await showingLibOwned();
+    expect(shieldRules()).not.toEqual([]);
+
+    shown.abort();
+    await afterDebounce();
+
+    expect(shieldRules()).toEqual([]);
+  });
+
+  it("lists every file, with no 10 s wait, when the filter stops showing while intent is pending", async () => {
+    const pending = pendingIntent();
+    const neverRead = new Promise<never>(() => {});
+    const owners = pendingOwnersOf(neverRead, neverRead);
+    const { showOwners } = visit(pending.intent, owners);
+    const shown = new AbortController();
+    showOwners(shown.signal, owners);
+
+    shown.abort();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed().toSorted()).toEqual(every());
+  });
+
+  it("keeps the filter a later showing set when the first landing settles", async () => {
+    const pending = pendingIntent();
+    const first = pendingOwnersOf(new Promise<never>(() => {}));
+    const { showOwners } = visit(pending.intent, first);
+
+    const later = libOwned();
+    showOwners(new AbortController().signal, later);
+    await afterDebounce();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
+  });
+
+  it("keeps its owner's filter when it stops and starts showing again before intent lands", async () => {
+    const pending = pendingIntent();
+    const owners = libOwned();
+    const { showOwners } = visit(pending.intent, owners);
+    const first = new AbortController();
+    showOwners(first.signal, owners);
+
+    first.abort();
+    showOwners(new AbortController().signal, owners);
+    await afterDebounce();
+    pending.resolve(result);
+    await afterDebounce();
+
+    expect(allListed()).toEqual(["src/lib.rs"]);
   });
 });
 
@@ -611,28 +804,14 @@ describe("a visit's sidebar shown on its own signal", () => {
 
   const visit = (intent: PendingIntent) => {
     landHash = vi.fn<() => void>();
-    return showVisit(page, controller.signal, {
-      intent,
-      diffstat: { choice: { view: "breakout" }, save: () => {}, setting: alwaysOn },
-      viewed: visitViewed(undefined),
-      teamMembers: async () => undefined,
-      teamAvatar: async () => undefined,
-      teamRoster: async () => undefined,
-      landHash,
-    });
+    return visitWith(intent, { landHash });
   };
   const show = ({ showSidebar }: ReturnType<typeof visit>) => {
     sidebar = new AbortController();
     showSidebar(sidebar.signal);
   };
 
-  beforeEach(mountEveryDiff);
-
-  afterEach(() => {
-    sidebar?.abort();
-    controller.abort();
-    vi.runAllTimers();
-  });
+  mountsDiffsUntil(() => sidebar);
 
   it("lists the sections and orders the diffs at once when shown after intent lands", async () => {
     const mounted = visit(() => landing);
