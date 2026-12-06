@@ -17,6 +17,7 @@ import {
   findFilesToolbar,
   findLayoutGear,
 } from "../../entrypoints/content/files-page";
+import { followSettings, mountWhileOn } from "../../entrypoints/content/live-settings";
 import { showOwnerSection } from "../../entrypoints/content/sidebar/owner-section";
 import { dockSidebar, type Side } from "../../entrypoints/content/sidebar/side";
 import { showHeaderTab, showVisit } from "../../entrypoints/content/visit/land";
@@ -35,6 +36,7 @@ import {
   onboarded,
   whatsNewSeen,
 } from "../../utils/prefs";
+import { defineSwitch, SETTINGS } from "../../utils/settings";
 import commitToolbar from "../fixtures/commit-page-toolbar.html?raw";
 import { routedFetch } from "../fixtures/fetch";
 import {
@@ -103,6 +105,11 @@ vi.mock(import("../../entrypoints/content/sidebar/side"), async (importOriginal)
   ...(await importOriginal()),
   dockSidebar: vi.fn(),
 }));
+
+vi.mock(import("../../entrypoints/content/live-settings"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, followSettings: vi.fn(actual.followSettings) };
+});
 
 vi.mock(import("../../entrypoints/content/conversation/panel"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -1589,5 +1596,77 @@ describe("content script", () => {
     expect(requestIdleCallback.mock.calls.filter(([scheduled]) => scheduled === task)).toEqual([
       [task, { timeout: 1000 }],
     ]);
+  });
+
+  describe("settings", () => {
+    it("follows every setting until the content script ends", async () => {
+      await run();
+
+      expect(followSettings).toHaveBeenCalledWith(SETTINGS, controller.signal);
+    });
+
+    it("draws no page before the settings read settles", async () => {
+      vi.mocked(followSettings).mockReturnValueOnce(new Promise(() => {}));
+
+      void run();
+      await afterMutations();
+
+      expect(showVisit).not.toHaveBeenCalled();
+      expect(dockSidebar).not.toHaveBeenCalled();
+    });
+
+    it("turns a stand-in setting's feature off and on without disturbing the rest of the page", async () => {
+      const page = findFilesPage(document);
+      const row = page && findFilesToolbar(page);
+      if (!page || !row) throw new Error("fixture has no toolbar");
+      row.outerHTML = prToolbar;
+      installLayoutMenu({
+        menu: prLayoutMenu,
+        tables: { unified: prRename, split: prSplit },
+        signal: controller.signal,
+      });
+      await useRealShowVisit();
+      await run();
+      await afterMutations();
+
+      const standIn = defineSwitch({ key: "standIn", default: true, label: "Stand-in" });
+      const live = await followSettings([standIn], controller.signal);
+      mountWhileOn(live.standIn, controller.signal, (signal) => {
+        const node = document.body.appendChild(document.createElement("div"));
+        node.id = "stand-in";
+        signal.addEventListener("abort", () => node.remove(), { once: true });
+      });
+
+      findLayoutGear(page)?.click();
+      await afterMutations();
+      const item = byId("gh-prism-wrap-lines");
+      item.focus();
+      expect(document.activeElement).toBe(item);
+
+      document.documentElement.scrollTop = 300;
+      expect(document.documentElement.scrollTop).toBe(300);
+
+      const mounted = () => [...document.querySelectorAll("[class*='gh-prism'], [id^='gh-prism']")];
+      const before = mounted();
+      expect(before.length).toBeGreaterThan(0);
+      const expectUndisturbed = () => {
+        const after = mounted();
+        expect(after).toHaveLength(before.length);
+        after.forEach((node, i) => {
+          expect(node).toBe(before[i]);
+        });
+        expect(document.activeElement).toBe(item);
+        expect(document.getElementById("gh-prism-wrap-lines")).not.toBeNull();
+        expect(document.documentElement.scrollTop).toBe(300);
+      };
+
+      await fakeBrowser.storage.sync.set({ standIn: false });
+      await vi.waitFor(() => expect(document.getElementById("stand-in")).toBeNull());
+      expectUndisturbed();
+
+      await fakeBrowser.storage.sync.set({ standIn: true });
+      await vi.waitFor(() => expect(document.querySelectorAll("#stand-in")).toHaveLength(1));
+      expectUndisturbed();
+    });
   });
 });

@@ -264,6 +264,13 @@ sidebar, drawer
 **Pinned**: The Conversation panel's mode as the page's leftmost column, pushing the rest
 of the page over instead of covering it. _Avoid_: docked, which is the sidebar's term
 
+**Setting**: An on/off switch in gh-prism's settings view, such as one that turns a whole
+feature off. A feature that follows a setting mounts and unmounts on open pages as it
+changes. _Avoid_: option, preference
+
+**Preference**: A choice the reviewer makes on the page itself, which gh-prism remembers,
+such as the sidebar's side or Wrap lines. _Avoid_: setting
+
 ## Flagged ambiguities
 
 - "PR" also covers single commits wherever commit pages are supported, including names in
@@ -285,3 +292,5 @@ of the page over instead of covering it. _Avoid_: docked, which is the sidebar's
 - "Side" is the edge the sidebar docks on. A diff's two versions of a file are its old
   side and new side; never call either one "side" alone.
 - The Docs & Comments section's key is `docs`. They are the same section.
+- "Diff settings" is GitHub's gear menu, where gh-prism's preferences such as Wrap lines
+  sit; a setting is only a switch in gh-prism's settings view.
