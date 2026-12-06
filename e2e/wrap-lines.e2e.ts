@@ -205,20 +205,39 @@ const geometry = (page: Page) =>
 
 type Geometry = Awaited<ReturnType<typeof geometry>>;
 
-/** The first table's width, its box's, and each side's code column width, from a split row. */
+/** The first table's width, its box's inner width, and each side's code cell width, from a split
+    row. */
 const columnWidths = (page: Page) =>
-  page.locator("table[data-diff-anchor]").evaluate((table) => {
-    const width = (node: Element) => Math.round(node.getBoundingClientRect().width * 100) / 100;
-    const row = [...table.querySelectorAll("tr")].find(({ cells }) => cells.length === 4);
+  page.evaluate(() => {
+    const table = document.querySelector("table[data-diff-anchor]");
+    const row = [...(table?.querySelectorAll<HTMLTableRowElement>("tbody tr") ?? [])].find(
+      ({ cells }) => cells.length === 4,
+    );
     const [, oldCode, , newCode] = row ? [...row.cells] : [];
-    if (!oldCode || !newCode || !table.parentElement) throw new Error("no split row");
+    if (!table?.parentElement || !oldCode || !newCode) throw new Error("no split table");
     return {
-      table: width(table),
+      table: table.getBoundingClientRect().width,
       box: table.parentElement.clientWidth,
-      old: width(oldCode),
-      new: width(newCode),
+      old: oldCode.getBoundingClientRect().width,
+      new: newCode.getBoundingClientRect().width,
     };
   });
+
+// Refined GitHub's no-unnecessary-split-diff-view rules, verbatim but flattened (26.11.6,
+// `assets/refined-github.css`).
+const REFINED_GITHUB_NO_SPLIT_DIFF = `
+.rgh-no-split-diff { table-layout: auto !important; }
+.rgh-no-split-diff.rgh-only-additions { --rgh-left-side-d: none; --rgh-right-side-w: 100%; }
+.rgh-no-split-diff.rgh-only-deletions { --rgh-right-side-d: none; --rgh-left-side-w: 100%; }
+.rgh-no-split-diff .diff-line-number { min-width: 40px; }
+.rgh-no-split-diff .diff-line-row > td:nth-child(2) {
+  display: var(--rgh-left-side-d, table-cell) !important;
+  width: var(--rgh-left-side-w, auto) !important;
+}
+.rgh-no-split-diff .diff-line-row > td:nth-child(4) {
+  display: var(--rgh-right-side-d, table-cell) !important;
+  width: var(--rgh-right-side-w, auto) !important;
+}`;
 
 /** Each side's text in `moved` sits left of `rest` by the scroll, clamped to that side's reach. */
 function expectTextShifted(rest: Geometry, moved: Geometry) {
@@ -238,6 +257,22 @@ const inners = (page: Page, selector: string) =>
       transform: getComputedStyle(node).transform,
     })),
   );
+
+test("an unwrapped one-sided commit file keeps both split sides under Refined GitHub's side hiding", async ({
+  bundle,
+  page,
+}) => {
+  await mountHarness(page, bundle, readFixture("commit-page-diff-split.html"));
+  await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
+  await page
+    .locator("table[data-diff-anchor]")
+    .evaluate((table) => table.classList.add("rgh-no-split-diff", "rgh-only-additions"));
+
+  await page.evaluate(() => window.unwrapDiffs());
+
+  const columns = await columnWidths(page);
+  expect(toHundredths(columns.old)).toBe(toHundredths(columns.new));
+});
 
 test("on a commit's unified view, every line shifts by the same scroll once it passes the deletions' reach", async ({
   bundle,
@@ -569,8 +604,8 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       page,
     }) => {
       await mountHarness(page, bundle, tables.split);
-      // Refined GitHub's no-unnecessary-split-diff-view sets this on every data-cell split table.
-      await page.addStyleTag({ content: ".rgh-no-split-diff { table-layout: auto !important; }" });
+      // Refined GitHub marks every data-cell split table so; here it stands for any auto layout.
+      await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
       await page
         .locator("table[data-diff-anchor]")
         .evaluate((table) => table.classList.add("rgh-no-split-diff"));
@@ -581,8 +616,8 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       for (const width of [700, 1000]) {
         await page.setViewportSize({ width, height: 720 });
         const columns = await columnWidths(page);
-        expect(columns.table).toBe(columns.box);
-        expect(columns.old).toBe(columns.new);
+        expect(toHundredths(columns.table)).toBe(toHundredths(columns.box));
+        expect(toHundredths(columns.old)).toBe(toHundredths(columns.new));
       }
     });
 
