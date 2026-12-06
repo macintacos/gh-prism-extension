@@ -270,8 +270,8 @@ test("an unwrapped one-sided commit file keeps both split sides under Refined Gi
 
   await page.evaluate(() => window.unwrapDiffs());
 
-  const columns = await columnWidths(page);
-  expect(toHundredths(columns.old)).toBe(toHundredths(columns.new));
+  const widths = await columnWidths(page);
+  expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
 });
 
 test("on a commit's unified view, every line shifts by the same scroll once it passes the deletions' reach", async ({
@@ -615,9 +615,9 @@ for (const [markup, tables] of Object.entries(MARKUPS))
 
       for (const width of [700, 1000]) {
         await page.setViewportSize({ width, height: 720 });
-        const columns = await columnWidths(page);
-        expect(toHundredths(columns.table)).toBe(toHundredths(columns.box));
-        expect(toHundredths(columns.old)).toBe(toHundredths(columns.new));
+        const widths = await columnWidths(page);
+        expect(toHundredths(widths.table)).toBe(toHundredths(widths.box));
+        expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
       }
     });
 
