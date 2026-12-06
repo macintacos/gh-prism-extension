@@ -66,7 +66,8 @@ test("the settings view keeps its header and footer in view while the switches s
   await page.goto(await popupUrlOf(context));
   const bottomOf = (box: { y: number; height: number }): number =>
     Math.round((box.y + box.height) * 100) / 100;
-  // Read before the scroll: an unpinned footer sits below the fold here, but at the bottom edge once scrolled to the end.
+  // Read before the scroll: an unpinned footer sits below the fold here, but at the bottom edge
+  // once scrolled to the end.
   const footer = await page.locator("footer").boundingBox();
   expect(footer).not.toBeNull();
   expect(footer && bottomOf(footer)).toBe(POPUP_MAX_HEIGHT);
