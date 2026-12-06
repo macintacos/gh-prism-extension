@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type BrowserContext, test as base, expect } from "@playwright/test";
+import { type BrowserContext, test as base, expect, type Page } from "@playwright/test";
 import type { WxtBrowser } from "wxt/browser";
 import { launchExtension } from "./harness";
 
@@ -83,4 +83,48 @@ test("the file sidebar switch hides and shows gh-prism's sidebar on an open File
   await expect(toggle).toBeChecked();
   await expect(sections).toBeVisible();
   await expect(tree).toBeHidden();
+});
+
+/**
+ * Flips the "gh-prism on GitHub" switch in the settings view and accepts its reload offer,
+ * resolving once `pr` reloads.
+ */
+async function flipAndReload(popup: Page, pr: Page) {
+  await popup.getByRole("switch", { name: "gh-prism on GitHub" }).click();
+  const reloaded = pr.waitForEvent("load");
+  await popup.getByRole("button", { name: "Reload GitHub tabs" }).click();
+  await reloaded;
+}
+
+test("turning gh-prism off in the settings view leaves a reloaded pull request without gh-prism, and turning it back on brings it back", async ({
+  browserName,
+  context,
+  page: pr,
+}) => {
+  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+
+  await context.route("https://github.com/**", (route) => route.fulfill({ status: 404 }));
+  await context.route(PR_URL, (route) =>
+    route.fulfill({ contentType: "text/html", body: PR_BODY }),
+  );
+  const sections = pr.locator(".gh-prism-sections");
+  await pr.goto(PR_URL);
+  await expect(sections).toBeVisible();
+  const popup = await context.newPage();
+  await popup.goto(await popupUrlOf(context));
+
+  await flipAndReload(popup, pr);
+  // No event marks gh-prism's absence; on a routed page its head sheets mount well within a second.
+  await pr.waitForTimeout(1_000);
+  await expect(pr.locator("[class*='gh-prism'], [id^='gh-prism']")).toHaveCount(0);
+  expect(
+    await pr.evaluate(() =>
+      [...document.querySelectorAll("style")].some((style) =>
+        style.textContent?.includes("gh-prism"),
+      ),
+    ),
+  ).toBe(false);
+
+  await flipAndReload(popup, pr);
+  await expect(sections).toBeVisible();
 });

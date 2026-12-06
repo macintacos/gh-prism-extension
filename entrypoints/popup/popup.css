@@ -26,12 +26,6 @@ body {
   bottom: auto;
 }
 
-.gh-prism-switch:focus-visible .gh-prism-switch-track {
-  outline: var(--focus-outline);
-  outline-color: var(--focus-outlineColor);
-  outline-offset: 2px;
-}
-
 /* Primer's small ToggleSwitch. Its own rest edges fall short of 3:1, so off takes the neutral
    emphasis border. */
 .gh-prism-switch-track {
@@ -45,6 +39,12 @@ body {
   transition:
     background-color 150ms ease-out,
     border-color 150ms ease-out;
+}
+
+.gh-prism-switch:focus-visible .gh-prism-switch-track {
+  outline: var(--focus-outline);
+  outline-color: var(--focus-outlineColor);
+  outline-offset: 2px;
 }
 
 .gh-prism-switch-knob {
@@ -66,6 +66,27 @@ body {
   border-color: var(--controlKnob-borderColor-checked);
   background-color: var(--controlKnob-bgColor-checked);
   transform: translateX(16px); /* track width − track height */
+}
+
+/* Disabled while gh-prism is off: Primer's disabled ToggleSwitch, still showing its saved value. */
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]),
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p,
+.gh-prism-switch[aria-disabled="true"] {
+  color: var(--fgColor-disabled);
+}
+
+.gh-prism-switch[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.gh-prism-switch[aria-disabled="true"][aria-checked] .gh-prism-switch-track {
+  border-color: var(--controlTrack-borderColor-disabled);
+  background-color: var(--controlTrack-bgColor-disabled);
+}
+
+.gh-prism-switch[aria-disabled="true"][aria-checked] .gh-prism-switch-knob {
+  border-color: var(--controlKnob-borderColor-disabled);
+  background-color: var(--controlKnob-bgColor-disabled);
 }
 
 ::selection {

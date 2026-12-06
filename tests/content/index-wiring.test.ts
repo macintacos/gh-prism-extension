@@ -1970,3 +1970,57 @@ describe("content script", () => {
     });
   });
 });
+
+describe("while gh-prism is turned off", () => {
+  beforeEach(async () => {
+    await fakeBrowser.storage.sync.set({ enabled: false });
+  });
+
+  it.each([
+    ...FILES_PAGES,
+    { page: "a header tab", path: "/o/r/pull/3", load: () => loadHeaderFixture() },
+    { page: "the classic page", path: "/o/r/pull/1/files", load: () => loadClassicFixture("") },
+  ])("draws, binds, observes, and listens to nothing on $page", async ({ path, load }) => {
+    history.replaceState(null, "", path);
+    load();
+    const styles = document.querySelectorAll("style").length;
+    const spies = [
+      vi.spyOn(document, "addEventListener"),
+      vi.spyOn(window, "addEventListener"),
+      vi.spyOn(MutationObserver.prototype, "observe"),
+      vi.spyOn(fakeBrowser.storage.sync.onChanged, "addListener"),
+      vi.spyOn(fakeBrowser.storage.local.onChanged, "addListener"),
+    ];
+    const onInvalidated = vi.fn();
+
+    await contentScript.main({
+      signal: controller.signal,
+      onInvalidated,
+    } as unknown as ContentScriptContext);
+    await afterMutations();
+
+    for (const feature of [
+      followSettings,
+      showVisit,
+      showHeaderTab,
+      dockSidebar,
+      showOwnerSection,
+      conversationPanel,
+      connectPrData,
+      ...spies,
+      onInvalidated,
+    ]) {
+      expect(feature).not.toHaveBeenCalled();
+    }
+    expect(document.querySelector("[class*='gh-prism'], [id^='gh-prism']")).toBeNull();
+    expect(document.querySelectorAll("style")).toHaveLength(styles);
+  });
+
+  it("runs once it is turned on", async () => {
+    await fakeBrowser.storage.sync.set({ enabled: true });
+
+    await run();
+
+    expect(followSettings).toHaveBeenCalled();
+  });
+});
