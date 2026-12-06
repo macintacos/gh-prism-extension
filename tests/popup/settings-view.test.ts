@@ -341,13 +341,6 @@ describe("the master switch", () => {
     expect(root.textContent).not.toContain(OFFER);
   });
 
-  it("leaves the others usable when the master switch is not among the settings", async () => {
-    const { root } = await mount(stubTabs(), [first, second, third]);
-
-    expect(root.textContent).not.toContain(OFF);
-    for (const node of others(root)) expect(node.hasAttribute("aria-disabled")).toBe(false);
-  });
-
   it("reloads nothing on declining", async () => {
     const { root, tabs } = await mount(stubTabs([{ id: 1 }]));
     await flipMaster(root);

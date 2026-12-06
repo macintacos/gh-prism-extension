@@ -91,9 +91,10 @@ GitHub sets diff code in, so a name reads the same in the sidebar and in its dif
 Counts, markers, and status letters in a row use `--fontStack-sansSerif`, with tabular
 figures so columns of counts line up.
 
-Sizes, line heights, and weights are the `--text-body-*`, `--leading-body-*`, and
-`--font-weight-*` tokens in `ui/tailwind.css`, and the monospace face is its `--font-mono`
-(`tw:font-mono`).
+Sizes, line heights, and weights are the `--text-body-*` and `--text-title-small`,
+`--leading-body-*` and `--leading-title-small`, and `--font-weight-*` tokens in
+`ui/tailwind.css`, and the monospace face is its `--font-mono` (`tw:font-mono`). The
+settings view's heading and its master switch's label take title-small.
 
 ## Radius
 

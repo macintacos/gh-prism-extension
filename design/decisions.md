@@ -39,6 +39,9 @@ at the top, dated.
     heading" entry below.
   - **Heading:** the maintainer asked for gh-prism's name before "Settings", which
     replaces the same entry's pick of "Settings" alone.
+  - **Label:** the maintainer asked for "Conversation / Overview panel", which replaces
+    the "Conversation panel" label picked in "The Conversation panel switch's wording"
+    entry below.
   - **Corners:** Chrome and Firefox draw the popup's window with rounded corners and clip
     the page to them, so the view draws no corners of its own.
   - **Box border:** the edges are no control, and they don't carry the grouping on their

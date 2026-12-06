@@ -60,6 +60,7 @@ export const SETTINGS = [
   defineSwitch({
     key: "conversationPanel",
     default: true,
+    // Names both: GitHub serves some viewers a pull request's Conversation tab as Overview.
     label: "Conversation / Overview panel",
     description:
       "Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\\.",

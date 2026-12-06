@@ -1,6 +1,8 @@
 /**
- * The settings view: gh-prism's mark, then one on/off switch per setting, saved on click; while the
- * master switch is off, the others disabled, and after it flips, an offer to reload GitHub's tabs.
+ * The settings view: gh-prism's mark, the master switch in a card of its own, then one on/off switch
+ * per feature in a group, each saved on click, and a footer link to gh-prism's new-issue chooser;
+ * while the master switch is off, the others disabled, and after it flips, an offer to reload
+ * GitHub's tabs.
  */
 
 import { readSetting, type SwitchSetting } from "../../utils/settings";
@@ -33,10 +35,11 @@ export async function mountSettingsView(
   root: HTMLElement,
   { settings, master, tabs }: SettingsViewOptions,
 ): Promise<void> {
-  const saved = await Promise.all(settings.map((setting) => readSetting(setting)));
-  // Fails open, as readSetting does.
-  const savedValue = (setting: SwitchSetting): boolean =>
-    saved[settings.indexOf(setting)] ?? setting.default;
+  const features = settings.filter((setting) => setting !== master);
+  const [masterOn, featuresOn] = await Promise.all([
+    readSetting(master),
+    Promise.all(features.map((setting) => readSetting(setting))),
+  ]);
 
   const doc = root.ownerDocument;
   const notice = el(doc, "p", `gh-prism-settings-notice tw:px-1 ${SENTENCE}`);
@@ -44,25 +47,23 @@ export async function mountSettingsView(
   const offSentence = el(doc, "p", `gh-prism-settings-off ${SENTENCE}`);
   const offer = reloadOffer(doc, tabs);
 
-  const features = settings
-    .filter((setting) => setting !== master)
-    .map((setting) => settingRow(doc, setting, savedValue(setting), { size: "small", notice }));
+  const featureRows = features.map((setting, i) =>
+    settingRow(doc, setting, featuresOn[i] === true, { size: "small", notice }),
+  );
   const showMaster = (on: boolean): void => {
     offSentence.textContent = on ? "" : OFF;
-    for (const { toggle } of features) {
+    for (const { toggle } of featureRows) {
       if (on) toggle.removeAttribute("aria-disabled");
       else toggle.setAttribute("aria-disabled", "true");
     }
   };
-  const masterRow = settings.includes(master)
-    ? settingRow(doc, master, savedValue(master), {
-        size: "medium",
-        notice,
-        onShow: showMaster,
-        onSaved: (toggle) => void offer.show(toggle),
-      }).row
-    : undefined;
-  showMaster(savedValue(master));
+  const masterRow = settingRow(doc, master, masterOn, {
+    size: "medium",
+    notice,
+    onShow: showMaster,
+    onSaved: (toggle) => void offer.show(toggle),
+  }).row;
+  showMaster(masterOn);
 
   root.append(
     settingsHeader(doc),
@@ -70,20 +71,10 @@ export async function mountSettingsView(
       doc,
       "main",
       "tw:px-3 tw:py-4",
-      ...(masterRow ? [masterCard(doc, masterRow, [offSentence, offer.root])] : []),
-      el(
+      masterCard(doc, masterRow, [offSentence, offer.root]),
+      ...featuresGroup(
         doc,
-        "h2",
-        "tw:mx-1 tw:mt-5 tw:mb-2 tw:text-body-small tw:leading-body-small tw:font-semibold tw:text-fg-muted",
-        "Features",
-      ),
-      el(
-        doc,
-        "ul",
-        "gh-prism-settings tw:m-0 tw:list-none tw:p-0 tw:rounded-medium tw:border tw:border-border-default",
-        ...features.map(({ row }) =>
-          el(doc, "li", "tw:px-4 tw:py-3 tw:not-first:border-t tw:border-border-muted", row),
-        ),
+        featureRows.map(({ row }) => row),
       ),
       notice,
     ),
@@ -91,12 +82,30 @@ export async function mountSettingsView(
   );
 }
 
+/** The "Features" heading over one ruled box holding every switch but the master. */
+const featuresGroup = (doc: Document, rows: readonly HTMLElement[]): HTMLElement[] => [
+  el(
+    doc,
+    "h2",
+    "tw:mx-1 tw:mt-5 tw:mb-2 tw:text-body-small tw:leading-body-small tw:font-semibold tw:text-fg-muted",
+    "Features",
+  ),
+  el(
+    doc,
+    "ul",
+    "gh-prism-settings tw:m-0 tw:list-none tw:p-0 tw:rounded-medium tw:border tw:border-border-default",
+    ...rows.map((row) =>
+      el(doc, "li", "tw:px-4 tw:py-3 tw:not-first:border-t tw:border-border-muted", row),
+    ),
+  ),
+];
+
 /** The mark, then gh-prism's name in monospace before "Settings". */
 const settingsHeader = (doc: Document): HTMLElement =>
   el(
     doc,
     "header",
-    "gh-prism-settings-header tw:sticky tw:top-0 tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
+    "gh-prism-settings-header tw:sticky tw:top-0 tw:z-1 tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
     prismMark(doc),
     el(
       doc,
@@ -132,7 +141,7 @@ function feedbackFooter(doc: Document): HTMLElement {
   return el(
     doc,
     "footer",
-    "tw:sticky tw:bottom-0 tw:flex tw:border-t tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-2 tw:text-body-small tw:leading-body-small",
+    "tw:sticky tw:bottom-0 tw:z-1 tw:flex tw:border-t tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-2 tw:text-body-small tw:leading-body-small",
     link,
   );
 }
@@ -231,7 +240,10 @@ async function reloadTabs(
 }
 
 interface RowOptions {
-  /** Primer's ToggleSwitch size: medium sets the master switch apart from the features. */
+  /**
+   * Primer's ToggleSwitch size, with the label's type to match: medium, beside a title-small label,
+   * sets the master switch apart from the features.
+   */
   readonly size: "small" | "medium";
   readonly notice: HTMLElement;
   /** Hears every value the switch shows after it is drawn. */
