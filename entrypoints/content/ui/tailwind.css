@@ -33,8 +33,10 @@
   --radius-medium: var(--borderRadius-medium);
   --text-body-small: var(--text-body-size-small);
   --text-body-medium: var(--text-body-size-medium);
+  --text-title-small: var(--text-title-size-small);
   --leading-body-small: var(--text-body-lineHeight-small);
   --leading-body-medium: var(--text-body-lineHeight-medium);
+  --leading-title-small: var(--text-title-lineHeight-small);
   --font-weight-normal: var(--base-text-weight-normal);
   --font-weight-medium: var(--base-text-weight-medium);
   --font-weight-semibold: var(--base-text-weight-semibold);

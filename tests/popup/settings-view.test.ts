@@ -139,14 +139,14 @@ describe("mountSettingsView", () => {
     expect(statusOf(root)).toBe("");
   });
 
-  it("heads the view with the mark before the Settings heading", async () => {
+  it("heads the view with the mark before the gh-prism Settings heading", async () => {
     const { root } = await mount();
 
     const header = root.querySelector("header");
     const mark = header?.querySelector(".gh-prism-mark");
     const heading = header?.querySelector("h1");
     expect(mark?.getAttribute("aria-label")).toBe("Added by gh-prism");
-    expect(heading?.textContent).toBe("Settings");
+    expect(heading?.textContent).toBe("gh-prism Settings");
     expect(mark?.compareDocumentPosition(heading as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

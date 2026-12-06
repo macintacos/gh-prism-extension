@@ -69,9 +69,15 @@ export async function mountSettingsView(
     el(
       doc,
       "header",
-      "gh-prism-settings-header tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:px-4 tw:py-3",
+      "gh-prism-settings-header tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
       prismMark(doc),
-      el(doc, "h1", "tw:m-0 tw:text-body-medium tw:font-semibold tw:text-balance", "Settings"),
+      el(
+        doc,
+        "h1",
+        "tw:m-0 tw:text-title-small tw:leading-title-small tw:font-semibold tw:text-balance",
+        el(doc, "span", "tw:font-mono", "gh-prism"),
+        " Settings",
+      ),
     ),
     el(doc, "ul", "gh-prism-settings tw:m-0 tw:list-none tw:p-0", ...rows.map(({ li }) => li)),
     offSentence,
