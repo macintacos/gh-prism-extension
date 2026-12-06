@@ -13,7 +13,7 @@
 
 /* A fixed width, so the popup doesn't resize when the notice appears. */
 body {
-  width: 320px;
+  width: 400px;
   margin: 0;
   background-color: var(--bgColor-default);
   color: var(--fgColor-default);
@@ -28,11 +28,22 @@ body {
 
 /* Primer's small ToggleSwitch. Its own rest edges fall short of 3:1, so off takes the neutral
    emphasis border. */
+.gh-prism-switch {
+  --gh-prism-track-width: 40px;
+  --gh-prism-track-height: 24px;
+}
+
+/* Primer's medium ToggleSwitch. */
+.gh-prism-switch-medium {
+  --gh-prism-track-width: 64px;
+  --gh-prism-track-height: 32px;
+}
+
 .gh-prism-switch-track {
   display: inline-flex;
   box-sizing: border-box;
-  width: 40px;
-  height: 24px;
+  width: var(--gh-prism-track-width);
+  height: var(--gh-prism-track-height);
   border: var(--borderWidth-thin) solid var(--borderColor-neutral-emphasis);
   border-radius: var(--borderRadius-full);
   background-color: var(--controlTrack-bgColor-rest);
@@ -49,8 +60,8 @@ body {
 
 .gh-prism-switch-knob {
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
+  width: calc(var(--gh-prism-track-height) - 2 * var(--borderWidth-thin));
+  height: calc(var(--gh-prism-track-height) - 2 * var(--borderWidth-thin));
   border: var(--borderWidth-thin) solid var(--borderColor-neutral-emphasis);
   border-radius: var(--borderRadius-full);
   background-color: var(--controlKnob-bgColor-rest);
@@ -65,13 +76,20 @@ body {
 .gh-prism-switch[aria-checked="true"] .gh-prism-switch-knob {
   border-color: var(--controlKnob-borderColor-checked);
   background-color: var(--controlKnob-bgColor-checked);
-  transform: translateX(16px); /* track width − track height */
+  transform: translateX(calc(var(--gh-prism-track-width) - var(--gh-prism-track-height)));
+}
+
+/* The rule over the off sentence and the reload offer shows only while one of them has text. It
+   keys on their text, not on hiding the notes, because the offer's sentence is a live region that
+   must stay rendered to announce its next sentence. */
+.gh-prism-settings-master-notes:has(p:not(:empty)) {
+  margin-top: var(--base-size-12);
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
 /* Disabled while gh-prism is off: Primer's disabled ToggleSwitch, still showing its saved value. */
 .gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]),
-.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p,
-.gh-prism-switch[aria-disabled="true"] {
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p {
   color: var(--fgColor-disabled);
 }
 

@@ -53,6 +53,52 @@ test("the settings view follows the browser's light and dark preference", async 
   }
 });
 
+/** Chrome and Firefox cap a popup at 800×600 px and scroll what's taller. */
+const POPUP_MAX_HEIGHT = 600;
+
+test("the settings view keeps its header and footer in view while the switches scroll", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+  await page.setViewportSize({ width: 400, height: POPUP_MAX_HEIGHT });
+  await page.goto(await popupUrlOf(context));
+  const bottomOf = (box: { y: number; height: number }): number =>
+    Math.round((box.y + box.height) * 100) / 100;
+  // Read before the scroll: an unpinned footer sits below the fold here, but at the bottom edge
+  // once scrolled to the end.
+  const footer = await page.locator("footer").boundingBox();
+  expect(footer).not.toBeNull();
+  expect(footer && bottomOf(footer)).toBe(POPUP_MAX_HEIGHT);
+
+  const master = page.getByRole("switch", { name: "gh-prism on GitHub" });
+  await expect(master).toHaveAttribute("aria-checked", "true");
+  const headerOnTop = await master.evaluate((toggle) => {
+    const header = document.querySelector("header") as HTMLElement;
+    window.scrollTo(
+      0,
+      toggle.getBoundingClientRect().top + window.scrollY - header.offsetHeight / 2,
+    );
+    const knobBox = (
+      toggle.querySelector(".gh-prism-switch-knob") as HTMLElement
+    ).getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      knobBox.x + knobBox.width / 2,
+      knobBox.y + knobBox.height / 2,
+    );
+    return hit !== null && header.contains(hit);
+  });
+  expect(headerOnTop).toBe(true);
+
+  await page.mouse.wheel(0, POPUP_MAX_HEIGHT);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  expect((await page.locator("header").boundingBox())?.y).toBe(0);
+  const scrolledFooter = await page.locator("footer").boundingBox();
+  expect(scrolledFooter && bottomOf(scrolledFooter)).toBe(POPUP_MAX_HEIGHT);
+});
+
 test("the file sidebar switch hides and shows gh-prism's sidebar on an open Files view", async ({
   browserName,
   context,

@@ -223,14 +223,15 @@ links to example pull requests.
 Click gh-prism's icon in the browser toolbar to open its settings. The first switch turns
 gh-prism off on every GitHub page, and applies when a page next loads. If any GitHub tab
 is open, flipping it offers to reload those tabs. Every other switch applies to every open
-GitHub tab at once, with no reload.
+GitHub tab at once, with no reload. The link at the bottom opens gh-prism's issue forms,
+to report a bug or suggest a feature.
 
 <details>
-<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, Lines changed by section, Code owners, and Keycap hints, turned on</summary>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation / Overview panel, File sidebar, Lines changed by section, Code owners, and Keycap hints, turned on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with six switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; Code owners, described as Shows who owns each changed file beside files, reviewers, and comment authors, and filters files by owner; and Keycap hints, described as Shows a control's key on it, such as Shift+J on Older. Off, every key still works.">
+  <img src="docs/images/settings-light.png" width="400" alt="The gh-prism settings view, headed gh-prism Settings. A card at the top holds the gh-prism on GitHub switch, turned on, described as Turn it off to see GitHub's own pages. Below it, under a Features heading, a group holds five switches, all turned on: Conversation / Overview panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; Lines changed by section, described as Splits the lines-changed count in the header and each file header by section; Code owners, described as Shows who owns each changed file beside files, reviewers, and comment authors, and filters files by owner; and Keycap hints, described as Shows a control's key on it, such as Shift+J on Older. Off, every key still works. A footer links to Report a bug or suggest a feature.">
 </picture>
 
 </details>

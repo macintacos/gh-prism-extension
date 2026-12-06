@@ -47,8 +47,9 @@ const switchOf = (root: HTMLElement, label: string): HTMLButtonElement => {
 const nameOf = (node: Element): string | null | undefined =>
   document.getElementById(node.getAttribute("aria-labelledby") ?? "")?.textContent;
 
-const statusOf = (root: HTMLElement): string | null | undefined =>
-  root.querySelector('[role="status"]')?.textContent;
+/** Everything the view's live regions hold, in order. */
+const statusOf = (root: HTMLElement): string =>
+  [...root.querySelectorAll('[role="status"]')].map((node) => node.textContent).join("");
 
 const NOTICE = "Couldn't save that change, so the switch is back as it was.";
 
@@ -71,6 +72,18 @@ describe("mountSettingsView", () => {
       expect(node.tagName).toBe("BUTTON");
       expect(node.getAttribute("type")).toBe("button");
     }
+  });
+
+  it("lists every switch but the master switch under a heading of its own", async () => {
+    const { root } = await mount();
+
+    const list = root.querySelector("ul");
+    expect(list?.previousElementSibling?.tagName).toBe("H2");
+    expect([...(list?.querySelectorAll('[role="switch"]') ?? [])].map(nameOf)).toEqual([
+      "First",
+      "Second",
+      "Third",
+    ]);
   });
 
   it("describes a switch by its description when it has one", async () => {
@@ -139,14 +152,25 @@ describe("mountSettingsView", () => {
     expect(statusOf(root)).toBe("");
   });
 
-  it("heads the view with the mark before the Settings heading", async () => {
+  it("ends with a link to gh-prism's new-issue chooser, opening in a new tab", async () => {
+    const { root } = await mount();
+
+    const footer = root.lastElementChild;
+    const link = footer?.querySelector("a");
+    expect(footer?.tagName).toBe("FOOTER");
+    expect(link?.href).toBe("https://github.com/macintacos/gh-prism-extension/issues/new/choose");
+    expect(link?.target).toBe("_blank");
+    expect(link?.rel).toBe("noreferrer");
+  });
+
+  it("heads the view with the mark before the gh-prism Settings heading", async () => {
     const { root } = await mount();
 
     const header = root.querySelector("header");
     const mark = header?.querySelector(".gh-prism-mark");
     const heading = header?.querySelector("h1");
     expect(mark?.getAttribute("aria-label")).toBe("Added by gh-prism");
-    expect(heading?.textContent).toBe("Settings");
+    expect(heading?.textContent).toBe("gh-prism Settings");
     expect(mark?.compareDocumentPosition(heading as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });
@@ -179,7 +203,6 @@ describe("the master switch", () => {
     for (const node of others(root)) expect(node.getAttribute("aria-disabled")).toBe("true");
     expect(switchOf(root, "First").getAttribute("aria-checked")).toBe("true");
     expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
-    expect(switchOf(root, "Second").textContent).toBe("Off");
 
     switchOf(root, "Second").click();
     await Promise.resolve();
@@ -244,6 +267,27 @@ describe("the master switch", () => {
     expect(buttonNamed(root, "Not now")).toBeDefined();
   });
 
+  it("reads the off sentence and the offer right after the master switch, before the others", async () => {
+    const { root } = await mount(stubTabs([{ id: 1 }]));
+    await flipMaster(root);
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain(OFFER);
+    });
+
+    const sentences = [OFF, OFFER].map((text) =>
+      [...root.querySelectorAll("p")].find((node) => node.textContent === text),
+    );
+
+    for (const sentence of sentences) {
+      expect(switchOf(root, "Master").compareDocumentPosition(sentence as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(sentence?.compareDocumentPosition(switchOf(root, "First"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+  });
+
   it("reloads every GitHub tab on accepting, even when one reload fails", async () => {
     const tabs = stubTabs([{ id: 1 }, { id: 2 }]);
     tabs.reload.mockRejectedValueOnce(new Error("closed"));
@@ -295,13 +339,6 @@ describe("the master switch", () => {
       expect(buttonNamed(root, "Reload GitHub tabs")).toBeUndefined();
     });
     expect(root.textContent).not.toContain(OFFER);
-  });
-
-  it("leaves the others usable when the master switch is not among the settings", async () => {
-    const { root } = await mount(stubTabs(), [first, second, third]);
-
-    expect(root.textContent).not.toContain(OFF);
-    for (const node of others(root)) expect(node.hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("reloads nothing on declining", async () => {

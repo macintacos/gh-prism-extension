@@ -322,26 +322,45 @@ GitHub's diff settings menu opens without its Layout group, which would only rep
 control; the menu stays whole whenever the control is hidden. `diffs/view-control.ts` and
 `diffs/view-control.css` build it.
 
-A setting's switch in the settings view takes Primer's small ToggleSwitch, as a
-`role="switch"` button with `aria-checked`, named by its setting's label and described by
-its description when it has one. Before the track, muted body-small "On" or "Off" text
-says the state, so the knob's side and the accent fill are not its only signals; the text
-is hidden from assistive technology, which hears the state from `aria-checked`. The track
-is 40px by 24px, fully round, on `--controlTrack-bgColor-rest`. The knob is 22px on
-`--controlKnob-bgColor-rest`. Off, both edges are 1px `--borderColor-neutral-emphasis`, as
-the diff view control's knob is, because Primer's own rest borders fall below 3:1. On, the
-track fills with `--bgColor-accent-emphasis` and the knob takes
-`--controlKnob-bgColor-checked` and `--controlKnob-borderColor-checked`. The knob slides
-and the track's colours fade on `tokens.md`'s Feedback row; under reduced motion the knob
-moves at once, and the colour fade stays. The focus ring sits on the track, 2px out, as
-Primer's ToggleSwitch places it, so it clears the On/Off text. `popup/settings-view.ts`
-builds it, and `popup/popup.css` styles it.
+A setting's switch in the settings view takes Primer's ToggleSwitch, as a `role="switch"`
+button with `aria-checked`, named by its setting's label and described by its description
+when it has one. It shows no On or Off text. The knob's side says the state, so the accent
+fill is not its only signal. Assistive technology hears the state from `aria-checked`. A
+feature's switch is Primer's small ToggleSwitch, a 40px by 24px track and a 22px knob. The
+master switch is Primer's medium one, a 64px by 32px track and a 30px knob, beside a label
+in Primer's title-small type, so it reads as governing the others. Each track is fully
+round, on `--controlTrack-bgColor-rest`, and each knob is on `--controlKnob-bgColor-rest`.
+Off, both edges are 1px `--borderColor-neutral-emphasis`, as the diff view control's knob
+is, because Primer's own rest borders fall below 3:1. On, the track fills with
+`--bgColor-accent-emphasis` and the knob takes `--controlKnob-bgColor-checked` and
+`--controlKnob-borderColor-checked`. The knob slides and the track's colours fade on
+`tokens.md`'s Feedback row; under reduced motion the knob moves at once, and the colour
+fade stays. The focus ring sits on the track, 2px out, as Primer's ToggleSwitch places it.
+`popup/settings-view.ts` builds it, and `popup/popup.css` styles it.
+
+The settings view is 400px wide and sets the master switch apart from the switches it
+governs. From the top, it holds:
+
+- **The header,** pinned to the popup's top edge, on `--bgColor-muted` over a 1px
+  `--borderColor-default` rule: the mark (§ The mark), then the heading, `gh-prism` in
+  Primer's monospace before "Settings", in Primer's title-small type.
+- **The master switch's card:** a 1px `--borderColor-default` edge at Primer's medium
+  radius, with Primer's resting shadow and 16px of padding. Below the switch's row it
+  holds the off sentence and the reload offer (§ Notices), under a 1px
+  `--borderColor-muted` rule that shows only while one of them does.
+- **The Features group,** 20px below the card, under a "Features" heading in semibold,
+  muted body-small type: one box with the card's edge and radius, holding every other
+  switch, with a 1px `--borderColor-muted` rule between rows.
+- **The footer,** pinned to the popup's bottom edge (§ Issue links).
+
+Chrome and Firefox cap a popup at 600px tall, so the switches scroll between the header
+and the footer. `exceptions.md` says why the edges and rules fall below 3:1.
 
 While the master switch (the first switch, which turns gh-prism off) shows off, every
 other switch in the settings view is `aria-disabled="true"`, not natively `disabled`, so
 it stays in the tab order and a screen reader still hears its saved value. It keeps that
-value's `aria-checked` and On/Off text, and a click neither flips nor saves it. Its row's
-label, description, and On/Off text take `--fgColor-disabled`. The track takes
+value's `aria-checked`, so its knob stays on that value's side, and a click neither flips
+nor saves it. Its row's label and description take `--fgColor-disabled`. The track takes
 `--controlTrack-bgColor-disabled` for its fill and `--controlTrack-borderColor-disabled`
 for its edge, the knob `--controlKnob-bgColor-disabled` and
 `--controlKnob-borderColor-disabled`, and the cursor is `not-allowed`.
@@ -669,7 +688,8 @@ Each of these ten surfaces carries one mark:
   GitHub's own message box inside GitHub's card.
 - **Conversation panel:** its header, beside the pin and close buttons.
 - **Structural popup:** the start of its title row, before "Structural diffs are new".
-- **Settings view:** the start of its header, before "Settings".
+- **Settings view:** the start of its pinned header, before the heading "gh-prism
+  Settings".
 
 The commit's Older and Newer links, the Reviewers shields themselves, and every inline
 control carry none. On a control that small, a mark would crowd the content it labels and
@@ -759,21 +779,41 @@ gh-prism's language request form in a new tab and stays on the sentence's line.
 `diffs/structural-notices.ts` holds it.
 
 The settings view's save failure is the third user. When a switch's save fails, the switch
-returns to its saved value, and a sentence below the list says the change wasn't saved and
-the switch is back as it was. It is announced, through the notice's `role="status"`,
-because the switch the reviewer just pressed changed back. `popup/settings-view.ts` holds
-it.
+returns to its saved value, and a sentence after the Features group says the change wasn't
+saved and the switch is back as it was. It is announced, through the notice's
+`role="status"`, because the switch the reviewer just pressed changed back.
+`popup/settings-view.ts` holds it.
 
 The settings view's off sentence is the fourth user. While the master switch shows off, a
-sentence directly after the list says gh-prism is off on GitHub until it is turned back
-on. It is not announced, because the master switch just pressed already announces its
-state; a screen reader reads it in place.
+sentence in the master switch's card, below the switch's row, says gh-prism is off on
+GitHub until it is turned back on. It is not announced, because the master switch just
+pressed already announces its state; a screen reader reads it in place.
 
 After a master flip whose write landed, if any GitHub tab is open, the settings view
-offers to reload them: an announced `role="status"` sentence saying open tabs keep what
-they show until they reload, over two Buttons, "Reload GitHub tabs" (primary, § Primary
-button) and "Not now" (default). Either clears the offer and returns focus to the master
-switch. `popup/settings-view.ts` holds both.
+offers to reload them, in the same card after the off sentence: an announced
+`role="status"` sentence saying open tabs keep what they show until they reload, over two
+Buttons, "Reload GitHub tabs" (primary, § Primary button) and "Not now" (default). Either
+clears the offer and returns focus to the master switch. `popup/settings-view.ts` holds
+both.
+
+## Issue links
+
+A link for reporting a problem to gh-prism's maintainers, or asking them for something,
+opens one of gh-prism's GitHub issue forms in a new tab, with `rel="noreferrer"`, so the
+page the reader is on stays open. Three elements use it:
+
+- **The sidebar's report link:** Primer's medium default IconButton after GitHub's filter
+  options button, named "Report a miscategorized file". It opens the miscategorized-file
+  form with gh-prism's version, and the diff's URL when the repository is public, filled
+  in. `sidebar/report.ts` builds it.
+- **Structural mode's "Request this language":** the end of a per-file notice (§ Notices).
+- **The settings view's footer:** pinned to the popup's bottom edge, on `--bgColor-muted`
+  below a 1px `--borderColor-default` rule, so it stays in view while the switches scroll.
+  Its one link, "Report a bug or suggest a feature", opens the new-issue chooser, which
+  lists every form. The link is body-small text in `--fgColor-accent`, between Octicons'
+  issue-opened at 16px and link-external at 12px in `--fgColor-muted`, which says the link
+  leaves the view. It stands alone rather than in a sentence, so it is underlined only on
+  hover. `popup/settings-view.ts` builds it.
 
 ## Dialogs
 
