@@ -48,11 +48,13 @@ import {
   loadFixture,
   loadHeaderFixture,
   loadViewedFixture,
+  mountEveryDiff,
   VIEWED_APP_TOML,
 } from "../fixtures/files-page";
 import prRename from "../fixtures/files-page-diff-rename.html?raw";
 import prSplit from "../fixtures/files-page-diff-split.html?raw";
 import prToolbar from "../fixtures/files-page-toolbar.html?raw";
+import { landedWith } from "../fixtures/intent";
 import { installLayoutMenu } from "../fixtures/layout-menu";
 import commitLayoutMenu from "../fixtures/layout-menu-commit.html?raw";
 import prLayoutMenu from "../fixtures/layout-menu-pr.html?raw";
@@ -82,7 +84,7 @@ vi.mock(import("../../entrypoints/content/visit/land"), async (importOriginal) =
   ...(await importOriginal()),
   showVisit: vi.fn((_page, _signal, { intent }) => {
     void intent(() => {});
-    return { startStructural: () => {} };
+    return { startStructural: () => {}, showSidebar: () => {} };
   }),
   showHeaderTab: vi.fn((_page, _signal, { intent }) => void intent(() => {})),
 }));
@@ -287,7 +289,7 @@ describe("content script", () => {
       const views: DiffstatView[] = [];
       vi.mocked(showVisit).mockImplementationOnce((_page, _signal, { diffstat }) => {
         views.push(diffstat.choice.view);
-        return { startStructural: () => {} };
+        return { startStructural: () => {}, showSidebar: () => {} };
       });
 
       await run();
@@ -536,7 +538,7 @@ describe("content script", () => {
       beforeEach(() => {
         vi.mocked(showVisit).mockImplementation((_page, _signal, { intent }) => {
           void intent(() => {});
-          return { startStructural };
+          return { startStructural, showSidebar: () => {} };
         });
       });
 
@@ -1799,6 +1801,172 @@ describe("content script", () => {
         expect(row().firstElementChild).toBe(conversationButtons()[0]);
         expect(conversationButtons()[0]?.nextElementSibling).toBe(owners);
       });
+    });
+
+    describe("file sidebar", () => {
+      const sections = () => document.querySelector(".gh-prism-sections");
+      const ordered = () =>
+        [...document.querySelectorAll<HTMLElement>("*")].filter((node) => node.style.order !== "");
+      const pressJ = () => {
+        const event = new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const turnFileSidebar = async (fileSidebar: boolean) => {
+        await fakeBrowser.storage.sync.set({ fileSidebar });
+        await vi.waitFor(() => expect(sections() === null).toBe(!fileSidebar));
+      };
+      const lastSignal = (fn: typeof showOwnerSection | typeof dockSidebar) =>
+        vi.mocked(fn).mock.calls.at(-1)?.[1];
+      const SIDEBAR_PAGES = [
+        {
+          page: "a pull request",
+          path: PR,
+          load: () => {
+            loadFixture();
+            mountEveryDiff();
+          },
+          toolbar: prToolbar,
+          menu: prLayoutMenu,
+        },
+        {
+          page: "a commit",
+          path: "/o/r/commit/dd95cdc",
+          load: loadCommitFixture,
+          toolbar: commitToolbar,
+          menu: commitLayoutMenu,
+        },
+      ] as const;
+      const open = async ({ path, load, toolbar, menu }: (typeof SIDEBAR_PAGES)[number]) => {
+        history.replaceState(null, "", path);
+        load();
+        const page = findFilesPage(document);
+        const row = page && findFilesToolbar(page);
+        if (!page || !row) throw new Error("fixture has no toolbar");
+        row.outerHTML = toolbar;
+        installLayoutMenu({
+          menu,
+          tables: { unified: prRename, split: prSplit },
+          signal: controller.signal,
+        });
+        await run();
+        await vi.advanceTimersByTimeAsync(100);
+      };
+
+      beforeEach(async () => {
+        vi.mocked(intentFor).mockResolvedValue(landedWith());
+        vi.stubGlobal("requestIdleCallback", vi.fn());
+        await useRealShowVisit();
+      });
+
+      it.each(SIDEBAR_PAGES)(
+        "turns off live on $page, leaving GitHub's order and keys",
+        async (files) => {
+          await open(files);
+          expect(sections()).not.toBeNull();
+          expect(ordered()).not.toHaveLength(0);
+          const kept = () =>
+            [...document.querySelectorAll(".gh-prism-diff-view, [id^='gh-prism-']")].filter(
+              (node) => !node.closest(".gh-prism-sections"),
+            );
+          const before = kept();
+          expect(before.length).toBeGreaterThan(0);
+          const hash = location.hash;
+
+          await turnFileSidebar(false);
+
+          expect(ordered()).toHaveLength(0);
+          expect(document.querySelector(".gh-prism-report")).toBeNull();
+          expect(lastSignal(showOwnerSection)?.aborted).toBe(true);
+          expect(lastSignal(dockSidebar)?.aborted).toBe(true);
+          expect(pressJ()).toBe(false);
+          expect(location.hash).toBe(hash);
+          const after = kept();
+          expect(after).toHaveLength(before.length);
+          after.forEach((node, i) => {
+            expect(node).toBe(before[i]);
+          });
+        },
+      );
+
+      it.each(SIDEBAR_PAGES)("turns back on live on $page", async (files) => {
+        await open(files);
+        await turnFileSidebar(false);
+        const ownerSectionMounts = vi.mocked(showOwnerSection).mock.calls.length;
+        const dockMounts = vi.mocked(dockSidebar).mock.calls.length;
+
+        await turnFileSidebar(true);
+
+        expect(ordered()).not.toHaveLength(0);
+        expect(document.querySelector(".gh-prism-report")).not.toBeNull();
+        expect(vi.mocked(showOwnerSection).mock.calls.length).toBe(ownerSectionMounts + 1);
+        expect(vi.mocked(dockSidebar).mock.calls.length).toBe(dockMounts + 1);
+        expect(lastSignal(showOwnerSection)?.aborted).toBe(false);
+        expect(lastSignal(dockSidebar)?.aborted).toBe(false);
+        expect(pressJ()).toBe(true);
+      });
+
+      it("keeps the onboarding and what's new choices across off and on", async () => {
+        vi.stubEnv("WXT_RELEASE_NOTES", "- Faster sections");
+        vi.spyOn(fakeBrowser.runtime, "getManifest").mockReturnValue({
+          manifest_version: 3,
+          name: "gh-prism",
+          version: "1.2.3",
+        });
+        const stored = async () => [
+          await fakeBrowser.storage.sync.get("onboarded"),
+          await fakeBrowser.storage.local.get("whatsNewSeen"),
+        ];
+        await open(SIDEBAR_PAGES[0]);
+        await vi.waitFor(async () =>
+          expect((await fakeBrowser.storage.local.get("whatsNewSeen")).whatsNewSeen).toBeDefined(),
+        );
+        const before = await stored();
+
+        await turnFileSidebar(false);
+        await turnFileSidebar(true);
+
+        expect(await stored()).toEqual(before);
+        expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).toBeNull();
+      });
+
+      it("veils the sections again on the way back on until the onboarding is dismissed", async () => {
+        await fakeBrowser.storage.sync.remove("onboarded");
+        await open(SIDEBAR_PAGES[0]);
+
+        await turnFileSidebar(false);
+        await turnFileSidebar(true);
+
+        expect(document.querySelector(".gh-prism-sections .gh-prism-onboarding")).not.toBeNull();
+        expect(await fakeBrowser.storage.sync.get("onboarded")).toEqual({});
+      });
+
+      it.each(SIDEBAR_PAGES)(
+        "opens $page with the sidebar off and shows what's new once it turns on",
+        async (files) => {
+          vi.stubEnv("WXT_RELEASE_NOTES", "- Faster sections");
+          vi.spyOn(fakeBrowser.runtime, "getManifest").mockReturnValue({
+            manifest_version: 3,
+            name: "gh-prism",
+            version: "1.2.3",
+          });
+          const seen = async () =>
+            (await fakeBrowser.storage.local.get("whatsNewSeen")).whatsNewSeen;
+          await turnFileSidebar(false);
+
+          await open(files);
+
+          expect(showVisit).toHaveBeenCalled();
+          expect(document.querySelector(".gh-prism-diffstat")).not.toBeNull();
+          expect(sections()).toBeNull();
+          expect(showOwnerSection).not.toHaveBeenCalled();
+          expect(dockSidebar).not.toHaveBeenCalled();
+          expect(await seen()).toBeUndefined();
+
+          await turnFileSidebar(true);
+          expect(document.querySelector(".gh-prism-sections .gh-prism-whats-new")).not.toBeNull();
+        },
+      );
     });
   });
 });

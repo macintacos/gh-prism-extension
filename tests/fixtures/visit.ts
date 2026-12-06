@@ -4,7 +4,7 @@ import type { StructuralMode } from "../../entrypoints/content/diffs/structural-
 import { visitViewed } from "../../entrypoints/content/diffs/viewed";
 import { findFilesPage } from "../../entrypoints/content/files-page";
 import type { DiffstatOptions } from "../../entrypoints/content/header/diffstat-view";
-import { showVisit } from "../../entrypoints/content/visit/land";
+import { type SidebarOptions, showVisit } from "../../entrypoints/content/visit/land";
 import type { IntentResult, PendingIntent } from "../../utils/intent/read";
 import { byId, loadFixture } from "./files-page";
 import { landedWith } from "./intent";
@@ -80,10 +80,8 @@ export function mountsVisit() {
       filter,
       structural,
       onboarding,
-    }: Pick<
-      VisitOptions,
-      "owner" | "codeOwners" | "prReviewers" | "filter" | "structural" | "onboarding"
-    > &
+    }: Pick<VisitOptions, "owner" | "codeOwners" | "prReviewers" | "filter" | "structural"> &
+      Pick<SidebarOptions, "onboarding"> &
       Partial<Pick<VisitOptions, "teamMembers">> = {},
   ): ((mode: StructuralMode) => void) => {
     controller.abort();
@@ -95,7 +93,8 @@ export function mountsVisit() {
       controller = new AbortController();
       const page = findFilesPage(document);
       if (!page) throw new Error("fixture lacks the Files changed markup");
-      ({ startStructural } = showVisit(page, controller.signal, {
+      let showSidebar: (until: AbortSignal, options?: SidebarOptions) => void;
+      ({ startStructural, showSidebar } = showVisit(page, controller.signal, {
         intent,
         diffstat,
         viewed,
@@ -107,9 +106,9 @@ export function mountsVisit() {
         teamRoster: async () => undefined,
         filter,
         structural,
-        onboarding,
         landHash,
       }));
+      showSidebar(controller.signal, { onboarding });
     };
     render();
     return (mode) => startStructural(mode);

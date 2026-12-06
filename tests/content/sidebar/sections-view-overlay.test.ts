@@ -21,7 +21,7 @@ import {
 } from "../../fixtures/sections-view";
 import { afterDebounce, mountsVisit, view } from "../../fixtures/visit";
 
-// Spied so tests can reach the hooks of the sidebar showVisit mounted.
+// Spied so tests can reach the hooks of the sidebar showSidebar mounted.
 vi.mock(import("../../../entrypoints/content/sidebar/sections-view"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, showSections: vi.fn(original.showSections) };
@@ -76,8 +76,9 @@ describe("showSections in the narrow layout's overlay", () => {
       teamMembers: async () => undefined,
       teamAvatar: async () => undefined,
       teamRoster: async () => undefined,
-      whatsNew: { version: "1.2.3", notes: "", dismiss: () => {} },
       landHash: () => {},
+    }).showSidebar(visit.signal, {
+      whatsNew: { version: "1.2.3", notes: "", dismiss: () => {} },
     });
     await open();
 

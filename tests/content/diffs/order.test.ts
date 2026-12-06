@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listRules, showDiffOrder } from "../../../entrypoints/content/diffs/order";
 import { commitPage, findFilesPage, prPage } from "../../../entrypoints/content/files-page";
 import { shareIntent } from "../../../utils/intent/read";
-import { byId, foundPage, loadCommitFixture } from "../../fixtures/files-page";
+import { byId, foundPage, loadCommitFixture, mountEveryDiff } from "../../fixtures/files-page";
 import { landedWith, pendingIntent, whole } from "../../fixtures/intent";
 import {
   addNativeFile,
@@ -26,21 +26,6 @@ function mountLineRow(): HTMLTableRowElement {
   const row = table.querySelector("tr");
   if (!row) throw new Error("no row");
   return row;
-}
-
-/** Replaces the diff list with GitHub's progressive one, every native file's diff mounted. */
-function mountEveryDiff(): void {
-  const list = document.createElement("div");
-  list.dataset.testid = "progressive-diffs-list";
-
-  for (const link of document.querySelectorAll('ul[role="tree"] a[href^="#diff-"]')) {
-    const entry = document.createElement("div");
-    entry.className = "PullRequestDiffsList-module__diffEntry__djnVa";
-    entry.innerHTML = `<div role="region" id="${link.getAttribute("href")?.slice(1)}"></div>`;
-    list.append(entry);
-  }
-
-  document.querySelector('[data-testid="diff-content"]')?.replaceChildren(list);
 }
 
 /**

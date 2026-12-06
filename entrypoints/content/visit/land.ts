@@ -33,6 +33,7 @@ import {
   type NativeTree,
   observeTree,
   readChangedFiles,
+  reorderable,
 } from "../files-page";
 import { type DiffstatOptions, showDiffstat } from "../header/diffstat-view";
 import { type OnboardingOptions, showOnboarding } from "../sidebar/onboarding";
@@ -51,7 +52,8 @@ export type PathFilter = (path: string) => boolean;
 
 /**
  * What a view draws as a page's intent lands. `land` calls every view's hook for a step before any
- * view's hook for the next.
+ * view's hook for the next. `startableSidebar` and `startableStructural` record these steps and
+ * replay them to views mounted late; a new step needs a replay there too.
  */
 export interface LandingView {
   /** Intent, or the filter `land` was given, is still pending: draw the pending state. */
@@ -91,7 +93,7 @@ export function land(
     keep,
   }: {
     signal: AbortSignal;
-    ignore?: Node;
+    ignore?: Pick<Node, "contains">;
     keep?: Promise<PathFilter | undefined>;
   },
 ): void {
@@ -144,7 +146,7 @@ export function land(
       showIn(overlay);
       observeTree(overlay.sidebar, relist, { signal: closed, ignore });
       closed.addEventListener("abort", () => {
-        // Teardown aborts closed too, after the sidebar has removed its nav.
+        // Teardown aborts closed too.
         if (!signal.aborted) showIn(page);
       });
     },
@@ -198,26 +200,163 @@ const orFailed = (read: Promise<IntentResult>): Promise<IntentResult> =>
     return { ok: false, problem: "failed" };
   });
 
+/** What a sidebar mounts with beyond its visit's readers. */
+export interface SidebarOptions {
+  /** Opens the sidebar with this release's block. */
+  readonly whatsNew?: WhatsNew;
+  /** Covers the sidebar's sections and holds the j/k keys until it lifts. */
+  readonly onboarding?: OnboardingOptions;
+}
+
+/** A page's sidebar group that mounts nothing until shown; see `showVisit`'s `showSidebar`. */
+type StartableSidebar = LandingView & {
+  onScreen(paths: ReadonlySet<string>): void;
+  viewed(paths: ReadonlySet<string>): void;
+  /**
+   * Whether `node` sits in the latest nav the sidebar mounted; `land` ignores the sidebar's own
+   * changes.
+   */
+  contains(node: Node): boolean;
+  /**
+   * Mounts the group until `until` or the page's signal aborts, replaying the landing so far.
+   * Ignored while a shown group is still live.
+   */
+  show(until: AbortSignal, options?: SidebarOptions): void;
+};
+
 /**
- * Mounts the sidebar, the diff order, the j/k file keys, the diffstat, and the on-screen and Viewed
- * trackers that feed the sidebar on one page of a visit, and lands `intent` on them in that order,
- * until `signal` aborts. `viewed` is the visit's Viewed state, shared by its pages. `codeOwners`
- * and `prReviewers` are the visit's code owners and PR reviewers, read apart; each can land after
- * the sidebar draws or not at all, and never rejects. The sidebar shows the code owners once they
- * land, reading a team's members through `teamMembers`, its avatar through `teamAvatar`, and its
- * whole roster through `teamRoster`, the visit's readers. `owner`, the code owner the page's URL names, if any, holds the page pending
- * until the reads its filter needs land, the code owners for a team and the PR reviewers too for a
- * user, then the members of the owning teams for a user, each for 10 s at most, then narrows the
- * sidebar and the diffs to that owner's files, counting the teams GitHub names a user as reviewing
- * for and the owning teams whose members list them, PR reviewer or not. A read still out by then
- * counts as failed: every file shows when the code owners can't be read, and when the PR reviewers
- * can't, a user keeps the files CODEOWNERS names them for and those of the owning teams whose
- * members list them. `whatsNew`, when given, opens the sidebar with its block. `filter`, when
- * given, makes each code owner's name in the sidebar's popovers and dialogs filter by that owner.
- * `landHash`, the visit's, lands the URL's hash once the diffs are revealed. `structural`, when
- * given, shows Structural mode on the diffs, requesting the files on screen; the returned
- * `startStructural` shows a mode later, ignored while a started mode is still live. `onboarding`,
- * when given, covers the sidebar's sections and holds the j/k keys until it lifts.
+ * The sidebar group of one page, recording each landing step and forwarding it to the group shown
+ * now, if any. A group torn down while intent is pending over a reorderable diff list lands the
+ * hash, since no reveal will.
+ */
+function startableSidebar(
+  page: FilesPage,
+  signal: AbortSignal,
+  {
+    codeOwners,
+    teamMembers,
+    teamAvatar,
+    teamRoster,
+    filter,
+    landHash,
+  }: {
+    codeOwners?: Promise<PrCodeOwners | undefined>;
+    teamMembers: TeamMembersOf;
+    teamAvatar: TeamAvatarOf;
+    teamRoster: TeamRosterOf;
+    filter?: OwnerFilter;
+    landHash: () => void;
+  },
+): StartableSidebar {
+  let shown: { list: ReturnType<typeof showSections>; views: readonly LandingView[] } | undefined;
+  // The latest nav mounted, kept after teardown so its removal is still the sidebar's own change.
+  let latestNav: Node | undefined;
+  let wasPending = false;
+  let lastProgress: IntentProgress | undefined;
+  let lastResult: IntentResult | undefined;
+  let lastTree: NativeTree | undefined;
+  let lastSections: [readonly FileSection[], ReadonlySet<string>] | undefined;
+  let lastOnScreen: ReadonlySet<string> | undefined;
+  let lastViewed: ReadonlySet<string> | undefined;
+
+  const views = () => shown?.views ?? [];
+
+  return {
+    pending() {
+      wasPending = true;
+      for (const view of views()) view.pending?.();
+    },
+    progress(latest) {
+      lastProgress = latest;
+      for (const view of views()) view.progress?.(latest);
+    },
+    landed(result) {
+      lastResult = result;
+      for (const view of views()) view.landed?.(result);
+    },
+    sections(...args) {
+      lastSections = args;
+      for (const view of views()) view.sections?.(...args);
+    },
+    shownIn(latest) {
+      lastTree = latest;
+      for (const view of views()) view.shownIn?.(latest);
+    },
+    onScreen(paths) {
+      lastOnScreen = paths;
+      shown?.list.onScreen(paths);
+    },
+    viewed(paths) {
+      lastViewed = paths;
+      shown?.list.viewed(paths);
+    },
+    contains: (node) => latestNav?.contains(node) ?? false,
+    show(until, { whatsNew, onboarding } = {}) {
+      if (shown) return;
+
+      const live = AbortSignal.any([signal, until]);
+      const list = showSections(page, live, { teamMembers, teamAvatar, teamRoster, filter });
+      latestNav = list.root;
+      if (onboarding) showOnboarding(list.root, live, onboarding);
+      void codeOwners?.then((read) => {
+        if (read && !live.aborted) list.owners(read);
+      });
+      if (whatsNew) list.root.prepend(whatsNewBlock(page.sidebar.ownerDocument, whatsNew));
+
+      const group: LandingView[] = [
+        list,
+        showDiffOrder(page, live, { landHash }),
+        followFileKeys(page, live, () => onboarding?.choice.whileVeiled.aborted === false),
+      ];
+      shown = { list, views: group };
+
+      // Replayed in `land`'s own step order.
+      if (lastTree) for (const view of group) view.shownIn?.(lastTree);
+      if (lastResult) for (const view of group) view.landed?.(lastResult);
+      else if (wasPending) {
+        for (const view of group) view.pending?.();
+        if (lastProgress) for (const view of group) view.progress?.(lastProgress);
+      }
+      if (lastSections) for (const view of group) view.sections?.(...lastSections);
+      if (lastOnScreen) list.onScreen(lastOnScreen);
+      if (lastViewed) list.viewed(lastViewed);
+
+      // Registered after the group's own, so it runs once the cover is gone.
+      live.addEventListener("abort", () => {
+        shown = undefined;
+        if (!signal.aborted && !lastResult && reorderable(page)) landHash();
+      });
+    },
+  };
+}
+
+/**
+ * Mounts the diffstat, the on-screen tracker, and the Viewed tracker on one page of a visit, holds
+ * its sidebar group's place, and lands `intent` on them until `signal` aborts; the returned
+ * `showSidebar` mounts the group. `viewed` is the visit's Viewed state, shared by its pages.
+ * `codeOwners` and `prReviewers` are the visit's code owners and PR reviewers, read apart; each can
+ * land after the sidebar draws or not at all, and never rejects. The sidebar shows the code owners
+ * once they land, reading a team's members through `teamMembers`, its avatar through `teamAvatar`,
+ * and its whole roster through `teamRoster`, the visit's readers. `owner`, the code owner the
+ * page's URL names, if any, holds the page pending until the reads its filter needs land, the code
+ * owners for a team and the PR reviewers too for a user, then the members of the owning teams for a
+ * user, each for 10 s at most, then narrows the sidebar and the diffs to that owner's files,
+ * counting the teams GitHub names a user as reviewing for and the owning teams whose members list
+ * them, PR reviewer or not. A read still out by then counts as failed: every file shows when the
+ * code owners can't be read, and when the PR reviewers can't, a user keeps the files CODEOWNERS
+ * names them for and those of the owning teams whose members list them. `filter`, when given, makes
+ * each code owner's name in the sidebar's popovers and dialogs filter by that owner. `landHash`,
+ * the visit's, lands the URL's hash once the diffs are revealed, or once a sidebar torn down
+ * mid-read leaves a reorderable diff list uncovered.
+ * `structural`, when given, shows Structural mode on the diffs, requesting the files on screen;
+ * the returned `startStructural` shows a mode later, ignored while a started mode is still live.
+ *
+ * `showSidebar` mounts the sidebar's sections, the diff order, and the j/k file keys until its
+ * signal or `signal` aborts, replaying the page's landing so far and the latest Viewed files, which
+ * the Viewed tracker keeps recording on `signal` while no sidebar is shown; it is ignored while a
+ * shown group is still live. A group shown after landing orders the diffs at once, with no cover.
+ * `whatsNew`, when given, opens the sidebar with its block. `onboarding`, when given, covers the
+ * sidebar's sections and holds the j/k keys until it lifts.
  */
 export function showVisit(
   page: FilesPage,
@@ -233,10 +372,8 @@ export function showVisit(
     teamRoster,
     owner,
     filter,
-    whatsNew,
     landHash,
     structural,
-    onboarding,
   }: {
     intent: PendingIntent;
     diffstat: DiffstatOptions;
@@ -248,24 +385,27 @@ export function showVisit(
     teamRoster: TeamRosterOf;
     owner?: string;
     filter?: OwnerFilter;
-    whatsNew?: WhatsNew;
     landHash: () => void;
     structural?: StructuralMode;
-    onboarding?: OnboardingOptions;
   },
-): { startStructural: (mode: StructuralMode) => void } {
-  const sidebar = showSections(page, signal, { teamMembers, teamAvatar, teamRoster, filter });
-  if (onboarding) showOnboarding(sidebar.root, signal, onboarding);
-  void codeOwners?.then((read) => {
-    if (read && !signal.aborted) sidebar.owners(read);
-  });
-  if (whatsNew) sidebar.root.prepend(whatsNewBlock(page.sidebar.ownerDocument, whatsNew));
+): {
+  startStructural: (mode: StructuralMode) => void;
+  showSidebar: (until: AbortSignal, options?: SidebarOptions) => void;
+} {
   const structuralView = startableStructural(page, signal);
   if (structural) structuralView.start(structural);
+
+  const sidebar = startableSidebar(page, signal, {
+    codeOwners,
+    teamMembers,
+    teamAvatar,
+    teamRoster,
+    filter,
+    landHash,
+  });
+
   const views: LandingView[] = [
     sidebar,
-    showDiffOrder(page, signal, { landHash }),
-    followFileKeys(page, signal, () => onboarding?.choice.whileVeiled.aborted === false),
     showDiffstat(headerOf(page), { ...diffstat, files: page, signal }),
     followOnScreen(
       page,
@@ -275,16 +415,19 @@ export function showVisit(
       },
       signal,
     ),
-    followViewed(page, viewed, sidebar.viewed, signal),
     structuralView,
+    followViewed(page, viewed, sidebar.viewed, signal),
   ];
+
   const keep =
     owner === undefined || codeOwners === undefined
       ? undefined
       : filterOf(owner, codeOwners, prReviewers, teamMembers);
-  // The sidebar draws inside the tree's container, so its own changes must not re-list.
-  land(page, intent, views, { signal, ignore: sidebar.root, keep });
-  return { startStructural: structuralView.start };
+
+  // The sidebar draws inside the tree's container, so its own changes, mounting and unmounting
+  // included, must not re-list.
+  land(page, intent, views, { signal, ignore: sidebar, keep });
+  return { startStructural: structuralView.start, showSidebar: sidebar.show };
 }
 
 const READ_TIMEOUT_MS = 10_000;

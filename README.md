@@ -32,7 +32,8 @@ Checks tabs.
 ### Sections in a sidebar
 
 gh-prism replaces the file tree with a sidebar that sorts changed files into
-Implementation, Tests, Docs & Comments, Config, and Generated / lockfiles.
+Implementation, Tests, Docs & Comments, Config, and Generated / lockfiles. Turn it off in
+gh-prism's settings to get GitHub's file tree and diff order back.
 
 - A file whose changes belong in more than one section is listed under each, marked
   `Partial`.
@@ -325,6 +326,7 @@ syncs these to your other computers:
 - Whether you've revealed the sidebar past its first-run introduction.
 - Whether clicking a line opens a comment box.
 - Whether collapsing a file marks it Viewed.
+- Whether the file sidebar is on.
 
 It keeps these on this computer only:
 
