@@ -6,6 +6,57 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-05: The settings view's layout, with the master switch in a card of its own
+
+- **Asked:** the maintainer asked for six changes to the settings view:
+  - rounded corners;
+  - a header that stands out more, with `gh-prism` in monospace before "Settings";
+  - a master switch that looks different from the others, so it reads as governing the
+    whole extension;
+  - a footer pinned to the popup's bottom, linking gh-prism's new-issue chooser for
+    feedback;
+  - a wider popup that reads as a table of options rather than a list;
+  - the label "Conversation / Overview panel" on the Conversation panel's switch.
+- **Compared:** three variants from `/taste mockup`, each with the same header, pinned
+  footer, and label:
+  - (a) Grouped, 400px wide: the master switch in a card of its own with Primer's medium
+    ToggleSwitch, and the other switches in one bordered group under a "Features" heading,
+    ruled between rows;
+  - (b) Header, 440px wide: the master switch in the pinned header band, and the other
+    switches in a data table with Feature and State column heads;
+  - (c) Sheet, 480px wide: one ruled table with Feature, What it does, and State columns,
+    headed by the master switch as its caption row.
+- **Won:** (a), without the On and Off text beside each switch. The card and group edges
+  take Primer's Box border, `--borderColor-default`, rather than `--borderColor-emphasis`.
+- **Why:**
+  - **The maintainer's pick:** (c) was recommended, because every switch fits in the popup
+    at once at 480px. The maintainer picked (a) even though its content scrolls under the
+    pinned header and footer at the popup's 600px cap.
+  - **No On or Off text:** in the maintainer's words, "people understand what switches
+    mean". The knob's side still shows the state without colour. A screen reader hears the
+    same name and state as before, because the text was hidden from it and the state comes
+    from `aria-checked`. This replaces the On/Off text pick in the "switches, theme, and
+    heading" entry below.
+  - **Heading:** the maintainer asked for gh-prism's name before "Settings", which
+    replaces the same entry's pick of "Settings" alone.
+  - **Corners:** Chrome and Firefox draw the popup's window with rounded corners and clip
+    the page to them, so the view draws no corners of its own.
+  - **Box border:** the edges are no control, and they don't carry the grouping on their
+    own. `exceptions.md` has the entry.
+- **Contrast,** from `@primer/primitives` 11.10.0's themes, measured on the built view:
+
+  | Pair | Light | Dark | Floor |
+  | --- | --- | --- | --- |
+  | heading (`--fgColor-default`) on the header band (`--bgColor-muted`) | 14.84:1 | 15.91:1 | 7:1 |
+  | footer link (`--fgColor-accent`) on the footer band (`--bgColor-muted`) | 4.88:1 | 5.59:1 | 4.5:1 |
+  | link-external icon (`--fgColor-muted`) on the footer band | 5.74:1 | 5.94:1 | 3:1 |
+  | "Features" heading (`--fgColor-muted`) on the page | 6.11:1 | 6.50:1 | 4.5:1 |
+  | card, group, header, and footer edges (`--borderColor-default`) on the page | 1.43:1 | 1.92:1 | 3:1, excepted |
+  | rules between rows (`--borderColor-muted`) on the page | 1.28:1 | 1.52:1 | 3:1, excepted |
+
+  APCA, the advisory second read, puts the footer link at Lc 70.6 in light and 42.8 in
+  dark, and the "Features" heading at Lc 80.5 and 45.8.
+
 ## 2026-12-05: The Lines changed by section switch's wording
 
 - **Asked:** EXC-2441 asked for a setting that turns the diffstat, gh-prism's lines

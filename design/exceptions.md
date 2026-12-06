@@ -75,3 +75,14 @@ the departure as intended.
   The header row puts the team's avatar, name, and member count above its members, and the
   boxes sit 12px apart where the rows inside sit 4px apart. The header's `--bgColor-muted`
   fill only echoes the edge, at 1.06:1 and 1.19:1. `decisions.md` has the pick.
+- **Settings view edges: Primer's Box border, below the 3:1 floor.** The floor holds
+  non-text UI to 3:1. In the settings view, the master switch's card, the Features group,
+  the header's bottom rule, and the footer's top rule take Primer's Box border,
+  `--borderColor-default`, which is 1.43:1 against `--bgColor-default` in a light theme
+  and 1.92:1 in a dark one. The rules between the group's rows take `--borderColor-muted`,
+  1.28:1 and 1.52:1. None of them is a control, and none is what sets the master switch
+  apart from the switches it governs: its title-size label, its medium switch, the
+  "Features" heading, and the 20px between the card and that heading do. Each switch's own
+  edges hold 3:1 (`patterns.md` § Switches). The header's and footer's `--bgColor-muted`
+  fill only echoes their rules, at 1.06:1 in a light theme and 1.09:1 in a dark one.
+  `decisions.md` has the pick.
