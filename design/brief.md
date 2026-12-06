@@ -35,8 +35,10 @@ hover and focus, so a reviewer who never looks for it never sees it.
   icon gives way to its chevron, and a control's tooltip names its action and key. Focus
   shows the same detail as hover, so a keyboard user gets it too. A commit's Older and
   Newer, the Conversation button, the commit message toggle, and the file-tree toggle are
-  the exceptions: each shows its key as a keycap at rest, so a reader sees the keys
-  without hovering, because the maintainer asked for it.
+  the exceptions: by default each shows its key as a keycap at rest, so a reader sees the
+  keys without hovering, because the maintainer asked for it. The keycap hints setting in
+  the settings view turns those keycaps off. Every key still works, and gh-prism's own
+  controls still name their keys in their tooltips.
 - **Move only to confirm an action or show a state change.** Keep motion brief, never
   block input on it, and let a frequent action such as stepping through files with `j`
   land without a flourish. The one exception: a truncated name in the sidebar scrolls back
