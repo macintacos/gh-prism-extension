@@ -53,6 +53,26 @@ test("the settings view follows the browser's light and dark preference", async 
   }
 });
 
+/** Chrome and Firefox cap a popup at 800×600 px and scroll what's taller. */
+const POPUP_MAX_HEIGHT = 600;
+
+test("the settings view keeps its header and footer in view while the switches scroll", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", POPUP_ORIGIN_LIMIT);
+  await page.setViewportSize({ width: 400, height: POPUP_MAX_HEIGHT });
+  await page.goto(await popupUrlOf(context));
+  const footer = await page.locator("footer").boundingBox();
+
+  await page.mouse.wheel(0, POPUP_MAX_HEIGHT);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  expect(footer && Math.round((footer.y + footer.height) * 100) / 100).toBe(POPUP_MAX_HEIGHT);
+  expect((await page.locator("header").boundingBox())?.y).toBe(0);
+});
+
 test("the file sidebar switch hides and shows gh-prism's sidebar on an open Files view", async ({
   browserName,
   context,

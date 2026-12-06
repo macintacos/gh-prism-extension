@@ -4,7 +4,7 @@
  */
 
 import { readSetting, type SwitchSetting } from "../../utils/settings";
-import { el } from "../content/ui/dom";
+import { el, icon } from "../content/ui/dom";
 import { prismMark } from "../content/ui/mark";
 
 /** What the settings view draws, and the tab API it reloads GitHub's tabs through. */
@@ -87,6 +87,7 @@ export async function mountSettingsView(
       ),
       notice,
     ),
+    feedbackFooter(doc),
   );
 }
 
@@ -95,7 +96,7 @@ const settingsHeader = (doc: Document): HTMLElement =>
   el(
     doc,
     "header",
-    "gh-prism-settings-header tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
+    "gh-prism-settings-header tw:sticky tw:top-0 tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
     prismMark(doc),
     el(
       doc,
@@ -105,6 +106,36 @@ const settingsHeader = (doc: Document): HTMLElement =>
       " Settings",
     ),
   );
+
+/** Octicons 19.15.0 (MIT, GitHub Inc.): issue-opened, its two paths joined. */
+const ISSUE_OPENED_ICON =
+  "M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z";
+
+/** Octicons 19.15.0 (MIT, GitHub Inc.): link-external. */
+const LINK_EXTERNAL_ICON =
+  "M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z";
+
+/** A link to gh-prism's new-issue chooser, opening in a new tab, pinned to the popup's bottom. */
+function feedbackFooter(doc: Document): HTMLElement {
+  const link = el(
+    doc,
+    "a",
+    "tw:inline-flex tw:items-center tw:gap-1.5 tw:min-h-6 tw:rounded-[var(--borderRadius-small)] tw:text-[color:var(--fgColor-accent)] tw:no-underline tw:underline-offset-[0.2em] tw:hover:underline tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2",
+    icon(doc, ISSUE_OPENED_ICON, {}),
+    "Report a bug or suggest a feature",
+    icon(doc, LINK_EXTERNAL_ICON, { width: "12", height: "12", class: "tw:text-fg-muted" }),
+  );
+  link.href = "https://github.com/macintacos/gh-prism-extension/issues/new/choose";
+  link.target = "_blank";
+  link.rel = "noreferrer";
+
+  return el(
+    doc,
+    "footer",
+    "tw:sticky tw:bottom-0 tw:flex tw:border-t tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-2 tw:text-body-small tw:leading-body-small",
+    link,
+  );
+}
 
 /**
  * The master switch's card: its row, then `notes`, the off sentence and the reload offer, under a

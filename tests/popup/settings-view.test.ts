@@ -152,6 +152,17 @@ describe("mountSettingsView", () => {
     expect(statusOf(root)).toBe("");
   });
 
+  it("ends with a link to gh-prism's new-issue chooser, opening in a new tab", async () => {
+    const { root } = await mount();
+
+    const footer = root.lastElementChild;
+    const link = footer?.querySelector("a");
+    expect(footer?.tagName).toBe("FOOTER");
+    expect(link?.href).toBe("https://github.com/macintacos/gh-prism-extension/issues/new/choose");
+    expect(link?.target).toBe("_blank");
+    expect(link?.rel).toBe("noreferrer");
+  });
+
   it("heads the view with the mark before the gh-prism Settings heading", async () => {
     const { root } = await mount();
 
