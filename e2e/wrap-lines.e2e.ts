@@ -205,6 +205,40 @@ const geometry = (page: Page) =>
 
 type Geometry = Awaited<ReturnType<typeof geometry>>;
 
+/** The first table's width, its box's inner width, and each side's code cell width, from a split
+    row. */
+const columnWidths = (page: Page) =>
+  page.evaluate(() => {
+    const table = document.querySelector("table[data-diff-anchor]");
+    const row = [...(table?.querySelectorAll<HTMLTableRowElement>("tbody tr") ?? [])].find(
+      ({ cells }) => cells.length === 4,
+    );
+    const [, oldCode, , newCode] = row ? [...row.cells] : [];
+    if (!table?.parentElement || !oldCode || !newCode) throw new Error("no split table");
+    return {
+      table: table.getBoundingClientRect().width,
+      box: table.parentElement.clientWidth,
+      old: oldCode.getBoundingClientRect().width,
+      new: newCode.getBoundingClientRect().width,
+    };
+  });
+
+// Refined GitHub's no-unnecessary-split-diff-view rules, verbatim but flattened (26.11.6,
+// `assets/refined-github.css`).
+const REFINED_GITHUB_NO_SPLIT_DIFF = `
+.rgh-no-split-diff { table-layout: auto !important; }
+.rgh-no-split-diff.rgh-only-additions { --rgh-left-side-d: none; --rgh-right-side-w: 100%; }
+.rgh-no-split-diff.rgh-only-deletions { --rgh-right-side-d: none; --rgh-left-side-w: 100%; }
+.rgh-no-split-diff .diff-line-number { min-width: 40px; }
+.rgh-no-split-diff .diff-line-row > td:nth-child(2) {
+  display: var(--rgh-left-side-d, table-cell) !important;
+  width: var(--rgh-left-side-w, auto) !important;
+}
+.rgh-no-split-diff .diff-line-row > td:nth-child(4) {
+  display: var(--rgh-right-side-d, table-cell) !important;
+  width: var(--rgh-right-side-w, auto) !important;
+}`;
+
 /** Each side's text in `moved` sits left of `rest` by the scroll, clamped to that side's reach. */
 function expectTextShifted(rest: Geometry, moved: Geometry) {
   for (const side of ["old", "new"] as const) {
@@ -223,6 +257,22 @@ const inners = (page: Page, selector: string) =>
       transform: getComputedStyle(node).transform,
     })),
   );
+
+test("an unwrapped one-sided commit file keeps both split sides under Refined GitHub's side hiding", async ({
+  bundle,
+  page,
+}) => {
+  await mountHarness(page, bundle, readFixture("commit-page-diff-split.html"));
+  await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
+  await page
+    .locator("table[data-diff-anchor]")
+    .evaluate((table) => table.classList.add("rgh-no-split-diff", "rgh-only-additions"));
+
+  await page.evaluate(() => window.unwrapDiffs());
+
+  const widths = await columnWidths(page);
+  expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
+});
 
 test("on a commit's unified view, every line shifts by the same scroll once it passes the deletions' reach", async ({
   bundle,
@@ -547,6 +597,28 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       );
       for (const { width, text } of widths) expect(width).toBeGreaterThanOrEqual(Math.floor(text));
       expect(await page.locator("table[data-diff-anchor] tr").count()).toBe(rows);
+    });
+
+    test("an unwrapped split file keeps its sides the same width at its box's width under an auto table layout, across a resize", async ({
+      bundle,
+      page,
+    }) => {
+      await mountHarness(page, bundle, tables.split);
+      // Refined GitHub marks every data-cell split table so; here it stands for any auto layout.
+      await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
+      await page
+        .locator("table[data-diff-anchor]")
+        .evaluate((table) => table.classList.add("rgh-no-split-diff"));
+
+      await page.evaluate(() => window.unwrapDiffs());
+      await expect.poll(async () => (await scrollRanges(page))[0]).toBeGreaterThan(0);
+
+      for (const width of [700, 1000]) {
+        await page.setViewportSize({ width, height: 720 });
+        const widths = await columnWidths(page);
+        expect(toHundredths(widths.table)).toBe(toHundredths(widths.box));
+        expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
+      }
     });
 
     test("a hunk header's text holds still while its file scrolls sideways", async ({

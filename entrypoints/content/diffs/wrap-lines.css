@@ -6,6 +6,8 @@
    which also sits in hunk headers; those stay wrapped, so only a text cell's line shifts.
    Keep in sync with files-page.ts's role constants. gh-prism hooks:
    .gh-prism-structural-notice and Structural's loading line, the box's other children.
+   Refined GitHub hooks: .rgh-no-split-diff (its table-layout: auto !important, 0,1,0) and its
+   .diff-line-row > td:nth-child(2|4) side hiding (!important, 0,3,1), both outranked.
    wrap-lines.ts mounts this sheet and writes data-gh-prism-wrap="off" on <html> while
    unwrapped; side-scroll.ts writes --gh-prism-x, --gh-prism-reach,
    --gh-prism-reach-old, and --gh-prism-reach-new on a table's parent. */
@@ -32,6 +34,21 @@ html[data-gh-prism-wrap="off"] div:has(> table[data-diff-anchor]) > * {
    inline would push it over the code; !important beats an inline style. */
 html[data-gh-prism-wrap="off"] div:has(> table[data-diff-anchor]) > :not(table) {
   top: auto !important;
+}
+
+/* Refined GitHub's no-unnecessary-split-diff-view sets an auto layout, where an unwrapped line's
+   max-content width sizes its column, and hides a one-sided file's empty side, which under a fixed
+   layout shifts the code into a number column. GitHub's layout and both sides come back. */
+html[data-gh-prism-wrap="off"] table[data-diff-anchor] {
+  table-layout: fixed !important;
+}
+
+html[data-gh-prism-wrap="off"]
+  table[data-diff-anchor].rgh-no-split-diff
+  .diff-line-row
+  > td:is(:nth-child(2), :nth-child(4)) {
+  display: table-cell !important;
+  width: auto !important;
 }
 
 /* The code clips, not its cell, whose add-comment button, action bar, and inline markers hang past
