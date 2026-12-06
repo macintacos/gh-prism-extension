@@ -60,7 +60,7 @@ export const SETTINGS = [
   defineSwitch({
     key: "conversationPanel",
     default: true,
-    label: "Conversation panel",
+    label: "Conversation / Overview panel",
     description:
       "Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\\.",
   }),
