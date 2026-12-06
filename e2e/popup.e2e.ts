@@ -80,10 +80,13 @@ test("the settings view keeps its header and footer in view while the switches s
       0,
       toggle.getBoundingClientRect().top + window.scrollY - header.offsetHeight / 2,
     );
-    const knob = (
+    const knobBox = (
       toggle.querySelector(".gh-prism-switch-knob") as HTMLElement
     ).getBoundingClientRect();
-    const hit = document.elementFromPoint(knob.x + knob.width / 2, knob.y + knob.height / 2);
+    const hit = document.elementFromPoint(
+      knobBox.x + knobBox.width / 2,
+      knobBox.y + knobBox.height / 2,
+    );
     return hit !== null && header.contains(hit);
   });
   expect(headerOnTop).toBe(true);
