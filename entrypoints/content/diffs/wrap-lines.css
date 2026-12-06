@@ -34,6 +34,13 @@ html[data-gh-prism-wrap="off"] div:has(> table[data-diff-anchor]) > :not(table) 
   top: auto !important;
 }
 
+/* GitHub's own layout, pinned. Unwrapped lines are max-content wide, so under an auto layout, which
+   Refined GitHub sets with !important on split tables, each side's longest line sizes its column
+   and the table outgrows its box. */
+html[data-gh-prism-wrap="off"] table[data-diff-anchor] {
+  table-layout: fixed !important;
+}
+
 /* The code clips, not its cell, whose add-comment button, action bar, and inline markers hang past
    its edges. GitHub draws a line's code inline, where overflow does nothing.
    ponytail: find-in-page can't scroll to a match clipped off the right edge, since the text is

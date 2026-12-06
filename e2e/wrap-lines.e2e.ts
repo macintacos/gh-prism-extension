@@ -205,6 +205,21 @@ const geometry = (page: Page) =>
 
 type Geometry = Awaited<ReturnType<typeof geometry>>;
 
+/** The first table's width, its box's, and each side's code column width, from a split row. */
+const columnWidths = (page: Page) =>
+  page.locator("table[data-diff-anchor]").evaluate((table) => {
+    const width = (node: Element) => Math.round(node.getBoundingClientRect().width * 100) / 100;
+    const row = [...table.querySelectorAll("tr")].find(({ cells }) => cells.length === 4);
+    const [, oldCode, , newCode] = row ? [...row.cells] : [];
+    if (!oldCode || !newCode || !table.parentElement) throw new Error("no split row");
+    return {
+      table: width(table),
+      box: table.parentElement.clientWidth,
+      old: width(oldCode),
+      new: width(newCode),
+    };
+  });
+
 /** Each side's text in `moved` sits left of `rest` by the scroll, clamped to that side's reach. */
 function expectTextShifted(rest: Geometry, moved: Geometry) {
   for (const side of ["old", "new"] as const) {
@@ -547,6 +562,28 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       );
       for (const { width, text } of widths) expect(width).toBeGreaterThanOrEqual(Math.floor(text));
       expect(await page.locator("table[data-diff-anchor] tr").count()).toBe(rows);
+    });
+
+    test("an unwrapped split file keeps its sides the same width at its box's width under an auto table layout, across a resize", async ({
+      bundle,
+      page,
+    }) => {
+      await mountHarness(page, bundle, tables.split);
+      // Refined GitHub's no-unnecessary-split-diff-view sets this on every data-cell split table.
+      await page.addStyleTag({ content: ".rgh-no-split-diff { table-layout: auto !important; }" });
+      await page
+        .locator("table[data-diff-anchor]")
+        .evaluate((table) => table.classList.add("rgh-no-split-diff"));
+
+      await page.evaluate(() => window.unwrapDiffs());
+      await expect.poll(async () => (await scrollRanges(page))[0]).toBeGreaterThan(0);
+
+      for (const width of [700, 1000]) {
+        await page.setViewportSize({ width, height: 720 });
+        const columns = await columnWidths(page);
+        expect(columns.table).toBe(columns.box);
+        expect(columns.old).toBe(columns.new);
+      }
     });
 
     test("a hunk header's text holds still while its file scrolls sideways", async ({

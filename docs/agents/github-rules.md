@@ -791,6 +791,17 @@ on a private one.
   without GitHub's sheet must position the `td` too: in Firefox, a static `td` is the
   code's offset parent but not the inner's, which then measures from the table (Chromium
   and Firefox, signed in, 2026-11-14).
+- **Expect Refined GitHub to give every split table of the data-cell markup
+  `table-layout: auto !important`.** Its no-unnecessary-split-diff-view feature adds
+  `rgh-no-split-diff` to a four-column table with no `td:nth-child(2) > .deletion` or no
+  `td:nth-child(4) > .addition`, meaning to hide the side with no changes. The data-cell
+  markup's code carries no `.deletion` or `.addition` class, so every split table on a
+  pull request gets the class, while the feature's hiding rules, written for
+  `.diff-line-row`, hide nothing there. Under auto layout an unwrapped line's max-content
+  width sizes its column, so `wrap-lines.css` pins `table-layout: fixed !important` while
+  unwrapped (Refined GitHub 26.11.6, Chromium, signed in, 2026-12-06). Re-check: with
+  Refined GitHub loaded, read each `table[data-diff-anchor]`'s classes and computed
+  `table-layout` on a pull request in Split.
 - **Test the menu against the captured menus:** `tests/fixtures/layout-menu-pr.html` and
   `tests/fixtures/layout-menu-commit.html`, each opened from the gear with Unified saved.
 - **Test the gear against the captured toolbars:**
