@@ -47,8 +47,9 @@ const switchOf = (root: HTMLElement, label: string): HTMLButtonElement => {
 const nameOf = (node: Element): string | null | undefined =>
   document.getElementById(node.getAttribute("aria-labelledby") ?? "")?.textContent;
 
-const statusOf = (root: HTMLElement): string | null | undefined =>
-  root.querySelector('[role="status"]')?.textContent;
+/** Everything the view's live regions hold, in order. */
+const statusOf = (root: HTMLElement): string =>
+  [...root.querySelectorAll('[role="status"]')].map((node) => node.textContent).join("");
 
 const NOTICE = "Couldn't save that change, so the switch is back as it was.";
 
@@ -71,6 +72,18 @@ describe("mountSettingsView", () => {
       expect(node.tagName).toBe("BUTTON");
       expect(node.getAttribute("type")).toBe("button");
     }
+  });
+
+  it("lists every switch but the master switch under a heading of its own", async () => {
+    const { root } = await mount();
+
+    const list = root.querySelector("ul");
+    expect(list?.previousElementSibling?.tagName).toBe("H2");
+    expect([...(list?.querySelectorAll('[role="switch"]') ?? [])].map(nameOf)).toEqual([
+      "First",
+      "Second",
+      "Third",
+    ]);
   });
 
   it("describes a switch by its description when it has one", async () => {
@@ -241,6 +254,27 @@ describe("the master switch", () => {
     expect(tabs.query).toHaveBeenCalledWith({ url: "https://github.com/*" });
     expect(buttonNamed(root, "Reload GitHub tabs")).toBeDefined();
     expect(buttonNamed(root, "Not now")).toBeDefined();
+  });
+
+  it("reads the off sentence and the offer right after the master switch, before the others", async () => {
+    const { root } = await mount(stubTabs([{ id: 1 }]));
+    await flipMaster(root);
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain(OFFER);
+    });
+
+    const sentences = [OFF, OFFER].map((text) =>
+      [...root.querySelectorAll("p")].find((node) => node.textContent === text),
+    );
+
+    for (const sentence of sentences) {
+      expect(switchOf(root, "Master").compareDocumentPosition(sentence as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(sentence?.compareDocumentPosition(switchOf(root, "First"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
   });
 
   it("reloads every GitHub tab on accepting, even when one reload fails", async () => {

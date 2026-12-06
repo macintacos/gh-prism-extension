@@ -13,7 +13,7 @@
 
 /* A fixed width, so the popup doesn't resize when the notice appears. */
 body {
-  width: 320px;
+  width: 400px;
   margin: 0;
   background-color: var(--bgColor-default);
   color: var(--fgColor-default);
@@ -66,6 +66,28 @@ body {
   border-color: var(--controlKnob-borderColor-checked);
   background-color: var(--controlKnob-bgColor-checked);
   transform: translateX(16px); /* track width − track height */
+}
+
+/* Primer's medium ToggleSwitch sets the master switch apart from the features it governs. */
+.gh-prism-switch-medium .gh-prism-switch-track {
+  width: var(--base-size-64);
+  height: var(--control-medium-size);
+}
+
+.gh-prism-switch-medium .gh-prism-switch-knob {
+  width: 30px;
+  height: 30px;
+}
+
+.gh-prism-switch-medium[aria-checked="true"] .gh-prism-switch-knob {
+  transform: translateX(32px); /* track width − track height */
+}
+
+/* The rule over the off sentence and the reload offer shows only while one of them does. Their
+   live region stays rendered, so its next sentence is still announced. */
+.gh-prism-settings-master-notes:has(p:not(:empty)) {
+  margin-top: var(--base-size-12);
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
 /* Disabled while gh-prism is off: Primer's disabled ToggleSwitch, still showing its saved value. */

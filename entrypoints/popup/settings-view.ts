@@ -26,7 +26,7 @@ export interface SettingsViewOptions {
 }
 
 const SENTENCE =
-  "tw:m-0 tw:px-4 tw:text-body-small tw:leading-body-small tw:text-fg-muted tw:text-pretty tw:not-empty:py-3";
+  "tw:m-0 tw:text-body-small tw:leading-body-small tw:text-fg-muted tw:text-pretty tw:not-empty:pt-3";
 
 /** Draws `settings` into `root` at their saved values, read before anything is drawn. */
 export async function mountSettingsView(
@@ -34,57 +34,90 @@ export async function mountSettingsView(
   { settings, master, tabs }: SettingsViewOptions,
 ): Promise<void> {
   const saved = await Promise.all(settings.map((setting) => readSetting(setting)));
+  // Fails open, as readSetting does.
+  const savedValue = (setting: SwitchSetting): boolean =>
+    saved[settings.indexOf(setting)] ?? setting.default;
 
   const doc = root.ownerDocument;
-  const notice = el(doc, "p", `gh-prism-settings-notice ${SENTENCE}`);
+  const notice = el(doc, "p", `gh-prism-settings-notice tw:px-1 ${SENTENCE}`);
   notice.setAttribute("role", "status");
   const offSentence = el(doc, "p", `gh-prism-settings-off ${SENTENCE}`);
   const offer = reloadOffer(doc, tabs);
 
-  const others: HTMLButtonElement[] = [];
+  const features = settings
+    .filter((setting) => setting !== master)
+    .map((setting) => settingRow(doc, setting, savedValue(setting), { size: "small", notice }));
   const showMaster = (on: boolean): void => {
     offSentence.textContent = on ? "" : OFF;
-    for (const toggle of others) {
+    for (const { toggle } of features) {
       if (on) toggle.removeAttribute("aria-disabled");
       else toggle.setAttribute("aria-disabled", "true");
     }
   };
-  const rows = settings.map((setting, i) => {
-    const value = saved[i] ?? setting.default;
-    if (setting !== master) {
-      const row = settingRow(doc, setting, value, { notice });
-      others.push(row.toggle);
-      return row;
-    }
-    return settingRow(doc, setting, value, {
-      notice,
-      onShow: showMaster,
-      onSaved: (toggle) => void offer.show(toggle),
-    });
-  });
-  // Fails open, as readSetting does.
-  showMaster(saved[settings.indexOf(master)] ?? master.default);
+  const masterRow = settings.includes(master)
+    ? settingRow(doc, master, savedValue(master), {
+        size: "medium",
+        notice,
+        onShow: showMaster,
+        onSaved: (toggle) => void offer.show(toggle),
+      }).row
+    : undefined;
+  showMaster(savedValue(master));
 
   root.append(
+    settingsHeader(doc),
     el(
       doc,
-      "header",
-      "gh-prism-settings-header tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
-      prismMark(doc),
+      "main",
+      "tw:px-3 tw:py-4",
+      ...(masterRow ? [masterCard(doc, masterRow, [offSentence, offer.root])] : []),
       el(
         doc,
-        "h1",
-        "tw:m-0 tw:text-title-small tw:leading-title-small tw:font-semibold tw:text-balance",
-        el(doc, "span", "tw:font-mono", "gh-prism"),
-        " Settings",
+        "h2",
+        "tw:mx-1 tw:mt-5 tw:mb-2 tw:text-body-small tw:leading-body-small tw:font-semibold tw:text-fg-muted",
+        "Features",
       ),
+      el(
+        doc,
+        "ul",
+        "gh-prism-settings tw:m-0 tw:list-none tw:p-0 tw:rounded-medium tw:border tw:border-border-default",
+        ...features.map(({ row }) =>
+          el(doc, "li", "tw:px-4 tw:py-3 tw:not-first:border-t tw:border-border-muted", row),
+        ),
+      ),
+      notice,
     ),
-    el(doc, "ul", "gh-prism-settings tw:m-0 tw:list-none tw:p-0", ...rows.map(({ li }) => li)),
-    offSentence,
-    notice,
-    offer.root,
   );
 }
+
+/** The mark, then gh-prism's name in monospace before "Settings". */
+const settingsHeader = (doc: Document): HTMLElement =>
+  el(
+    doc,
+    "header",
+    "gh-prism-settings-header tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border-default tw:bg-bg-muted tw:px-4 tw:py-3",
+    prismMark(doc),
+    el(
+      doc,
+      "h1",
+      "tw:m-0 tw:text-title-small tw:leading-title-small tw:font-semibold tw:text-balance",
+      el(doc, "span", "tw:font-mono", "gh-prism"),
+      " Settings",
+    ),
+  );
+
+/**
+ * The master switch's card: its row, then `notes`, the off sentence and the reload offer, under a
+ * rule `popup.css` draws only while one of them shows.
+ */
+const masterCard = (doc: Document, row: HTMLElement, notes: readonly Node[]): HTMLElement =>
+  el(
+    doc,
+    "div",
+    "gh-prism-settings-master tw:rounded-medium tw:border tw:border-border-default tw:p-4 tw:shadow-[var(--shadow-resting-small)]",
+    row,
+    el(doc, "div", "gh-prism-settings-master-notes", ...notes),
+  );
 
 const OFF = "gh-prism is off on GitHub until you turn it back on.";
 const OFFER = "Open GitHub tabs keep what they show until they reload.";
@@ -112,12 +145,7 @@ function reloadOffer(
   reload.type = "button";
   notNow.type = "button";
   // `hidden` goes on a bare wrapper: the inner row's `tw:flex` would override it.
-  const buttons = el(
-    doc,
-    "div",
-    "",
-    el(doc, "div", "tw:flex tw:gap-2 tw:px-4 tw:pb-3", reload, notNow),
-  );
+  const buttons = el(doc, "div", "", el(doc, "div", "tw:flex tw:gap-2 tw:pt-2", reload, notNow));
   buttons.hidden = true;
 
   let ids: number[] = [];
@@ -171,7 +199,9 @@ async function reloadTabs(
   }
 }
 
-interface RowHooks {
+interface RowOptions {
+  /** Primer's ToggleSwitch size: medium sets the master switch apart from the features. */
+  readonly size: "small" | "medium";
   readonly notice: HTMLElement;
   /** Hears every value the switch shows after it is drawn. */
   readonly onShow?: (on: boolean) => void;
@@ -184,10 +214,17 @@ function settingRow(
   doc: Document,
   setting: SwitchSetting,
   saved: boolean,
-  hooks: RowHooks,
-): { li: HTMLLIElement; toggle: HTMLButtonElement } {
+  options: RowOptions,
+): { row: HTMLDivElement; toggle: HTMLButtonElement } {
   const id = `gh-prism-setting-${setting.key}`;
-  const label = el(doc, "span", "tw:font-semibold", setting.label);
+  const label = el(
+    doc,
+    "span",
+    options.size === "medium"
+      ? "tw:text-title-small tw:leading-title-small tw:font-semibold"
+      : "tw:font-semibold",
+    setting.label,
+  );
   label.id = `${id}-label`;
   const labelAndDescription = el(doc, "div", "tw:flex tw:flex-col tw:gap-1", label);
 
@@ -197,12 +234,13 @@ function settingRow(
     "gh-prism-switch tw:inline-flex tw:p-0 tw:[border:0] tw:[background:none] tw:cursor-pointer tw:focus-visible:outline-none",
     switchTrack(doc),
   );
+  if (options.size === "medium") toggle.classList.add("gh-prism-switch-medium");
   toggle.type = "button";
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-labelledby", label.id);
   const show = (on: boolean): void => {
     toggle.setAttribute("aria-checked", String(on));
-    hooks.onShow?.(on);
+    options.onShow?.(on);
   };
   toggle.setAttribute("aria-checked", String(saved));
 
@@ -220,18 +258,18 @@ function settingRow(
 
   toggle.addEventListener("click", () => {
     if (toggle.getAttribute("aria-disabled") === "true") return;
-    void saveFlip(setting, toggle, show, hooks.notice).then((landed) => {
-      if (landed) hooks.onSaved?.(toggle);
+    void saveFlip(setting, toggle, show, options.notice).then((landed) => {
+      if (landed) options.onSaved?.(toggle);
     });
   });
-  const li = el(
+  const row = el(
     doc,
-    "li",
-    "gh-prism-setting tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-4 tw:border-b tw:border-border-muted tw:px-4 tw:py-3",
+    "div",
+    "gh-prism-setting tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-4",
     labelAndDescription,
     toggle,
   );
-  return { li, toggle };
+  return { row, toggle };
 }
 
 const switchTrack = (doc: Document): HTMLSpanElement =>
