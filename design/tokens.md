@@ -63,6 +63,9 @@ overlay, in
 The spectrum is `SECTION_SPECTRUM` in `ui/section-catalog.ts`: a left-to-right band of
 every section's hue, in section order.
 
+The settings view reads the same variables from `@primer/primitives`, which
+[`entrypoints/popup/popup.css`](../entrypoints/popup/popup.css) imports.
+
 ## Section edge
 
 A section's hairline is `--color-hue-edge` in `ui/tailwind.css`, applied as

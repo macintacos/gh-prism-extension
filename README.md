@@ -213,6 +213,11 @@ links to example pull requests.
 
 </details>
 
+### Settings
+
+Click gh-prism's icon in the browser toolbar to open its settings. A switch there applies
+to every open GitHub tab at once, with no reload.
+
 ## Install
 
 Install gh-prism from the

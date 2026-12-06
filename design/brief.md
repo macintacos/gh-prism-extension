@@ -21,7 +21,9 @@ hover and focus, so a reviewer who never looks for it never sees it.
 - **Take every colour, face, size, and radius from Primer.** GitHub themes Primer's
   variables, so an element built from them follows the reviewer's theme with no variant of
   its own. The file icons are one exception, in `tokens.md` § Colour; a conventional
-  commit's type label is the other, in `exceptions.md`.
+  commit's type label is the other, in `exceptions.md`. The settings view, an extension
+  page, can't see GitHub's theme, so it reads the same variables from Primer's published
+  tokens and follows the browser's light or dark preference.
 - **Spend colour on four things only: sections, file types, lines added or removed, and a
   conventional commit's type label.** A file type's colour is its icon's, such as Rust's
   or npm's. Git status colours stay off file names and icons, because a coloured name
@@ -47,7 +49,7 @@ hover and focus, so a reviewer who never looks for it never sees it.
   open and close the Conversation panel on a pull request, or to hide and show the message
   on a commit's page.
 - **Play no sound.** gh-prism runs inside github.com, where a sound would surprise the
-  reviewer, and it has no settings surface to turn one off.
+  reviewer.
 - **Say an empty or degraded state in one plain sentence, with no illustration and no
   icon.** The sidebar's "Grouped by path" notices are the model.
 - **Hold a loading view back 150 ms, then show the spectrum with a label and a count.** A
