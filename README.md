@@ -107,7 +107,8 @@ them (`N/M`).
 
 ### Lines changed by section
 
-The lines-changed count in the header splits into one count per section.
+The lines-changed count in the header splits into one count per section. The Lines changed
+by section switch in gh-prism's settings turns these counts off and leaves GitHub's own.
 
 - It shows on Files changed and commit pages, and on a pull request's Conversation,
   Commits, and Checks tabs.
@@ -224,11 +225,11 @@ is open, flipping it offers to reload those tabs. Every other switch applies to 
 GitHub tab at once, with no reload.
 
 <details>
-<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, and File sidebar, turned on</summary>
+<summary>Screenshot: the settings view with its switches, gh-prism on GitHub, Conversation panel, File sidebar, and Lines changed by section, turned on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with three switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; and File sidebar, described as Groups changed files into sections and orders the diffs to match.">
+  <img src="docs/images/settings-light.png" width="320" alt="The gh-prism settings view, headed Settings, with four switches, all set to On: gh-prism on GitHub, described as Turn it off to see GitHub's own pages; Conversation panel, described as Read and reply to a pull request's Conversation beside its diffs, from Files changed's toolbar or Shift+\; File sidebar, described as Groups changed files into sections and orders the diffs to match; and Lines changed by section, described as Splits the lines-changed count in the header and each file header by section.">
 </picture>
 
 </details>
@@ -331,7 +332,8 @@ It also uses the browser's extension storage. When Chrome sync or Firefox Sync i
 syncs these to your other computers:
 
 - Which side the sidebar is on.
-- Whether the header shows lines changed by section or GitHub's total.
+- Whether lines changed by section is on, and whether the header shows it or GitHub's
+  total.
 - Whether a commit's message shows as Markdown or plain text.
 - Whether the Conversation panel is on, whether it's pinned, and whether it's open.
 - Whether you hid the commit message.

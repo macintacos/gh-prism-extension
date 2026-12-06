@@ -6,6 +6,29 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-05: The Lines changed by section switch's wording
+
+- **Asked:** EXC-2441 asked for a setting that turns the diffstat, gh-prism's lines
+  changed by section, off.
+- **Compared:**
+  - (a) "Split the lines-changed count in the header and in each file header by section.
+    Click one to switch to GitHub's total."
+  - (b) "Breaks the lines-changed counts out by section, in the header and each file
+    header; click one for GitHub's total."
+  - (c) "Splits the lines-changed count in the header and each file header by section."
+- **Won:** the label "Lines changed by section", and description (c).
+- **Why:**
+  - **Label:** it is the name `README.md` gives the feature.
+  - **One sentence:** the description shows as one line under the label and is the
+    switch's accessible description, which rules out (a)'s second sentence and (b)'s
+    clause.
+  - **Same form as its neighbour:** verb-first, third person present, like the File
+    sidebar's "Groups changed files into sections and orders the diffs to match."
+  - **Says what disappears:** it names both places the feature shows, the header and each
+    file header.
+  - **No click hint:** the total view's own tooltip already says "Click to split by
+    section".
+
 ## 2026-12-05: The settings view says gh-prism is off and offers to reload GitHub's tabs
 
 - **Asked:** EXC-2438 asked for a master switch that, while off, shows the other switches
