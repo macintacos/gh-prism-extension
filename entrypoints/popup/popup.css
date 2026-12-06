@@ -70,8 +70,7 @@ body {
 
 /* Disabled while gh-prism is off: Primer's disabled ToggleSwitch, still showing its saved value. */
 .gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]),
-.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p,
-.gh-prism-switch[aria-disabled="true"] {
+.gh-prism-setting:has(> .gh-prism-switch[aria-disabled="true"]) p {
   color: var(--fgColor-disabled);
 }
 

@@ -179,7 +179,6 @@ describe("the master switch", () => {
     for (const node of others(root)) expect(node.getAttribute("aria-disabled")).toBe("true");
     expect(switchOf(root, "First").getAttribute("aria-checked")).toBe("true");
     expect(switchOf(root, "Second").getAttribute("aria-checked")).toBe("false");
-    expect(switchOf(root, "Second").textContent).toBe("Off");
 
     switchOf(root, "Second").click();
     await Promise.resolve();

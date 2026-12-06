@@ -185,27 +185,20 @@ function settingRow(
   label.id = `${id}-label`;
   const labelAndDescription = el(doc, "div", "tw:flex tw:flex-col tw:gap-1", label);
 
-  const state = el(doc, "span", "");
-  state.setAttribute("aria-hidden", "true");
   const toggle = el(
     doc,
     "button",
-    "gh-prism-switch tw:inline-flex tw:items-center tw:gap-2 tw:p-0 tw:[border:0] tw:[background:none] tw:text-fg-muted tw:[font-family:inherit] tw:text-body-small tw:cursor-pointer tw:focus-visible:outline-none",
-    state,
+    "gh-prism-switch tw:inline-flex tw:p-0 tw:[border:0] tw:[background:none] tw:cursor-pointer tw:focus-visible:outline-none",
     switchTrack(doc),
   );
   toggle.type = "button";
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-labelledby", label.id);
-  const render = (on: boolean): void => {
-    toggle.setAttribute("aria-checked", String(on));
-    state.textContent = on ? "On" : "Off";
-  };
   const show = (on: boolean): void => {
-    render(on);
+    toggle.setAttribute("aria-checked", String(on));
     hooks.onShow?.(on);
   };
-  render(saved);
+  toggle.setAttribute("aria-checked", String(saved));
 
   if (setting.description !== undefined) {
     const description = el(
