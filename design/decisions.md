@@ -42,8 +42,11 @@ at the top, dated.
   - **Label:** the maintainer asked for "Conversation / Overview panel", which replaces
     the "Conversation panel" label picked in "The Conversation panel switch's wording"
     entry below.
-  - **Corners:** Chrome and Firefox draw the popup's window with rounded corners and clip
-    the page to them, so the view draws no corners of its own.
+  - **Corners:** the browser draws the popup's window, and the page can't change its
+    shape. Chrome draws it square, and Firefox rounds it and clips the page to it, so the
+    view draws no corners of its own. Rounding in Chrome would mean drawing the view into
+    the web page instead of a popup, which works only where gh-prism can inject a script.
+    The maintainer kept Chrome's square popup.
   - **Box border:** the edges are no control, and they don't carry the grouping on their
     own. `exceptions.md` has the entry.
 - **Contrast,** from `@primer/primitives` 11.10.0's themes, measured on the built view:
