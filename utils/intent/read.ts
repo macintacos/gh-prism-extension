@@ -21,10 +21,11 @@ import type { IntentCache, LandedIntent } from "./cache";
 import { sectionOf, sum } from "./landing";
 
 /**
- * The most files `readIntent` places at once, and so the most heads it reads at once. Over
- * HTTP/2 the browser sets no limit of its own; more than six invites GitHub's rate limiting.
+ * The most files `readIntent` places at once, and so the most heads it reads at once. Head reads
+ * are network-bound: 56 at once took 0.45 s where six at a time took 2.7–3.3 s, and none of 280
+ * reads at that width was rate-limited, so 24 stays well inside what GitHub served (EXC-1964).
  */
-export const HEAD_READS_AT_ONCE = 6;
+export const HEAD_READS_AT_ONCE = 24;
 
 /** Why the view keeps path-only sections. */
 export type PathOnlyReason = PrDataProblem | "commit-filtered";

@@ -44,7 +44,7 @@ export const CACHED_SPANS = 200_000;
 
 /**
  * The most head texts read at once, across every port: more invites GitHub's rate limiting.
- * Apart from intent's own six (`HEAD_READS_AT_ONCE`), so intent reads never wait on these.
+ * Apart from intent's own `HEAD_READS_AT_ONCE`, so intent reads never wait on these.
  */
 export const STRUCTURAL_READS_AT_ONCE = 6;
 
