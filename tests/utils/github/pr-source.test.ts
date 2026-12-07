@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CommitHead, PrHead, PrRef } from "../../../utils/github/pr-ref";
 import { createPrDataSource } from "../../../utils/github/pr-source";
 import { PREFIX_BYTES } from "../../../utils/hunk-rules/generated";
@@ -503,17 +503,54 @@ describe("a head whose page shows its repository public", () => {
     },
   );
 
-  it("reports a rate-limited direct read without reading through github.com", async () => {
-    const fetchFn = routedFetch({
-      [direct]: async () => new Response("", { status: 429 }),
-      [viaGitHub]: async () => new Response("x"),
-    });
+  const reads = ["content", "prefix"] as const;
+  const refusals = [
+    { status: "a 429", respond: () => new Response("", { status: 429 }), problem: "rate-limited" },
+    {
+      status: "a 403 with retry-after",
+      respond: () => new Response("", { status: 403, headers: { "retry-after": "60" } }),
+      problem: "rate-limited",
+    },
+    {
+      status: "a plain 403",
+      respond: () => new Response("", { status: 403 }),
+      problem: "no-access",
+    },
+  ] as const;
 
-    const result = await createPrDataSource(fetchFn).content(head, "src/my file.rs", signal());
+  it.each(reads.flatMap((read) => refusals.map((refusal) => ({ read, ...refusal }))))(
+    "reports $status to a direct $read read without reading through github.com",
+    async ({ read, respond, problem }) => {
+      const fetchFn = routedFetch({
+        [direct]: async () => respond(),
+        [viaGitHub]: async () => new Response("x"),
+      });
 
-    expect(fetchFn).toHaveBeenCalledOnce();
-    expect(result).toEqual({ ok: false, problem: "rate-limited" });
-  });
+      const result = await createPrDataSource(fetchFn)[read](head, "src/my file.rs", signal());
+
+      expect(fetchFn).toHaveBeenCalledOnce();
+      expect(result).toEqual({ ok: false, problem });
+    },
+  );
+
+  it.each(reads)(
+    "reports a direct %s read's network error without reading through github.com",
+    async (read) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      onTestFinished(() => warn.mockRestore());
+      const fetchFn = routedFetch({
+        [direct]: async () => {
+          throw new TypeError("Failed to fetch");
+        },
+        [viaGitHub]: async () => new Response("x"),
+      });
+
+      const result = await createPrDataSource(fetchFn)[read](head, "src/my file.rs", signal());
+
+      expect(fetchFn).toHaveBeenCalledOnce();
+      expect(result).toEqual({ ok: false, problem: "failed" });
+    },
+  );
 });
 
 describe("headAndFiles", () => {
