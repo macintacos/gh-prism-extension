@@ -792,8 +792,9 @@ cheapest first:
    commit and the page's generated flags. A hit returns the cached intent and also stores
    it under the pin.
 3. **Read.** Otherwise `readIntent` places every file, reading each file's head where a
-   hunk rule needs it, at most 24 at once. A file read only for its marker gets a prefix
-   of at most 4 KiB instead, through `PrDataSource.prefix` in
+   hunk rule needs it, at most 24 at once. An added file's patch holds its whole head, so
+   its head is built from the patch rather than read. A file read only for its marker gets
+   a prefix of at most 4 KiB instead, through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short.
 

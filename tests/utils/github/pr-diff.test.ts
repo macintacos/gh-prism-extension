@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LineCounts, PrFileDiff, PrHunk } from "../../../utils/github/pr-diff";
 import {
+  addedFileText,
   type HeadLineSpan,
   hunkHeadSpan,
   hunkLineCounts,
@@ -498,5 +499,23 @@ const lineCountCases: [string, PrHunk, LineCounts][] = [
 describe("hunkLineCounts", () => {
   it.each(lineCountCases)("counts %s", (_name, hunk, expected) => {
     expect(hunkLineCounts(hunk)).toEqual(expected);
+  });
+});
+
+describe("addedFileText", () => {
+  it.each([
+    ["ends in a newline", lines("@@ -0,0 +1,2 @@", "+fn a() {}", "+"), "fn a() {}\n\n"],
+    [
+      "ends without a newline",
+      lines("@@ -0,0 +1,2 @@", "+fn a() {}", "+}", "\\ No newline at end of file"),
+      "fn a() {}\n}",
+    ],
+    ["is empty", "", ""],
+  ])("gives back the whole text of an added file that %s", (_name, patch, text) => {
+    expect(addedFileText(patch)).toBe(text);
+  });
+
+  it("gives back nothing for a patch with a line it can't read", () => {
+    expect(addedFileText(lines("@@ -0,0 +1,1 @@", "?fn a() {}"))).toBeUndefined();
   });
 });

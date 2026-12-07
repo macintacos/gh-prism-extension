@@ -1,5 +1,6 @@
 import type { FilesRoute } from "../github/files-route";
 import {
+  addedFileText,
   type HeadLineSpan,
   hunkHeadSpan,
   hunkLineCounts,
@@ -85,14 +86,27 @@ async function readHead(
   client: Pick<FileReads, "fileContent" | "headOutline">,
   file: PrFileDiff,
 ): Promise<ScannedHead | undefined> {
-  const content = await client.fileContent(file.path);
-  if (!content.ok) return undefined;
-  if (client.headOutline === undefined) return scanHeadText(file.path, content.text);
+  const text = await headText(client, file);
+  if (text === undefined) return undefined;
+  if (client.headOutline === undefined) return scanHeadText(file.path, text);
 
   const outline = await outlineOrNone(client.headOutline, file.path);
   return outline === undefined
-    ? scanHeadText(file.path, content.text)
-    : headFromOutline(file.path, content.text, outline);
+    ? scanHeadText(file.path, text)
+    : headFromOutline(file.path, text, outline);
+}
+
+/** `file`'s head text, read unless the file is added: an added file's patch holds all of it. */
+async function headText(
+  client: Pick<FileReads, "fileContent">,
+  file: PrFileDiff,
+): Promise<string | undefined> {
+  const added =
+    file.kind === "text" && file.status === "added" ? addedFileText(file.patch) : undefined;
+  if (added !== undefined) return added;
+
+  const content = await client.fileContent(file.path);
+  return content.ok ? content.text : undefined;
 }
 
 /** `path`'s outline from `read`, or `undefined` when `read` throws or rejects. */

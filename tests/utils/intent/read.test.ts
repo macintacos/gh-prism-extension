@@ -716,6 +716,133 @@ describe("readIntent", () => {
     expect(client.fileContent).not.toHaveBeenCalled();
   });
 
+  /** The patch git writes for `text` as an added file. */
+  const addedPatch = (text: string): string => {
+    const ended = text.endsWith("\n");
+    const added = (ended ? text.slice(0, -1) : text).split("\n").map((line) => `+${line}`);
+    return lines(
+      `@@ -0,0 +1,${added.length} @@`,
+      ...added,
+      ...(ended ? [] : ["\\ No newline at end of file"]),
+    );
+  };
+
+  const addedHeads: readonly [
+    path: string,
+    head: string,
+    Placement | undefined,
+    comments?: object,
+  ][] = [
+    [
+      "src/engine.rs",
+      lines(
+        "/// Adds one.",
+        "pub fn add(a: i32) -> i32 {",
+        "    a + 1",
+        "}",
+        "",
+        "#[cfg(test)]",
+        "mod tests {",
+        "    #[test]",
+        "    fn adds() {",
+        "        assert_eq!(super::add(1), 2);",
+        "    }",
+        "}",
+      ),
+      undefined,
+      { added: 1, removed: 0 },
+    ],
+    [
+      "src/checks.rs",
+      lines(
+        "/// Checks the engine.",
+        "#[cfg(test)]",
+        "mod tests {",
+        "    #[test]",
+        "    fn runs() {",
+        "        assert_eq!(1 + 1, 2);",
+        "    }",
+        "}",
+      ),
+      whole("tests"),
+    ],
+    [
+      "src/engine.py",
+      lines(
+        "def add(a):",
+        '    """Adds one."""',
+        "    return a + 1",
+        "",
+        "",
+        "def test_add():",
+        "    assert add(1) == 2",
+      ),
+      undefined,
+      { added: 1, removed: 0 },
+    ],
+    [
+      "src/checks.py",
+      lines(
+        "class TestEngine:",
+        '    """Checks the engine."""',
+        "",
+        "    def test_runs(self):",
+        "        assert 1 + 1 == 2",
+      ),
+      whole("tests"),
+    ],
+    [
+      "src/engine.ts",
+      lines(
+        "/** Adds one. */",
+        "export const add = (a: number) => a + 1;",
+        "",
+        'describe("add", () => {',
+        '  it("adds one", () => {',
+        "    expect(add(1)).toBe(2);",
+        "  });",
+        "});",
+      ),
+      undefined,
+      { added: 1, removed: 0 },
+    ],
+    [
+      "src/checks.ts",
+      lines(
+        'describe("engine", () => {',
+        '  it("runs", () => {',
+        "    expect(1 + 1).toBe(2);",
+        "  });",
+        "});",
+      ),
+      whole("tests"),
+    ],
+  ];
+
+  it.each(
+    addedHeads.flatMap(([path, head, placement, comments]) => [
+      [path, "with", `${head}\n`, placement, comments],
+      [path, "without", head, placement, comments],
+    ]),
+  )(
+    "places an added %s, %s a final newline, as reading its head would, reading none",
+    async (path, _, text, placement, comments) => {
+      const added: PrFileDiff = { kind: "text", path, status: "added", patch: addedPatch(text) };
+      const client = fakeClient({ ok: true, files: [added] }, unreadable);
+      const headRead = fakeClient(
+        { ok: true, files: [{ ...added, status: "modified" }] },
+        { ok: true, text },
+      );
+
+      const result = await readIntent(client);
+
+      expect(client.fileContent).not.toHaveBeenCalled();
+      expect(result).toEqual(await readIntent(headRead));
+      expect(result.ok && result.placements.get(path)).toEqual(placement);
+      expect(result.ok && result.commentLines.get(path)).toEqual(comments);
+    },
+  );
+
   it("keeps the sandbox's src/render.rs doc-comment hunk in Implementation with its code hunk, counting its comment lines from the head read once", async () => {
     const client = fakeClient(
       { ok: true, files: [modified("src/render.rs", renderCodeAndDocPatch)] },

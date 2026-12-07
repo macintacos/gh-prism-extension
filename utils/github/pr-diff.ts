@@ -106,6 +106,20 @@ export function hunkOps(lines: readonly string[]): HunkOp[] | undefined {
   return ops;
 }
 
+/**
+ * The whole file an added file's `patch` holds: its `+` lines, each ending in a newline unless a
+ * `\ No newline at end of file` line follows it. `undefined` when a hunk's lines can't be read.
+ */
+export function addedFileText(patch: string): string | undefined {
+  let text = "";
+  for (const hunk of parsePrHunks(patch)) {
+    const ops = hunkOps(hunk.lines);
+    if (ops === undefined) return undefined;
+    for (const op of ops) if (op.kind === "+") text += op.text;
+  }
+  return text;
+}
+
 /** Splits a unified `git diff` into one entry per file. */
 export function parsePrDiff(diff: string): PrFileDiff[] {
   const blocks: string[][] = [];
