@@ -829,7 +829,7 @@ flowchart TD
     stale -- yes --> done
     stale -- no --> cache[cache under diff key and pin, unless a read was cut short]
     cache --> prStore{pull request?}
-    prStore -- yes --> store[store its verified files]
+    prStore -- yes --> store[store its files]
     store --> done
     prStore -- no --> done
 ```

@@ -176,8 +176,9 @@ function recentEntries(storage: IntentStorage, index: LocalKey, limit: number) {
     get: (key: string) => storage.getItem(entryKey(key)),
     async set(key: string, value: unknown) {
       const listed = await storage.getItem(index);
-      // ponytail: two tabs storing at once can each drop the other's key, orphaning an entry the
-      // limit never evicts; store the index per entry if storage ever fills.
+      // ponytail: two tabs storing at once can each drop the other's key, orphaning an entry that
+      // neither the limit nor making room evicts, so its bytes stay in a full storage.local; store
+      // the index per entry if orphans pile up.
       const others = isKeys(listed) ? listed.filter((other) => other !== key) : [];
 
       const kept = [key, ...(await write(key, value, others))];
