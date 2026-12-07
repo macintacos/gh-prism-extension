@@ -10,7 +10,7 @@ import {
   parsePrHunks,
 } from "../github/pr-diff";
 import type { PrDataClient } from "../github/pr-port";
-import type { DiffPin, DiffRef } from "../github/pr-ref";
+import type { DiffPin, DiffRef, PrRef } from "../github/pr-ref";
 import type { PrDataProblem, PrFileContentResult, PrFilesResult } from "../github/pr-source";
 import { commentLineCounts, type DocVerdict, docHunkVerdicts } from "../hunk-rules/doc-intent";
 import { markerVerdict, patchMarkerVerdict } from "../hunk-rules/generated";
@@ -387,42 +387,49 @@ function diffKey(
 const fileKey = (file: PrFileDiff, flagged: boolean, reading: HeadReading): Promise<string> =>
   hashOf([reading, flagged, file]);
 
-/**
- * The files of `listed` that land without a read, by path: each the page flags generated, and each
- * whose key in `keys`, aligned with `listed`, `kept` holds.
- */
-function knownFiles(
-  listed: readonly PrFileDiff[],
-  keys: readonly string[],
-  kept: ReadonlyMap<string, FileIntent>,
-  generated: ReadonlySet<string>,
-): Map<string, FileIntent> {
-  const known = new Map<string, FileIntent>();
-  for (const [i, file] of listed.entries()) {
-    const intent = generated.has(file.path) ? GENERATED : kept.get(keys[i] ?? "");
-    if (intent) known.set(file.path, intent);
-  }
-  return known;
+/** One read's part of a pull request's per-file store. */
+interface StoreSlice {
+  /** What the store holds for each listed file, by path. */
+  readonly known: ReadonlyMap<string, FileIntent>;
+  /** Replaces the store's files with `result`'s intent for each listed file `keeps` accepts. */
+  readonly keep: (result: LandedIntent, keeps: (file: PrFileDiff) => boolean) => void;
 }
 
-/**
- * `result`'s intent for each file of `listed` that no passing problem cut short, by its key in
- * `keys`, aligned with `listed`.
- */
-function completeFiles(
-  result: LandedIntent,
+/** A commit's part: its diff never changes under its URL, so its diff key alone covers it. */
+const UNSTORED: StoreSlice = { known: new Map(), keep: () => {} };
+
+const intentOf = (result: LandedIntent, path: string): FileIntent => ({
+  placement: result.placements.get(path),
+  commentLines: result.commentLines.get(path) ?? NO_LINES,
+});
+
+/** `listed`'s files in `pr`'s per-file store `files`, each under its key for `reading`. */
+async function storeSlice(
+  files: FileIntentStore,
+  pr: PrRef,
   listed: readonly PrFileDiff[],
-  keys: readonly string[],
-  cutShort: ReadonlySet<string>,
-): Map<string, FileIntent> {
-  const complete = new Map<string, FileIntent>();
-  for (const [i, { path }] of listed.entries()) {
-    const key = keys[i];
-    if (key === undefined || cutShort.has(path)) continue;
-    const placement = result.placements.get(path);
-    complete.set(key, { placement, commentLines: result.commentLines.get(path) ?? NO_LINES });
+  generated: ReadonlySet<string>,
+  reading: HeadReading,
+): Promise<StoreSlice> {
+  const keyed = await Promise.all(
+    listed.map(
+      async (file) => [file, await fileKey(file, generated.has(file.path), reading)] as const,
+    ),
+  );
+  const kept = await files.get(pr);
+
+  const known = new Map<string, FileIntent>();
+  for (const [{ path }, key] of keyed) {
+    const intent = kept.get(key);
+    if (intent) known.set(path, intent);
   }
-  return complete;
+  return {
+    known,
+    keep: (result, keeps) => {
+      const keeping = keyed.filter(([file]) => keeps(file));
+      void files.set(pr, new Map(keeping.map(([{ path }, key]) => [key, intentOf(result, path)])));
+    },
+  };
 }
 
 const pinKey = ({ baseSha, headSha }: DiffPin, reading: HeadReading) =>
@@ -483,14 +490,12 @@ export async function intentFor(
     return cached;
   }
 
-  // A commit's diff never changes under its URL, so its diff key alone covers it.
-  const store = route.diff.kind === "pr" && files ? { files, pr: route.diff } : undefined;
-  const keys = store
-    ? await Promise.all(
-        listed.files.map((file) => fileKey(file, generated.has(file.path), reading)),
-      )
-    : [];
-  const kept = store ? await store.files.get(store.pr) : new Map<string, FileIntent>();
+  const store =
+    route.diff.kind === "pr" && files
+      ? await storeSlice(files, route.diff, listed.files, generated, reading)
+      : UNSTORED;
+  const flagged = listed.files.filter(({ path }) => generated.has(path));
+  const known = new Map([...store.known, ...flagged.map(({ path }) => [path, GENERATED] as const)]);
 
   const cutShort = new Set<string>();
   const notingCutShort =
@@ -509,14 +514,14 @@ export async function intentFor(
       }),
     },
     onProgress,
-    knownFiles(listed.files, keys, kept, generated),
+    known,
   );
   if (!result.ok) return result;
 
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
   if (cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
-  if (store) void store.files.set(store.pr, completeFiles(result, listed.files, keys, cutShort));
+  store.keep(result, ({ path }) => !cutShort.has(path));
   return result;
 }
 
