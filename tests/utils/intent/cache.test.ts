@@ -111,6 +111,21 @@ describe("storedIntents", () => {
     expect(storage.values.size).toBe(4);
   });
 
+  it("keeps dropping its oldest results past the limit after making room", async () => {
+    const storage = jsonStorage();
+    const cache = storedIntents(storage, 4, RULES);
+    for (const key of ["a", "b", "c", "d"]) await cache.set(key, landed);
+    vi.spyOn(storage, "setItem").mockRejectedValueOnce(new Error("QUOTA_BYTES quota exceeded"));
+    await cache.set("e", landed);
+
+    for (const key of ["f", "g"]) await cache.set(key, landed);
+
+    const kept = [];
+    for (const key of ["c", "d", "e", "f", "g"]) if (await cache.get(key)) kept.push(key);
+    expect(kept).toEqual(["d", "e", "f", "g"]);
+    expect(storage.values.size).toBe(5);
+  });
+
   it("misses a stored entry whose placements it can't read", async () => {
     const storage = jsonStorage();
     const cache = storedIntents(storage, 10, RULES);
