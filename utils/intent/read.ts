@@ -378,7 +378,10 @@ function watchedReads(
   const headBlobs = new Map(listed.map(({ path, headBlob }) => [path, headBlob]));
   const noteFailure = (path: string, result: PrFileContentResult) => {
     if (result.ok) return;
-    seen.failed.add(path);
+    // Every read of a blob too large to send fails alike, so its placement holds.
+    // ponytail: it shows no blob id, so a read at a stale head stores that head's failure; wrong
+    // only if the file crossed the size cap between the heads.
+    if (result.problem !== "too-large") seen.failed.add(path);
     if (PASSING.has(result.problem)) seen.cutShort.add(path);
   };
 
@@ -499,10 +502,10 @@ async function keepUnder(
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
  * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
  * file `files` holds and then stores every file the page doesn't flag generated whose diff names
- * its head blob, or that changes no line, and whose reads all succeeded. A read that found a head
- * whose blob id isn't the diff's caches nothing. A commit-filtered route connects nothing;
- * otherwise the client is closed when `signal` aborts. Never rejects; once `signal` aborts it may
- * never settle.
+ * its head blob, or that changes no line, and whose reads all succeeded but for a head too large
+ * to send. A read that found a head whose blob id isn't the diff's caches nothing. A
+ * commit-filtered route connects nothing; otherwise the client is closed when `signal` aborts.
+ * Never rejects; once `signal` aborts it may never settle.
  */
 export async function intentFor(
   route: FilesRoute,

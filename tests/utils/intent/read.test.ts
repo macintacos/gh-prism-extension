@@ -2246,6 +2246,19 @@ describe("intentFor with per-file results", () => {
     },
   );
 
+  it("stores a file whose head is too large to send", async () => {
+    const files = memoryFiles();
+    const oversized = () =>
+      fakeClient({ ok: true, files: [b] }, { ok: false, problem: "too-large" });
+    await visitWith(files, { connect: oversized });
+    const client = oversized();
+
+    const result = await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent).not.toHaveBeenCalled();
+    expect(result).toEqual(await readIntent(oversized()));
+  });
+
   it("reads again a prefix whose read was refused last time", async () => {
     const files = memoryFiles();
     const listed: PrFilesResult = {

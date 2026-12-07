@@ -806,8 +806,9 @@ cheapest first:
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short, and on a pull
    request replaces its per-file store with every file the page doesn't flag generated
-   whose diff names its head blob, or that changes no line, and whose reads all succeeded.
-   A read that found a head at another commit than its diff caches nothing, as below.
+   whose diff names its head blob, or that changes no line, and whose reads all succeeded
+   but for a head too large to send. A read that found a head at another commit than its
+   diff caches nothing, as below.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
