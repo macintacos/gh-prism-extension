@@ -393,11 +393,11 @@ function watchedReads(
     },
     // ponytail: a prefix is too little of its file to check against the diff, so a prefix read at
     // a stale head, in a read with no whole head to show the staleness, files that head's marker
-    // verdict under the diff's key. A pure rename, keyed with no head blob, carries that verdict
-    // to later heads, where a main-branch merge can change its content while it stays a pure
-    // rename. Either is wrong only if the generator marker in the leading comment block changed
-    // between the two heads, outside the patch's first hunk; check the prefix's lines against the
-    // patch's head-side lines where they overlap if that bites.
+    // verdict under the diff's key. A pure rename or mode-only change, keyed with no head blob,
+    // carries that verdict to later heads, where a main-branch merge can change its content while
+    // its diff still changes no line. Either is wrong only if the generator marker in the leading
+    // comment block changed between the two heads, outside the patch's first hunk; check the
+    // prefix's lines against the patch's head-side lines where they overlap if that bites.
     async filePrefix(path) {
       const prefix = await client.filePrefix(path);
       noteFailure(path, prefix);
@@ -499,7 +499,7 @@ async function keepUnder(
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
  * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
  * file `files` holds and then stores every file the page doesn't flag generated whose diff names
- * its head blob, or that is a pure rename, and whose reads all succeeded. A read that found a head
+ * its head blob, or that changes no line, and whose reads all succeeded. A read that found a head
  * whose blob id isn't the diff's caches nothing. A commit-filtered route connects nothing;
  * otherwise the client is closed when `signal` aborts. Never rejects; once `signal` aborts it may
  * never settle.
@@ -574,16 +574,20 @@ export async function intentFor(
   store.keep(
     result,
     (file) =>
-      (file.headBlob !== undefined || isPureRename(file)) &&
+      (file.headBlob !== undefined || changesNoLine(file)) &&
       !generated.has(file.path) &&
       !seen.failed.has(file.path),
   );
   return result;
 }
 
-/** A rename that changes no line, so its diff names no head blob. */
-const isPureRename = (file: PrFileDiff): boolean =>
-  file.status === "renamed" &&
+/**
+ * A pure rename or a mode-only change: its head holds the base's content, so its diff names no
+ * head blob.
+ */
+const changesNoLine = (file: PrFileDiff): boolean =>
+  file.status !== "added" &&
+  file.status !== "deleted" &&
   file.headBlob === undefined &&
   file.kind === "text" &&
   file.patch === "";

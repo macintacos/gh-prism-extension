@@ -2021,6 +2021,12 @@ describe("intentFor with per-file results", () => {
     status: "renamed",
     patch: "",
   };
+  const modeOnly: PrFileDiff = {
+    kind: "text",
+    path: "api/serve.go",
+    status: "modified",
+    patch: "",
+  };
   /** A client listing `files` that reads each head at the head of `readAt`. */
   const renderRead = (files: PrFileDiff[], readAt = files) =>
     fakeClient({ ok: true, files }, { ok: true, text: renderHead }, undefined, {
@@ -2088,10 +2094,13 @@ describe("intentFor with per-file results", () => {
     expect(client.filePrefix).not.toHaveBeenCalled();
   });
 
-  it("stores a pure rename, which reads no prefix at the next head", async () => {
+  it.each([
+    ["a pure rename", moved],
+    ["a mode-only change", modeOnly],
+  ])("stores %s, which reads no prefix at the next head", async (_, unedited) => {
     const files = memoryFiles();
-    await visitWith(files, { connect: () => renderRead([moved, a]) });
-    const after = [moved, { ...a, headBlob: "a2" }];
+    await visitWith(files, { connect: () => renderRead([unedited, a]) });
+    const after = [unedited, { ...a, headBlob: "a2" }];
     const client = renderRead(after);
 
     const result = await visitWith(files, { connect: () => client });

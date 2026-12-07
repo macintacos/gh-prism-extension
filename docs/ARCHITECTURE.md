@@ -806,9 +806,8 @@ cheapest first:
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short, and on a pull
    request replaces its per-file store with every file the page doesn't flag generated
-   whose diff names its head blob, or that is a pure rename, and whose reads all
-   succeeded. A read that found a head at another commit than its diff caches nothing, as
-   below.
+   whose diff names its head blob, or that changes no line, and whose reads all succeeded.
+   A read that found a head at another commit than its diff caches nothing, as below.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
@@ -875,10 +874,11 @@ describes, which shows the client's head isn't the diff's. The read still lands 
 visit, but it stores no file and caches nothing whole, and it warns once. An added file's
 head comes from its patch, so it needs no check. A prefix holds too little of its file to
 check, so a file read only for its prefix is stored unless the same read found such a
-head. A renamed file is never read whole, only for its marker's prefix. A pure rename, one
-that changes no line, has no `index` line and so no head blob, and it is stored under a
-key without one; otherwise a rename-heavy pull request would read every renamed file's
-prefix again after each push.
+head. A renamed file is never read whole, only for its marker's prefix. A file whose diff
+changes no line, a pure rename or a mode-only change, has no `index` line and so no head
+blob, and it is stored under a key without one, since its head holds the base's content;
+otherwise a pull request full of renames would read every such file's prefix again after
+each push.
 
 Every cached diff and per-file item also carries the rules fingerprint, so a build whose
 placement rules changed misses every entry an older build stored, which then ages out of
