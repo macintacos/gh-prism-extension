@@ -166,6 +166,7 @@ function recentEntries(storage: IntentStorage, index: LocalKey, limit: number) {
     } catch {
       const newer = others.slice(0, Math.floor(others.length / 2));
       await storage.removeItems(others.slice(newer.length).map(entryKey));
+      await storage.setItem(index, newer);
       await storage.setItem(entryKey(key), value);
       return newer;
     }

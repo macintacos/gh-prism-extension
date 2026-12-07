@@ -27,6 +27,16 @@ function jsonStorage(): IntentStorage & { values: Map<string, string> } {
   };
 }
 
+/** Makes `storage` refuse, as a full one does, the next `times` writes of `key`'s entry. */
+function refuseEntry(storage: IntentStorage, key: string, times: number) {
+  const setItem = storage.setItem;
+  let left = times;
+  storage.setItem = (item, value) =>
+    item.endsWith(`:${key}`) && left-- > 0
+      ? Promise.reject(new Error("QUOTA_BYTES quota exceeded"))
+      : setItem(item, value);
+}
+
 const RULES = "a".repeat(64);
 
 const landed: Extract<IntentResult, { ok: true }> = {
@@ -124,6 +134,24 @@ describe("storedIntents", () => {
     for (const key of ["c", "d", "e", "f", "g"]) if (await cache.get(key)) kept.push(key);
     expect(kept).toEqual(["d", "e", "f", "g"]);
     expect(storage.values.size).toBe(5);
+  });
+
+  it("halves its results again when storage refuses one even after it made room", async () => {
+    const storage = jsonStorage();
+    const cache = storedIntents(storage, 10, RULES);
+    for (const key of ["a", "b", "c", "d"]) await cache.set(key, landed);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    refuseEntry(storage, "e", 2);
+    await cache.set("e", landed);
+    error.mockRestore();
+    refuseEntry(storage, "f", 1);
+
+    await cache.set("f", landed);
+
+    const kept = [];
+    for (const key of ["a", "b", "c", "d", "e", "f"]) if (await cache.get(key)) kept.push(key);
+    expect(kept).toEqual(["d", "f"]);
+    expect(storage.values.size).toBe(3);
   });
 
   it("misses a stored entry whose placements it can't read", async () => {
