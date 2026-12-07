@@ -2014,6 +2014,13 @@ describe("intentFor with per-file results", () => {
     ...modified("api/api.go", lines("@@ -40 +40 @@", "-\treturn 1", "+\treturn 2")),
     headBlob: "c1",
   };
+  const moved: PrFileDiff = {
+    kind: "text",
+    path: "api/handlers.go",
+    previousPath: "api/routes.go",
+    status: "renamed",
+    patch: "",
+  };
   /** A client listing `files` that reads each head at the head of `readAt`. */
   const renderRead = (files: PrFileDiff[], readAt = files) =>
     fakeClient({ ok: true, files }, { ok: true, text: renderHead }, undefined, {
@@ -2081,6 +2088,29 @@ describe("intentFor with per-file results", () => {
     expect(client.filePrefix).not.toHaveBeenCalled();
   });
 
+  it("stores a pure rename, which reads no prefix at the next head", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead([moved, a]) });
+    const after = [moved, { ...a, headBlob: "a2" }];
+    const client = renderRead(after);
+
+    const result = await visitWith(files, { connect: () => client });
+
+    expect(client.filePrefix).not.toHaveBeenCalled();
+    expect(result).toEqual(await fromScratch(after));
+  });
+
+  it("reads again an edited rename's prefix at a head where its blob changed", async () => {
+    const files = memoryFiles();
+    const edited: PrFileDiff = { ...go, previousPath: "api/routes.go", status: "renamed" };
+    await visitWith(files, { connect: () => renderRead([edited]) });
+    const client = renderRead([{ ...edited, headBlob: "c2" }]);
+
+    await visitWith(files, { connect: () => client });
+
+    expect(client.filePrefix).toHaveBeenCalledOnce();
+  });
+
   it("places a file afresh at its diff's head after a read at an older head", async () => {
     const files = memoryFiles();
     const version = { ...modified("src/version.rs", versionTestPatch), headBlob: "b2" };
@@ -2116,15 +2146,15 @@ describe("intentFor with per-file results", () => {
 
   it("stores no file from a read that found a head at another commit than its diff", async () => {
     const files = memoryFiles();
-    const listed = [a, b, go];
-    const atOtherHead = renderRead(listed, [a, { ...b, headBlob: "b0" }, go]);
+    const listed = [a, b, go, moved];
+    const atOtherHead = renderRead(listed, [a, { ...b, headBlob: "b0" }, go, moved]);
     await visitWith(files, { connect: () => atOtherHead });
     const client = renderRead(listed);
 
     await visitWith(files, { connect: () => client });
 
     expect(client.fileContent.mock.calls).toEqual([["src/a.rs"], ["src/b.rs"]]);
-    expect(client.filePrefix.mock.calls).toEqual([["api/api.go"]]);
+    expect(client.filePrefix.mock.calls).toEqual([["api/api.go"], ["api/handlers.go"]]);
   });
 
   it("caches no read that found a head at another commit than its diff", async () => {
