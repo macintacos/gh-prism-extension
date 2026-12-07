@@ -81,10 +81,13 @@ interface PrCacheEntry {
 interface Route {
   readonly url: string;
   readonly credentials: RequestCredentials;
-  readonly onNotFound?: Route;
+  readonly onNotFound?: FinalRoute;
 }
 
-const viaGitHub = (url: string): Route => ({ url, credentials: "include" });
+/** A route with no fallback of its own, so a read retries once at most. */
+type FinalRoute = Route & { readonly onNotFound?: never };
+
+const viaGitHub = (url: string): FinalRoute => ({ url, credentials: "include" });
 
 /**
  * `body` decoded until `maxBytes` bytes arrive or it ends, then cancelled; a server that ignores
