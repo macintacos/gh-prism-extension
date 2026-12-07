@@ -805,8 +805,8 @@ cheapest first:
    through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short, and on a pull
-   request replaces its per-file store with every file the page doesn't flag generated and
-   no rate limit or failure cut short.
+   request replaces its per-file store with every file the page doesn't flag generated
+   whose reads all succeeded.
 
 A commit-filtered view skips all three and keeps path-only sections.
 

@@ -447,8 +447,8 @@ async function keepUnder(
  * key marks a read made with `headOutline`, so outlined and line-scanned reads never answer each
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
  * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
- * file `files` holds and then stores every file the page doesn't flag generated and no passing
- * problem cut short. A commit-filtered route connects nothing; otherwise the client is closed when
+ * file `files` holds and then stores every file the page doesn't flag generated whose reads all
+ * succeeded. A commit-filtered route connects nothing; otherwise the client is closed when
  * `signal` aborts. Never rejects; once `signal` aborts it may never settle.
  */
 export async function intentFor(
@@ -494,18 +494,21 @@ export async function intentFor(
   const flagged = listed.files.filter(({ path }) => generated.has(path));
   const known = new Map([...store.known, ...flagged.map(({ path }) => [path, GENERATED] as const)]);
 
+  // A file whose read failed isn't stored, and one a passing problem cut short isn't cached whole.
+  const failed = new Set<string>();
   const cutShort = new Set<string>();
-  const notingCutShort =
+  const notingFailures =
     (read: (path: string) => Promise<PrFileContentResult>) => async (path: string) => {
       const content = await read(path);
+      if (!content.ok) failed.add(path);
       if (!content.ok && PASSING.has(content.problem)) cutShort.add(path);
       return content;
     };
   const result = await readIntent(
     {
       files: () => client.files(),
-      fileContent: notingCutShort((path) => client.fileContent(path)),
-      filePrefix: notingCutShort((path) => client.filePrefix(path)),
+      fileContent: notingFailures((path) => client.fileContent(path)),
+      filePrefix: notingFailures((path) => client.filePrefix(path)),
       ...(headOutline && {
         headOutline: (path: string) => headOutline(route.diff, listed.headSha, path),
       }),
@@ -518,7 +521,7 @@ export async function intentFor(
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
   if (cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
-  store.keep(result, ({ path }) => !generated.has(path) && !cutShort.has(path));
+  store.keep(result, ({ path }) => !generated.has(path) && !failed.has(path));
   return result;
 }
 

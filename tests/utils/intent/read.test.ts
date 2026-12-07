@@ -2054,19 +2054,41 @@ describe("intentFor with per-file results", () => {
     expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
   });
 
-  it("reads only the head whose read was rate-limited last time", async () => {
+  it.each(["rate-limited", "no-access"] as const)(
+    "reads only the head whose read answered %s last time",
+    async (problem) => {
+      const files = memoryFiles();
+      const limited = renderRead(before);
+      limited.fileContent.mockImplementation(async (path) =>
+        path === "src/b.rs" ? { ok: false, problem } : { ok: true, text: renderHead },
+      );
+      await visitWith(files, { connect: () => limited });
+      const client = renderRead(before);
+
+      const result = await visitWith(files, { connect: () => client });
+
+      expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+      expect(result).toEqual(await fromScratch(before));
+    },
+  );
+
+  it("reads again a prefix whose read was refused last time", async () => {
     const files = memoryFiles();
-    const limited = renderRead(before);
-    limited.fileContent.mockImplementation(async (path) =>
-      path === "src/b.rs" ? { ok: false, problem: "rate-limited" } : { ok: true, text: renderHead },
-    );
-    await visitWith(files, { connect: () => limited });
-    const client = renderRead(before);
+    const listed: PrFilesResult = {
+      ok: true,
+      files: [
+        {
+          ...modified("api/api.go", lines("@@ -40 +40 @@", "-\treturn 1", "+\treturn 2")),
+          headBlob: "a1",
+        },
+      ],
+    };
+    await visitWith(files, { connect: () => fakeClient(listed, noAccess) });
+    const client = fakeClient(listed, noAccess, { ok: true, text: "package api\n" });
 
-    const result = await visitWith(files, { connect: () => client });
+    await visitWith(files, { connect: () => client });
 
-    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
-    expect(result).toEqual(await fromScratch(before));
+    expect(client.filePrefix).toHaveBeenCalledOnce();
   });
 
   it("reads only the files GitHub flags generated on a visit without the flags", async () => {
