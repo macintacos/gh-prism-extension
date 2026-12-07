@@ -64,8 +64,20 @@ const cases: [string, string, PrFileDiff[]][] = [
       enginePatch,
     )}\n`,
     [
-      { kind: "text", path: "docs/guide.md", status: "modified", patch: guidePatch },
-      { kind: "text", path: "src/engine.rs", status: "modified", patch: enginePatch },
+      {
+        kind: "text",
+        path: "docs/guide.md",
+        status: "modified",
+        patch: guidePatch,
+        headBlob: "80088d3",
+      },
+      {
+        kind: "text",
+        path: "src/engine.rs",
+        status: "modified",
+        patch: enginePatch,
+        headBlob: "6aad5c1",
+      },
     ],
   ],
   [
@@ -87,6 +99,7 @@ const cases: [string, string, PrFileDiff[]][] = [
         previousPath: "src/util.rs",
         status: "renamed",
         patch: helpersPatch,
+        headBlob: "2cc0d47",
       },
     ],
   ],
@@ -98,7 +111,7 @@ const cases: [string, string, PrFileDiff[]][] = [
       "index 0000000..613754c",
       "Binary files /dev/null and b/web/public/logo.png differ",
     ),
-    [{ kind: "binary", path: "web/public/logo.png", status: "added" }],
+    [{ kind: "binary", path: "web/public/logo.png", status: "added", headBlob: "613754c" }],
   ],
   [
     "an added text file",
@@ -110,7 +123,15 @@ const cases: [string, string, PrFileDiff[]][] = [
       "+++ b/web/src/data/catalog.ts",
       catalogPatch,
     ),
-    [{ kind: "text", path: "web/src/data/catalog.ts", status: "added", patch: catalogPatch }],
+    [
+      {
+        kind: "text",
+        path: "web/src/data/catalog.ts",
+        status: "added",
+        patch: catalogPatch,
+        headBlob: "3af7dbf",
+      },
+    ],
   ],
   [
     "a deleted file",
@@ -123,7 +144,15 @@ const cases: [string, string, PrFileDiff[]][] = [
       "@@ -1 +0,0 @@",
       "-gone",
     ),
-    [{ kind: "text", path: "old.txt", status: "deleted", patch: lines("@@ -1 +0,0 @@", "-gone") }],
+    [
+      {
+        kind: "text",
+        path: "old.txt",
+        status: "deleted",
+        patch: lines("@@ -1 +0,0 @@", "-gone"),
+        headBlob: "0000000",
+      },
+    ],
   ],
   [
     "a pure rename",
@@ -149,7 +178,15 @@ const cases: [string, string, PrFileDiff[]][] = [
       "+++ b/x.txt",
       noNewlinePatch,
     ),
-    [{ kind: "text", path: "x.txt", status: "modified", patch: noNewlinePatch }],
+    [
+      {
+        kind: "text",
+        path: "x.txt",
+        status: "modified",
+        patch: noNewlinePatch,
+        headBlob: "2222222",
+      },
+    ],
   ],
   [
     "a modified binary",
@@ -158,7 +195,7 @@ const cases: [string, string, PrFileDiff[]][] = [
       "index 1111111..2222222 100644",
       "Binary files a/img.png and b/img.png differ",
     ),
-    [{ kind: "binary", path: "img.png", status: "modified" }],
+    [{ kind: "binary", path: "img.png", status: "modified", headBlob: "2222222" }],
   ],
   [
     "a path with a space",
@@ -177,6 +214,7 @@ const cases: [string, string, PrFileDiff[]][] = [
         path: "docs/my notes.md",
         status: "modified",
         patch: lines("@@ -1 +1 @@", "-a", "+b"),
+        headBlob: "2222222",
       },
     ],
   ],
@@ -197,6 +235,7 @@ const cases: [string, string, PrFileDiff[]][] = [
         path: "café.md",
         status: "modified",
         patch: lines("@@ -1 +1 @@", "-a", "+b"),
+        headBlob: "2222222",
       },
     ],
   ],
@@ -217,6 +256,7 @@ const cases: [string, string, PrFileDiff[]][] = [
         path: "cr\rname.txt",
         status: "modified",
         patch: lines("@@ -1 +1 @@", "-a", "+b"),
+        headBlob: "2222222",
       },
     ],
   ],
@@ -227,7 +267,7 @@ const cases: [string, string, PrFileDiff[]][] = [
       "index 1111111..2222222 100644",
       String.raw`Binary files "a/caf\303\251 pic.png" and "b/caf\303\251 pic.png" differ`,
     ),
-    [{ kind: "binary", path: "café pic.png", status: "modified" }],
+    [{ kind: "binary", path: "café pic.png", status: "modified", headBlob: "2222222" }],
   ],
   ["empty input", "", []],
 ];

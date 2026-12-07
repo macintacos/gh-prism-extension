@@ -360,7 +360,8 @@ It keeps these on this computer only:
   shipped.
 - Which version's release notes, shown in the sidebar after an update, you dismissed or
   first saw, and when.
-- Which section it put each file in, for the diffs it read most recently.
+- Which section it put each file in, for the diffs and pull requests it read most
+  recently.
 
 ## Troubleshooting
 

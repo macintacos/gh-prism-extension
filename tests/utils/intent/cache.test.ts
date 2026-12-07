@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import type { PrRef } from "../../../utils/github/pr-ref";
 import {
   forgetRetiredIntents,
   type IntentStorage,
+  storedFileIntents,
   storedIntents,
 } from "../../../utils/intent/cache";
-import type { FileLines, IntentResult } from "../../../utils/intent/read";
+import type { FileIntent, FileLines, IntentResult } from "../../../utils/intent/read";
 
 /** Storage that, like chrome.storage, keeps a JSON copy of each value. */
 function jsonStorage(): IntentStorage & { values: Map<string, string> } {
@@ -114,6 +116,92 @@ describe("storedIntents", () => {
     );
 
     expect(await cache.get("a")).toBeUndefined();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+describe("storedFileIntents", () => {
+  const files = new Map<string, FileIntent>([
+    [
+      "k1",
+      { placement: { kind: "whole", section: "tests" }, commentLines: { added: 0, removed: 0 } },
+    ],
+    ["k2", { placement: undefined, commentLines: { added: 2, removed: 1 } }],
+    [
+      "k3",
+      { placement: landed.placements.get("src/render.rs"), commentLines: { added: 1, removed: 0 } },
+    ],
+  ]);
+  const prNumbered = (number: number): PrRef => ({ kind: "pr", owner: "o", repo: "r", number });
+  const pr = prNumbered(1);
+
+  it("gives back a pull request's stored files, with those that keep their path section and hunks that have no head lines", async () => {
+    const store = storedFileIntents(jsonStorage(), 10, RULES);
+
+    await store.set(pr, files);
+
+    expect(await store.get(pr)).toEqual(files);
+  });
+
+  it("finds a pull request's files whatever case its owner and repo are named in", async () => {
+    const store = storedFileIntents(jsonStorage(), 10, RULES);
+
+    await store.set({ ...pr, owner: "O", repo: "R" }, files);
+
+    expect(await store.get(pr)).toEqual(files);
+  });
+
+  it("holds only the files a pull request stored last", async () => {
+    const store = storedFileIntents(jsonStorage(), 10, RULES);
+    const latest = new Map([
+      ["k4", { placement: undefined, commentLines: { added: 0, removed: 0 } }],
+    ]);
+
+    await store.set(pr, files);
+    await store.set(pr, latest);
+
+    expect(await store.get(pr)).toEqual(latest);
+  });
+
+  it("misses files stored under other rules", async () => {
+    const storage = jsonStorage();
+    await storedFileIntents(storage, 10, RULES).set(pr, files);
+
+    expect(await storedFileIntents(storage, 10, "b".repeat(64)).get(pr)).toEqual(new Map());
+  });
+
+  it("keeps the files of only the most recently stored pull requests, up to its limit", async () => {
+    const storage = jsonStorage();
+    const store = storedFileIntents(storage, 2, RULES);
+    for (const number of [1, 2, 3, 2]) await store.set(prNumbered(number), files);
+
+    const kept = [];
+    for (const number of [1, 2, 3])
+      if ((await store.get(prNumbered(number))).size > 0) kept.push(number);
+    expect(kept).toEqual([2, 3]);
+    expect(storage.values.size).toBe(3);
+  });
+
+  it("misses files whose placements it can't read", async () => {
+    const storage = jsonStorage();
+    const store = storedFileIntents(storage, 10, RULES);
+    await store.set(pr, files);
+    for (const [key, value] of storage.values)
+      storage.values.set(key, value.replace('"whole"', '"sideways"'));
+
+    expect(await store.get(pr)).toEqual(new Map());
+  });
+
+  it("misses, and logs, when storage fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = storedFileIntents(
+      { ...jsonStorage(), getItem: () => Promise.reject(new Error("quota")) },
+      10,
+      RULES,
+    );
+
+    expect(await store.get(pr)).toEqual(new Map());
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

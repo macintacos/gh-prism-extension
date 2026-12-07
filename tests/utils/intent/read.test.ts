@@ -3,12 +3,14 @@ import type { FilesRoute } from "../../../utils/github/files-route";
 import type { PrFileDiff } from "../../../utils/github/pr-diff";
 import type { DiffPin, DiffRef, PrRef } from "../../../utils/github/pr-ref";
 import type { PrFileContentResult, PrFilesResult } from "../../../utils/github/pr-source";
-import type { IntentCache } from "../../../utils/intent/cache";
+import type { FileIntentStore, IntentCache } from "../../../utils/intent/cache";
 import {
+  type FileIntent,
   type FileLines,
   HEAD_READS_AT_ONCE,
   type IntentResult,
   type IntentSection,
+  type IntentSources,
   intentFor,
   type Placement,
   readIntent,
@@ -1494,32 +1496,25 @@ describe("readIntent on generated files", () => {
     expect(client.filePrefix).not.toHaveBeenCalled();
   });
 
-  it("lands each file GitHub flags generated whole in Generated, unread", async () => {
+  it("places each file it already knows from what it knows, unread, counting it at once", async () => {
     const client = fakeClient(
       {
         ok: true,
-        files: [
-          modified("data/schema.json", lines("@@ -40 +40 @@", "-1", "+2")),
-          modified("src/flagged.ts", lines("@@ -40 +40 @@", "-a", "+b")),
-        ],
+        files: [modified("src/known.rs", renderPatch), modified("src/render.rs", renderPatch)],
       },
-      unreadable,
+      { ok: true, text: renderHead },
     );
+    const known = new Map([
+      ["src/known.rs", { placement: whole("tests"), commentLines: { added: 3, removed: 0 } }],
+    ]);
+    const onProgress = vi.fn();
 
-    const result = await readIntent(
-      client,
-      undefined,
-      new Set(["data/schema.json", "src/flagged.ts"]),
-    );
+    const result = await readIntent(client, onProgress, known);
 
-    expect(result.ok && result.placements).toEqual(
-      new Map([
-        ["data/schema.json", whole("generated")],
-        ["src/flagged.ts", whole("generated")],
-      ]),
-    );
-    expect(client.fileContent).not.toHaveBeenCalled();
-    expect(client.filePrefix).not.toHaveBeenCalled();
+    expect(client.fileContent.mock.calls).toEqual([["src/render.rs"]]);
+    expect(result.ok && result.placements.get("src/known.rs")).toEqual(whole("tests"));
+    expect(result.ok && result.commentLines.get("src/known.rs")).toEqual({ added: 3, removed: 0 });
+    expect(onProgress.mock.calls).toEqual([[{ checked: 1, total: 2 }], [{ checked: 2, total: 2 }]]);
   });
 });
 
@@ -1799,16 +1794,32 @@ describe("intentFor", () => {
   };
   const flagSchema = () => new Set(["data/schema.json"]);
 
-  it("lands a file the page flags generated whole in Generated", async () => {
+  it("lands each file the page flags generated whole in Generated, unread", async () => {
+    const client = fakeClient(
+      {
+        ok: true,
+        files: [
+          modified("data/schema.json", lines("@@ -40 +40 @@", "-1", "+2")),
+          modified("src/render.rs", renderPatch),
+        ],
+      },
+      unreadable,
+    );
+
     const result = await intentFor(route, new AbortController().signal, {
-      connect: () => fakeClient(schemaFiles, unreadable),
+      connect: () => client,
       cache: memoryCache(),
-      generatedOf: flagSchema,
+      generatedOf: () => new Set(["data/schema.json", "src/render.rs"]),
     });
 
     expect(result.ok && result.placements).toEqual(
-      new Map([["data/schema.json", whole("generated")]]),
+      new Map([
+        ["data/schema.json", whole("generated")],
+        ["src/render.rs", whole("generated")],
+      ]),
     );
+    expect(client.fileContent).not.toHaveBeenCalled();
+    expect(client.filePrefix).not.toHaveBeenCalled();
   });
 
   it("reads again when the page's generated flags change", async () => {
@@ -1968,5 +1979,102 @@ describe("intentFor with a head outline", () => {
 
     expect(outlined.ok && outlined.placements.get("src/helper.ts")).toEqual(whole("tests"));
     expect(lineScanned.ok && lineScanned.placements.get("src/helper.ts")).toBeUndefined();
+  });
+});
+
+describe("intentFor with per-file results", () => {
+  const renderAt = (path: string, headBlob: string): PrFileDiff => ({
+    ...modified(path, renderPatch),
+    headBlob,
+  });
+  const a = renderAt("src/a.rs", "a1");
+  const b = renderAt("src/b.rs", "b1");
+  const before = [a, b];
+  const renderRead = (files: PrFileDiff[]) =>
+    fakeClient({ ok: true, files }, { ok: true, text: renderHead });
+  const fromScratch = (files: PrFileDiff[]) => readIntent(renderRead(files));
+
+  /** An in-memory per-file store. */
+  function memoryFiles(): FileIntentStore {
+    const stored = new Map<number, ReadonlyMap<string, FileIntent>>();
+
+    return {
+      get: async ({ number }) => stored.get(number) ?? new Map(),
+      set: async ({ number }, files) => {
+        stored.set(number, files);
+      },
+    };
+  }
+
+  /** Visits the route with `files` and a fresh diff cache, so only the per-file store carries over. */
+  const visitWith = (files: FileIntentStore, sources: Omit<IntentSources, "cache" | "files">) =>
+    intentFor(route, new AbortController().signal, { ...sources, cache: memoryCache(), files });
+
+  it("reads only the head of a file whose patch changed at a new head", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+    const after = [a, { ...b, patch: renderCodeAndDocPatch, headBlob: "b2" }];
+    const client = renderRead(after);
+
+    const result = await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+    expect(result).toEqual(await fromScratch(after));
+  });
+
+  it("reads again a file whose patch stayed while its head moved", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+    const after = [a, { ...b, headBlob: "b2" }];
+    const client = renderRead(after);
+
+    await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+  });
+
+  it("reads only the head whose read was rate-limited last time", async () => {
+    const files = memoryFiles();
+    const limited = renderRead(before);
+    limited.fileContent.mockImplementation(async (path) =>
+      path === "src/b.rs" ? { ok: false, problem: "rate-limited" } : { ok: true, text: renderHead },
+    );
+    await visitWith(files, { connect: () => limited });
+    const client = renderRead(before);
+
+    const result = await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+    expect(result).toEqual(await fromScratch(before));
+  });
+
+  it("reads only the files GitHub flags generated on a visit without the flags", async () => {
+    const files = memoryFiles();
+    await visitWith(files, {
+      connect: () => renderRead(before),
+      generatedOf: () => new Set(["src/b.rs"]),
+    });
+    const client = renderRead(before);
+
+    const result = await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+    expect(result).toEqual(await fromScratch(before));
+  });
+
+  it("counts each file it reuses toward progress at once", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+    const after = [a, { ...b, headBlob: "b2" }];
+    const onProgress = vi.fn();
+
+    await intentFor(
+      route,
+      new AbortController().signal,
+      { connect: () => renderRead(after), cache: memoryCache(), files },
+      onProgress,
+    );
+
+    expect(onProgress.mock.calls).toEqual([[{ checked: 1, total: 2 }], [{ checked: 2, total: 2 }]]);
   });
 });

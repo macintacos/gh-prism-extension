@@ -30,7 +30,8 @@ import {
 import { readFilesRoute } from "../../utils/github/files-route";
 import { readNextCommit } from "../../utils/github/next-commit";
 import { connectPrData, type PrDataClient } from "../../utils/github/pr-port";
-import { type LandedIntent, storedIntents } from "../../utils/intent/cache";
+import type { PrRef } from "../../utils/github/pr-ref";
+import { type LandedIntent, storedFileIntents, storedIntents } from "../../utils/intent/cache";
 import { intentFor } from "../../utils/intent/read";
 import {
   type CommitMessageView,
@@ -976,6 +977,19 @@ describe("content script", () => {
 
     const cache = vi.mocked(intentFor).mock.calls[0]?.[2].cache;
     expect(await cache?.get("k")).toEqual(landed);
+  });
+
+  it("keeps each pull request's per-file intent under the build's rules", async () => {
+    const rules = "f".repeat(64);
+    const pr: PrRef = { kind: "pr", owner: "o", repo: "r", number: 1 };
+    const kept = new Map([["k", { placement: undefined, commentLines: { added: 1, removed: 0 } }]]);
+    vi.stubEnv("WXT_INTENT_RULES", rules);
+    await storedFileIntents(storage, 1, rules).set(pr, kept);
+
+    await run();
+
+    const files = vi.mocked(intentFor).mock.calls[0]?.[2].files;
+    expect(await files?.get(pr)).toEqual(kept);
   });
 
   it("warns once when the Files changed tree never shows", async () => {

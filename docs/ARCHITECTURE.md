@@ -793,11 +793,15 @@ cheapest first:
    commit and the page's generated flags. A hit returns the cached intent and also stores
    it under the pin.
 3. **Read.** Otherwise `readIntent` places every file, reading each file's head where a
-   hunk rule needs it, at most 24 at once. An added file's patch holds its whole head, so
-   its head is built from the patch rather than read. A file read only for its marker gets
-   a prefix of at most 4 KiB instead, through `PrDataSource.prefix` in
+   hunk rule needs it, at most 24 at once. A file the page flags generated lands in
+   Generated unread, and on a pull request so does each file whose key its per-file store
+   holds: that file lands as an earlier read placed it and counts toward progress at once.
+   An added file's patch holds its whole head, so its head is built from the patch rather
+   than read. A file read only for its marker gets a prefix of at most 4 KiB instead,
+   through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
-   both keys, unless a rate limit or failure cut a file's read short.
+   both keys, unless a rate limit or failure cut a file's read short, and on a pull
+   request replaces its per-file store with every file no rate limit or failure cut short.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
@@ -810,8 +814,9 @@ flowchart TD
     pin -- no --> list[fetch file list, hash with head and generated flags]
     list --> key{diff-key hit?}
     key -- yes --> done
-    key -- no --> read[readIntent: place every file]
-    read --> store[cache under diff key and pin]
+    key -- no --> known[load the pull request's per-file store]
+    known --> read[readIntent: place each file the store lacks]
+    read --> store[cache under diff key and pin, store complete files]
     store --> done
 ```
 
@@ -832,10 +837,24 @@ past the limit, so the cache keeps the 50 most recently stored keys. A cache hit
 does not refresh its entry. Entries live under the `intent.v2` key prefix; a new stored
 shape takes a new prefix, so an older entry never validates.
 
-Every key also carries the rules fingerprint, so a build whose placement code changed
-misses every entry an older build stored, which then ages out of the index. The
-fingerprint is a SHA-256 over the path and source of each module `utils/intent/read.ts`
-runs, found by following its imports past the type-only ones. `intentRulesFingerprint` in
+It also keeps each pull request's per-file results, so a read at a new head reads only the
+files whose content changed. A file's key is a SHA-256 over its path, previous path,
+status, kind, patch, and head blob, with whether the page flags it generated and how heads
+were read. The head blob, `headBlob` in
+[`utils/github/pr-diff.ts`](../utils/github/pr-diff.ts), is the abbreviated head side of
+the file's `index` line; it changes with the file's content at the head, so the same patch
+over a different head file reads again. Each pull request is one storage item under
+`file-intents.v1:<owner/repo#number>`, lowercased, holding its latest read's files and the
+fingerprint they were stored under. A read replaces the whole item, so it never holds more
+than one head's files. `index.ts` keeps 25 pull requests, evicting the least recently
+stored the way the diff cache does. A commit gets no per-file store, since its diff never
+changes under its URL.
+
+Every cached diff and per-file item also carries the rules fingerprint, so a build whose
+placement code changed misses every entry an older build stored, which then ages out of
+its index. The fingerprint is a SHA-256 over the path and source of each module
+`utils/intent/read.ts` runs, found by following its imports past the type-only ones.
+`intentRulesFingerprint` in
 [`scripts/tasks/intent-rules.ts`](../scripts/tasks/intent-rules.ts) computes it on every
 build, a dev rebuild included, and `wxt.config.ts` hands it to the build as
 `WXT_INTENT_RULES`. A release that leaves those modules alone keeps every cached diff, so

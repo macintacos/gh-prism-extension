@@ -63,7 +63,13 @@ describe("files", () => {
     expect(result).toEqual({
       ok: true,
       files: [
-        { kind: "text", path: "src/a.rs", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" },
+        {
+          kind: "text",
+          path: "src/a.rs",
+          status: "modified",
+          patch: "@@ -1 +1 @@\n-old\n+new",
+          headBlob: "2222222",
+        },
       ],
     });
   });
@@ -430,7 +436,13 @@ describe("headAndFiles", () => {
       ok: true,
       headSha: shaA,
       files: [
-        { kind: "text", path: "src/a.rs", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" },
+        {
+          kind: "text",
+          path: "src/a.rs",
+          status: "modified",
+          patch: "@@ -1 +1 @@\n-old\n+new",
+          headBlob: "2222222",
+        },
       ],
     });
   });
