@@ -878,9 +878,11 @@ in one of those modules: `PREFIX_BYTES`, the prefix size, is in `generated.ts`.
 `intentRulesFingerprint` in
 [`scripts/tasks/intent-rules.ts`](../scripts/tasks/intent-rules.ts) computes it on every
 build, a dev rebuild included, and `wxt.config.ts` hands it to the build as
-`WXT_INTENT_RULES`. A release that leaves those modules alone keeps every cached diff, so
-the service worker clears no intent on install, update, or dev reload. It only drops the
-retired `intent.v1` entries.
+`WXT_INTENT_RULES`, typed in `env.d.ts`. Its `gh-prism:intent-rules` plugin fails a build
+whose content script lacks that fingerprint, as one built without the define would. A
+release that leaves those modules alone keeps every cached diff, so the service worker
+clears no intent on install, update, or dev reload. It only drops the retired `intent.v1`
+entries.
 
 ## Code owners and reviewers
 

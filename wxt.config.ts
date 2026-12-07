@@ -78,7 +78,23 @@ export default defineConfig({
   vite: ({ browser }) => ({
     // Recomputed on every build, a dev rebuild included, so cached intent never outlives its rules.
     define: { "import.meta.env.WXT_INTENT_RULES": JSON.stringify(intentRulesFingerprint()) },
-    plugins: [tailwindcss()],
+    plugins: [
+      tailwindcss(),
+      {
+        // A content script built without the define would key every cached diff "undefined".
+        name: "gh-prism:intent-rules",
+        generateBundle(_options, bundle) {
+          const rules = intentRulesFingerprint();
+          for (const chunk of Object.values(bundle)) {
+            const content =
+              chunk.type === "chunk" &&
+              chunk.moduleIds.some((id) => id.endsWith("/entrypoints/content/index.ts"));
+            if (content && !chunk.code.includes(rules))
+              throw new Error(`${chunk.fileName} was built without this build's WXT_INTENT_RULES`);
+          }
+        },
+      },
+    ],
     resolve: {
       alias: [
         {
