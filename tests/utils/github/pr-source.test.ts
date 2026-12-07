@@ -418,6 +418,69 @@ describe("prefix", () => {
   });
 });
 
+describe("a head whose page shows its repository public", () => {
+  const head = { ...pr7, headSha: shaA, isPublic: true } as const;
+  const direct = `https://raw.githubusercontent.com/o/r/${shaA}/src/my%20file.rs`;
+  const viaGitHub = `https://github.com/o/r/raw/${shaA}/src/my%20file.rs`;
+  const range = { Range: `bytes=0-${PREFIX_BYTES - 1}` };
+
+  it("reads a file straight from raw.githubusercontent.com without cookies, encoding each segment", async () => {
+    const fetchFn = okFetch("fn main() {}");
+    const s = signal();
+
+    const result = await createPrDataSource(fetchFn).content(head, "src/my file.rs", s);
+
+    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(direct, { credentials: "omit", signal: s });
+    expect(result).toEqual({ ok: true, text: "fn main() {}" });
+  });
+
+  it("reads a prefix straight from raw.githubusercontent.com without cookies", async () => {
+    const fetchFn = okFetch("// @generated");
+    const s = signal();
+
+    const result = await createPrDataSource(fetchFn).prefix(head, "src/my file.rs", s);
+
+    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(direct, {
+      credentials: "omit",
+      signal: s,
+      headers: range,
+    });
+    expect(result).toEqual({ ok: true, text: "// @generated" });
+  });
+
+  it.each([
+    { read: "content", init: { credentials: "include" } },
+    { read: "prefix", init: { credentials: "include", headers: range } },
+  ] as const)(
+    "reads $read through github.com with cookies when raw.githubusercontent.com answers 404",
+    async ({ read, init }) => {
+      const fetchFn = routedFetch({
+        [direct]: async () => new Response("", { status: 404 }),
+        [viaGitHub]: async () => new Response("x"),
+      });
+      const s = signal();
+
+      const result = await createPrDataSource(fetchFn)[read](head, "src/my file.rs", s);
+
+      expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([direct, viaGitHub]);
+      expect(fetchFn).toHaveBeenLastCalledWith(viaGitHub, { ...init, signal: s });
+      expect(result).toEqual({ ok: true, text: "x" });
+    },
+  );
+
+  it("reports a rate-limited direct read without reading through github.com", async () => {
+    const fetchFn = routedFetch({
+      [direct]: async () => new Response("", { status: 429 }),
+      [viaGitHub]: async () => new Response("x"),
+    });
+
+    const result = await createPrDataSource(fetchFn).content(head, "src/my file.rs", signal());
+
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(result).toEqual({ ok: false, problem: "rate-limited" });
+  });
+});
+
 describe("headAndFiles", () => {
   it("looks up the head on the PR page while fetching the diff", async () => {
     const { release, held } = heldResponses();

@@ -324,7 +324,9 @@ It asks your browser for access to only these hosts:
   the settings view's first switch, it finds your open GitHub tabs, and it reloads them if
   you ask.
 - `https://patch-diff.githubusercontent.com/*`: where GitHub redirects diff downloads.
-- `https://raw.githubusercontent.com/*`: where GitHub redirects raw-file downloads.
+- `https://raw.githubusercontent.com/*`: where GitHub serves raw files. gh-prism reads a
+  public repository's files there directly, without your cookies, and a private one's
+  through GitHub's redirect.
 
 It also lets the Conversation panel show a pull request's Conversation tab in Files
 changed. GitHub refuses to be shown inside another page, so gh-prism lifts that refusal

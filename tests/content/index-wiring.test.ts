@@ -503,7 +503,7 @@ describe("content script", () => {
       const next = structuralOf(-1);
       next?.files.request(["a.ts"]);
 
-      expect(firstAsked).toEqual([[readFilesRoute(PR)?.diff]]);
+      expect(firstAsked).toEqual([[{ ...readFilesRoute(PR)?.diff, isPublic: false }]]);
       const client = vi.mocked(connectPrData).mock.results[0]?.value as PrDataClient;
       expect(client.close).toHaveBeenCalledOnce();
       expect(next?.files).not.toBe(first?.files);
@@ -991,6 +991,35 @@ describe("content script", () => {
     const files = vi.mocked(intentFor).mock.calls[0]?.[2].files;
     expect(await files?.get(pr)).toEqual(kept);
   });
+
+  it.each([
+    { visibility: "public", content: "true", isPublic: true },
+    { visibility: "private", content: "false", isPublic: false },
+  ])(
+    "connects a $visibility repository's reads with whether the page shows it public",
+    async ({ content, isPublic }) => {
+      const metas = [
+        ["public", content],
+        ["nwo", "o/r"],
+      ].map(([name, value]) =>
+        Object.assign(document.createElement("meta"), {
+          name: `octolytics-dimension-repository_${name}`,
+          content: value,
+        }),
+      );
+      document.head.append(...metas);
+      onTestFinished(() => {
+        for (const meta of metas) meta.remove();
+      });
+
+      await run();
+
+      const pr1 = readFilesRoute(PR)?.diff;
+      if (!pr1) throw new Error("the fixture's path is a Files route");
+      vi.mocked(intentFor).mock.calls[0]?.[2].connect(pr1);
+      expect(connectPrData).toHaveBeenCalledExactlyOnceWith({ ...pr1, isPublic });
+    },
+  );
 
   it("warns once when the Files changed tree never shows", async () => {
     document.body.innerHTML = "";

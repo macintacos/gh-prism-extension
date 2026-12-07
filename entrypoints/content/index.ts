@@ -87,7 +87,12 @@ import {
 import { showDiffViewControl } from "./diffs/view-control";
 import { visitViewed } from "./diffs/viewed";
 import { type WrapChoice, wrapLinesItem } from "./diffs/wrap-lines";
-import { findCommentAuthors, findFilesCommentAuthors, followRightPanel } from "./files-page";
+import {
+  findCommentAuthors,
+  findFilesCommentAuthors,
+  followRightPanel,
+  isPublicRepo,
+} from "./files-page";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
 import { followSettings, mountWhileOn } from "./live-settings";
 import type { OnboardingChoice } from "./sidebar/onboarding";
@@ -137,7 +142,7 @@ export default defineContentScript({
     const version = browser.runtime.getManifest().version;
     const rules = import.meta.env.WXT_INTENT_RULES;
     const sources = {
-      connect: connectPrData,
+      connect: (diff) => connectPrData({ ...diff, isPublic: isPublicRepo(document, diff) }),
       cache: storedIntents(storage, CACHED_DIFFS, rules),
       files: storedFileIntents(storage, CACHED_PRS, rules),
       pinOf: (diff) => readDiffPin(document, diff),

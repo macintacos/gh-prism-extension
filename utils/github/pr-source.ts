@@ -29,9 +29,18 @@ export type PrFileContentResult = { ok: true; text: string } | PrFailure;
 export type PrHeadAndFilesResult = { ok: true; headSha: string; files: PrFileDiff[] } | PrFailure;
 
 /**
- * Reads a PR's data through github.com with the browser's session; aborting `signal` rejects
- * with `AbortError`. Callers validate `pr` and `path` first, as {@link servePrDataPort} does:
- * URLs are built from them with per-segment encoding only.
+ * Whether the page shows the repository public. It only picks the route a head read takes, never
+ * authorizes one: a wrong `true` costs one read without cookies that answers 404.
+ */
+export interface PublicHint {
+  readonly isPublic?: boolean;
+}
+
+/**
+ * Reads a PR's data through github.com with the browser's session, and a public repository's head
+ * files straight from raw.githubusercontent.com; aborting `signal` rejects with `AbortError`.
+ * Callers validate `pr` and `path` first, as {@link servePrDataPort} does: URLs are built from them
+ * with per-segment encoding only.
  */
 export interface PrDataSource {
   /**
@@ -40,12 +49,20 @@ export interface PrDataSource {
    */
   headAndFiles(pr: PrRef, signal: AbortSignal): Promise<PrHeadAndFilesResult>;
   files(pr: DiffHead, signal: AbortSignal): Promise<PrFilesResult>;
-  content(pr: DiffHead, path: string, signal: AbortSignal): Promise<PrFileContentResult>;
+  content(
+    pr: DiffHead & PublicHint,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<PrFileContentResult>;
   /**
    * The start of a head file, at most `PREFIX_BYTES` decoded bytes, cached per path like `content`
    * but apart from it: a prefix never stands in for a whole body.
    */
-  prefix(pr: DiffHead, path: string, signal: AbortSignal): Promise<PrFileContentResult>;
+  prefix(
+    pr: DiffHead & PublicHint,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<PrFileContentResult>;
 }
 
 /** The most bytes a prefix read asks for: room for a license header above a generator's marker. */
@@ -57,6 +74,15 @@ interface PrCacheEntry {
   contents: Map<string, string>;
   prefixes: Map<string, string>;
 }
+
+/** Where a read goes, whether it sends cookies, and the route a 404 there reads instead. */
+interface Route {
+  readonly url: string;
+  readonly credentials: RequestCredentials;
+  readonly onNotFound?: Route;
+}
+
+const viaGitHub = (url: string): Route => ({ url, credentials: "include" });
 
 /**
  * `body` decoded until `maxBytes` bytes arrive or it ends, then cancelled; a server that ignores
@@ -154,9 +180,11 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   // The diff and raw endpoints redirect to a `?token=` URL, here and in `fetchPrefix`: never log
   // it or read the response's URL.
-  async function fetchText(url: string, signal: AbortSignal): Promise<PrFileContentResult> {
+  async function fetchText(route: Route, signal: AbortSignal): Promise<PrFileContentResult> {
+    const { url, credentials, onNotFound } = route;
     try {
-      const response = await fetchFn(url, { credentials: "include", signal });
+      const response = await fetchFn(url, { credentials, signal });
+      if (response.status === 404 && onNotFound) return fetchText(onNotFound, signal);
       if (!response.ok) return failureFor(url, response);
       return { ok: true, text: await response.text() };
     } catch (error) {
@@ -165,13 +193,15 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
     }
   }
 
-  async function fetchPrefix(url: string, signal: AbortSignal): Promise<PrFileContentResult> {
+  async function fetchPrefix(route: Route, signal: AbortSignal): Promise<PrFileContentResult> {
+    const { url, credentials, onNotFound } = route;
     try {
       const response = await fetchFn(url, {
-        credentials: "include",
+        credentials,
         signal,
         headers: { Range: `bytes=0-${PREFIX_BYTES - 1}` },
       });
+      if (response.status === 404 && onNotFound) return fetchPrefix(onNotFound, signal);
       // A range past an empty file's end is unsatisfiable.
       if (response.status === 416) return { ok: true, text: "" };
       if (!response.ok) return failureFor(url, response);
@@ -188,13 +218,22 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
     }
   }
 
-  // Through github.com: raw.githubusercontent.com and ref paths both 404 on private repos.
-  const rawUrl = (pr: DiffHead, path: string) =>
-    `${repoUrl(pr)}/raw/${pr.headSha}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  // github.com's raw URL redirects to raw.githubusercontent.com, adding a `?token=` only for a
+  // private repo, whose read 404s there without it. A public read skips the redirect.
+  function headRoute(pr: DiffHead & PublicHint, path: string): Route {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const github = viaGitHub(`${repoUrl(pr)}/raw/${pr.headSha}/${encoded}`);
+    if (!pr.isPublic) return github;
+    return {
+      url: `https://raw.githubusercontent.com/${pr.owner}/${pr.repo}/${pr.headSha}/${encoded}`,
+      credentials: "omit",
+      onNotFound: github,
+    };
+  }
 
   async function lookUpHead(pr: PrRef, signal: AbortSignal): Promise<PrHeadResult> {
     const url = `${repoUrl(pr)}/pull/${pr.number}`;
-    const page = await fetchText(url, signal);
+    const page = await fetchText(viaGitHub(url), signal);
     if (!page.ok) return page;
     const headSha = prHeadShaFromEmbeddedData(prEmbeddedDataFromHtml(page.text), pr);
     return headSha ? { ok: true, headSha } : failedRead(url, "its page data names no head SHA");
@@ -202,7 +241,7 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   async function readDiff(pr: DiffRef, signal: AbortSignal): Promise<PrFilesResult> {
     const url = `${diffUrl(pr)}.diff`;
-    const diff = await fetchText(url, signal);
+    const diff = await fetchText(viaGitHub(url), signal);
     if (!diff.ok) return diff;
     const files = parsePrDiff(diff.text);
     // A non-empty 200 that parses to no files is an interstitial page, not an empty PR.
@@ -246,7 +285,7 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
       const cached = entry.contents.get(path);
       if (cached !== undefined) return { ok: true, text: cached };
 
-      const result = await fetchText(rawUrl(pr, path), signal);
+      const result = await fetchText(headRoute(pr, path), signal);
       if (result.ok) entry.contents.set(path, result.text);
       return result;
     },
@@ -256,7 +295,7 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
       const cached = entry.prefixes.get(path);
       if (cached !== undefined) return { ok: true, text: cached };
 
-      const result = await fetchPrefix(rawUrl(pr, path), signal);
+      const result = await fetchPrefix(headRoute(pr, path), signal);
       if (result.ok) entry.prefixes.set(path, result.text);
       return result;
     },

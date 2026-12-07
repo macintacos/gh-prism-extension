@@ -601,3 +601,61 @@ describe("structural over the port", () => {
     expect(settled).not.toHaveBeenCalled();
   });
 });
+
+describe("a repository the page shows public", () => {
+  const direct = (path: string) => `https://raw.githubusercontent.com/o/r/${sha}/${path}`;
+  const publicPr = { ...pr, isPublic: true };
+
+  it("reads a file's head straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...okRoutes(),
+      [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(urls(fetchFn)).toEqual([direct("src/engine.rs")]);
+  });
+
+  it("reads a file's prefix straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...okRoutes(),
+      [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.filePrefix("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(urls(fetchFn)).toEqual([direct("src/engine.rs")]);
+  });
+
+  it("reads the head its structural changes compare straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...tsRoutes(`${base}/pull/7.diff`),
+      [direct("src/a.ts")]: async () => new Response("const a = 2;\n"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.structural("src/a.ts")).toEqual({ ok: true, changes });
+    expect(urls(fetchFn)).toEqual([`${base}/pull/7.diff`, direct("src/a.ts")]);
+  });
+
+  it.each(["true", 1, {}, null])(
+    "reads through github.com when the port's hint is %j rather than true",
+    async (isPublic) => {
+      const fetchFn = routedFetch({
+        ...okRoutes(),
+        [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+      });
+      const { client, replies } = served(fetchFn);
+
+      client.postMessage({
+        id: 1,
+        request: { kind: "content", pr: { ...pr, headSha: sha, isPublic }, path: "src/engine.rs" },
+      });
+      await vi.waitFor(() => expect(replies).toHaveLength(1));
+
+      expect(replies).toEqual([{ id: 1, result: { ok: true, text: "fn main() {}" } }]);
+      expect(urls(fetchFn)).toEqual([`${base}/raw/${sha}/src/engine.rs`]);
+    },
+  );
+});

@@ -1,7 +1,7 @@
 // Background side: import the engine and runner only as types; a value import bundles them into background.js.
 import { type PrFileDiff, parsePrHunks } from "../github/pr-diff";
 import type { DiffHead } from "../github/pr-ref";
-import type { PrDataProblem, PrDataSource } from "../github/pr-source";
+import type { PrDataProblem, PrDataSource, PublicHint } from "../github/pr-source";
 import { baseText } from "./base-text";
 import type { StructuralChanges } from "./changes";
 import type { EngineResult } from "./engine";
@@ -29,9 +29,12 @@ export type FileChangesResult =
   | { readonly ok: true; readonly changes: StructuralChanges }
   | { readonly ok: false; readonly problem: StructuralProblem };
 
-/** Answers for `path` in `pr`'s diff. Rejects with `signal.reason` when `signal` aborts. */
+/**
+ * Answers for `path` in `pr`'s diff, reading its head by `pr`'s public hint. Rejects with
+ * `signal.reason` when `signal` aborts.
+ */
 export type FileChanges = (
-  pr: DiffHead,
+  pr: DiffHead & PublicHint,
   path: string,
   signal: AbortSignal,
 ) => Promise<FileChangesResult>;

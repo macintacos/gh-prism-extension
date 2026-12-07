@@ -17,10 +17,14 @@ such as visit, page, intent, and landing are defined in
 ## Overview
 
 The service worker in [`entrypoints/background.ts`](../entrypoints/background.ts) reads
-diffs and file contents from github.com. It serves them to content scripts over a
-long-lived message port, defined in
-[`utils/github/pr-port.ts`](../utils/github/pr-port.ts). The same port answers one file's
-structural changes, built in
+diffs and file contents from github.com. When the page's `<head>` shows the repository
+public, as `isPublicRepo` in [`files-page.ts`](../entrypoints/content/files-page.ts) reads
+it, the content script says so with each read, and the worker reads a head file straight
+from raw.githubusercontent.com without cookies, skipping github.com's redirect there. It
+treats that word as a hint, not authorization: a direct read that answers 404 reads again
+through github.com. It serves the results to content scripts over a long-lived message
+port, defined in [`utils/github/pr-port.ts`](../utils/github/pr-port.ts). The same port
+answers one file's structural changes, built in
 [`utils/structural/file-changes.ts`](../utils/structural/file-changes.ts) from the cached
 diff and head text, reading the diff once at a time and refusing a head past the engine's
 text limit before it reaches the engine, cached in memory up to a span bound, and

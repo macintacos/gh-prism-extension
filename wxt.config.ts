@@ -45,7 +45,8 @@ export default defineConfig({
       // Chrome's service worker cannot construct a Worker, so an offscreen document hosts the engine's; it adds no install warning either.
       ...(browser === "firefox" ? [] : ["offscreen"]),
     ],
-    // github.com's .diff and raw/ URLs redirect to these two githubusercontent hosts.
+    // github.com's .diff and raw/ URLs redirect to these two githubusercontent hosts; a public
+    // repo's head files are read from the second directly.
     host_permissions: [
       "https://github.com/*",
       "https://patch-diff.githubusercontent.com/*",
