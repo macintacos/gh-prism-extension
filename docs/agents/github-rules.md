@@ -1061,11 +1061,17 @@ on a private one.
 - **Expect a direct read to answer CORS and `Range` as the redirected one does.** It
   carries `Access-Control-Allow-Origin: *`, and `Range: bytes=0-4095` answers 206 with
   4,096 bytes. An empty file answers 200 with an empty body on both routes, never 416.
+- **Expect an LFS-tracked file to read differently on the two routes.** github.com's raw
+  URL redirects it to `media.githubusercontent.com`, the LFS object, a host
+  `host_permissions` doesn't list. The direct URL serves the pointer, the blob the diff's
+  `index` line names. So only a direct read of an LFS file can match its head blob.
 - **Re-check:** with `maxRedirects: 0`, signed in and out, request a public repo's
   `/raw/<sha>/<path>` and read the `Location` header's host, path, and query parameter
   names, never their values. Do the same for a private repo, then send a `HEAD` to its
   direct URL without the token. Send a direct `GET` with the `Range` header for a large
-  file and for an empty one.
+  file and for an empty one. For an LFS-tracked path, read the redirect's host with
+  `curl -so /dev/null -w '%{redirect_url}'`, and check that the direct body is a pointer
+  whose `git hash-object` starts with the diff's head blob.
 
 ## Viewed state
 

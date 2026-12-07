@@ -245,7 +245,8 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
   }
 
   // github.com's raw URL redirects to raw.githubusercontent.com, adding a `?token=` only for a
-  // private repo, whose read 404s there without it. A public read skips the redirect.
+  // private repo, whose read 404s there without it. A public read skips the redirect. An LFS file
+  // differs: github.com redirects it to its object, while the direct URL serves its pointer.
   function headRoute(pr: DiffHead & PublicHint, path: string): Route {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
     const github = viaGitHub(`${repoUrl(pr)}/raw/${pr.headSha}/${encoded}`);
