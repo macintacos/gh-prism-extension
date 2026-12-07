@@ -820,10 +820,17 @@ flowchart TD
     pin -- no --> list[fetch file list, hash with head and generated flags]
     list --> key{diff-key hit?}
     key -- yes --> done
-    key -- no --> known[load the pull request's per-file store]
-    known --> read[readIntent: place each file the store lacks]
-    read --> store[cache under diff key and pin, store complete files]
+    key -- no --> prRead{pull request?}
+    prRead -- yes --> known[load its per-file store]
+    known --> read[readIntent: place each file not yet known]
+    prRead -- no --> read
+    read --> stale{a head from another commit than the diff?}
+    stale -- yes --> done
+    stale -- no --> cache[cache under diff key and pin, unless a read was cut short]
+    cache --> prStore{pull request?}
+    prStore -- yes --> store[store its verified files]
     store --> done
+    prStore -- no --> done
 ```
 
 A read line-scans each head it fetches, unless the visit's `IntentSources` supplies
