@@ -78,7 +78,8 @@ export type IntentResult =
 const isDocs = (verdict: DocVerdict) => verdict === "docs";
 
 /** Where `readIntent` reads a file's head and prefix, and, when given, its head's outline. */
-type FileReads = Pick<PrDataClient, "fileContent" | "filePrefix"> & {
+type FileReads = Pick<PrDataClient, "filePrefix"> & {
+  readonly fileContent: (path: string) => Promise<PrFileContentResult>;
   readonly headOutline?: (path: string) => Promise<HeadOutline | undefined>;
 };
 
@@ -355,6 +356,54 @@ export interface IntentSources {
 /** Problems a later read of a file may not hit. */
 const PASSING: ReadonlySet<PrDataProblem> = new Set(["rate-limited", "failed"]);
 
+/** What one read's head and prefix reads showed about keeping what it placed, by path. */
+interface ReadsSeen {
+  /** Files a read failed for: the per-file store skips them. */
+  readonly failed: Set<string>;
+  /** Files a passing problem cut short: the read isn't cached whole. */
+  readonly cutShort: Set<string>;
+  /**
+   * Files whose head's blob id doesn't start with the diff's head blob, so the head was read at
+   * another commit than the diff describes: nothing from the read is kept.
+   */
+  readonly stale: Set<string>;
+}
+
+/** `client`'s head and prefix reads for `listed`, noting in `seen` what each answer showed. */
+function watchedReads(
+  client: Pick<PrDataClient, "fileContent" | "filePrefix">,
+  listed: readonly PrFileDiff[],
+  seen: ReadsSeen,
+): Pick<FileReads, "fileContent" | "filePrefix"> {
+  const headBlobs = new Map(listed.map(({ path, headBlob }) => [path, headBlob]));
+  const noteFailure = (path: string, result: PrFileContentResult) => {
+    if (result.ok) return;
+    seen.failed.add(path);
+    if (PASSING.has(result.problem)) seen.cutShort.add(path);
+  };
+
+  return {
+    async fileContent(path) {
+      const head = await client.fileContent(path);
+      noteFailure(path, head);
+      const headBlob = headBlobs.get(path);
+      if (head.ok && headBlob !== undefined && !head.blob.startsWith(headBlob))
+        seen.stale.add(path);
+      return head;
+    },
+    // ponytail: a prefix is too little of its file to check against the diff, so a prefix read at
+    // a stale head, in a read with no whole head to show the staleness, files that head's marker
+    // verdict under the diff's key. It is wrong only if the generator marker in the leading
+    // comment block changed between the two heads, outside the patch's first hunk; check the
+    // prefix's lines against the patch's head-side lines where they overlap if that bites.
+    async filePrefix(path) {
+      const prefix = await client.filePrefix(path);
+      noteFailure(path, prefix);
+      return prefix;
+    },
+  };
+}
+
 /** How heads were read: `""` line-scanned, `"outline"` with an outline. Marks every cache key. */
 type HeadReading = "" | "outline";
 
@@ -447,9 +496,10 @@ async function keepUnder(
  * key marks a read made with `headOutline`, so outlined and line-scanned reads never answer each
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
  * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
- * file `files` holds and then stores every file the page doesn't flag generated whose reads all
- * succeeded. A commit-filtered route connects nothing; otherwise the client is closed when
- * `signal` aborts. Never rejects; once `signal` aborts it may never settle.
+ * file `files` holds and then stores every file the page doesn't flag generated whose diff names
+ * its head blob and whose reads all succeeded. A read that found a head whose blob id isn't the
+ * diff's caches nothing. A commit-filtered route connects nothing; otherwise the client is closed
+ * when `signal` aborts. Never rejects; once `signal` aborts it may never settle.
  */
 export async function intentFor(
   route: FilesRoute,
@@ -494,21 +544,11 @@ export async function intentFor(
   const flagged = listed.files.filter(({ path }) => generated.has(path));
   const known = new Map([...store.known, ...flagged.map(({ path }) => [path, GENERATED] as const)]);
 
-  // A file whose read failed isn't stored, and one a passing problem cut short isn't cached whole.
-  const failed = new Set<string>();
-  const cutShort = new Set<string>();
-  const notingFailures =
-    (read: (path: string) => Promise<PrFileContentResult>) => async (path: string) => {
-      const content = await read(path);
-      if (!content.ok) failed.add(path);
-      if (!content.ok && PASSING.has(content.problem)) cutShort.add(path);
-      return content;
-    };
+  const seen: ReadsSeen = { failed: new Set(), cutShort: new Set(), stale: new Set() };
   const result = await readIntent(
     {
       files: () => client.files(),
-      fileContent: notingFailures((path) => client.fileContent(path)),
-      filePrefix: notingFailures((path) => client.filePrefix(path)),
+      ...watchedReads(client, listed.files, seen),
       ...(headOutline && {
         headOutline: (path: string) => headOutline(route.diff, listed.headSha, path),
       }),
@@ -518,10 +558,21 @@ export async function intentFor(
   );
   if (!result.ok) return result;
 
+  // One head from another commit shows the client's head isn't the diff's, so no file is trusted.
+  if (seen.stale.size > 0) {
+    console.warn(
+      "gh-prism: read heads at another commit than the diff, so this read caches nothing",
+    );
+    return result;
+  }
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
-  if (cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
-  store.keep(result, ({ path }) => !generated.has(path) && !failed.has(path));
+  if (seen.cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
+  store.keep(
+    result,
+    ({ path, headBlob }) =>
+      headBlob !== undefined && !generated.has(path) && !seen.failed.has(path),
+  );
   return result;
 }
 

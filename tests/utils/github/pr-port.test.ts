@@ -21,6 +21,8 @@ const page = `<script data-target="react-app.embeddedData">${JSON.stringify({
 const diff =
   "diff --git a/src/engine.rs b/src/engine.rs\n--- a/src/engine.rs\n+++ b/src/engine.rs\n@@ -1 +1 @@\n-a\n+b\n";
 const base = "https://github.com/o/r";
+// What `git hash-object` prints for a file holding "fn main() {}".
+const mainBlob = "e71fdf55421d043f171eba8c32329338498cad17";
 
 type Side = PrDataPort & {
   messageListeners: ((m: unknown) => void)[];
@@ -122,7 +124,11 @@ describe("openPrData", () => {
     const { connect } = harness(fetchFn);
     const client = openPrData(connect, pr, sha);
     expect((await client.files()).ok).toBe(true);
-    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
     expect(urls(fetchFn)).toEqual([`${base}/pull/7.diff`, `${base}/raw/${sha}/src/engine.rs`]);
   });
 
@@ -138,7 +144,11 @@ describe("openPrData", () => {
     );
 
     expect((await client.files()).ok).toBe(true);
-    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
     expect(urls(fetchFn)).toEqual([
       `${base}/commit/${sha}.diff`,
       `${base}/raw/${sha}/src/engine.rs`,
@@ -613,7 +623,11 @@ describe("a repository the page shows public", () => {
     });
     const client = openPrData(harness(fetchFn).connect, publicPr, sha);
 
-    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
     expect(urls(fetchFn)).toEqual([direct("src/engine.rs")]);
   });
 
@@ -654,7 +668,9 @@ describe("a repository the page shows public", () => {
       });
       await vi.waitFor(() => expect(replies).toHaveLength(1));
 
-      expect(replies).toEqual([{ id: 1, result: { ok: true, text: "fn main() {}" } }]);
+      expect(replies).toEqual([
+        { id: 1, result: { ok: true, text: "fn main() {}", blob: mainBlob } },
+      ]);
       expect(urls(fetchFn)).toEqual([`${base}/raw/${sha}/src/engine.rs`]);
     },
   );

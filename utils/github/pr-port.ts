@@ -16,6 +16,7 @@ import type {
   PrFileContentResult,
   PrFilesResult,
   PrHeadAndFilesResult,
+  PrHeadFileResult,
   PrHeadResult,
   PublicHint,
 } from "./pr-source";
@@ -34,7 +35,7 @@ export type PrDataRequest =
 type PrDataResultsByKind = {
   headAndFiles: PrHeadAndFilesResult;
   files: PrFilesResult;
-  content: PrFileContentResult;
+  content: PrHeadFileResult;
   prefix: PrFileContentResult;
   structural: FileChangesResult;
 };
@@ -67,10 +68,10 @@ export interface PrDataClient {
    */
   files(): Promise<PrHeadAndFilesResult>;
   /**
-   * Only for a `kind: "text"` entry whose status isn't `deleted`; any other path reads as
-   * `no-access`.
+   * The file at the head, with the git blob id of the bytes read. Only for a `kind: "text"` entry
+   * whose status isn't `deleted`; any other path reads as `no-access`.
    */
-  fileContent(path: string): Promise<PrFileContentResult>;
+  fileContent(path: string): Promise<PrHeadFileResult>;
   /**
    * At most the file's first `PREFIX_BYTES` bytes at the head, a cut last line included, under
    * `fileContent`'s rules.

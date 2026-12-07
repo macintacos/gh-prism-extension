@@ -224,6 +224,10 @@ describe("files", () => {
   });
 });
 
+// What `git hash-object` prints for a file holding each body.
+const mainBlob = "e71fdf55421d043f171eba8c32329338498cad17";
+const xBlob = "c1b0730e0133447badcfd47fd144e254807b06e1";
+
 describe("content", () => {
   const head: PrHead = { ...pr7, headSha: shaA };
 
@@ -236,7 +240,45 @@ describe("content", () => {
       credentials: "include",
       signal: s,
     });
-    expect(result).toEqual({ ok: true, text: "fn main() {}" });
+    expect(result).toEqual({ ok: true, text: "fn main() {}", blob: mainBlob });
+  });
+
+  it.each([
+    {
+      file: "a byte order mark, which its text drops",
+      body: "﻿fn main() {}\n",
+      text: "fn main() {}\n",
+      blob: "78a46b2781b04bb826741540339bb70d9d74b99e",
+    },
+    {
+      file: "CRLF line ends",
+      body: "fn main() {}\r\n}\r\n",
+      text: "fn main() {}\r\n}\r\n",
+      blob: "6820dc02c3f1cac3e12aaae937faef7c01a2b44d",
+    },
+    {
+      file: "multibyte UTF-8",
+      body: "é\n",
+      text: "é\n",
+      blob: "c6003325155f475bd7c87731607525dce73be9cf",
+    },
+    { file: "nothing in it", body: "", text: "", blob: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" },
+  ])(
+    "answers a head with $file with the blob id git hash-object gives its bytes",
+    async ({ body, text, blob }) => {
+      const result = await createPrDataSource(okFetch(body)).content(head, "a", signal());
+
+      expect(result).toEqual({ ok: true, text, blob });
+    },
+  );
+
+  it("answers a cached head with its blob id", async () => {
+    const source = createPrDataSource(okFetch("x"));
+    await source.content(head, "a", signal());
+
+    const cached = await source.content(head, "a", signal());
+
+    expect(cached).toEqual({ ok: true, text: "x", blob: xBlob });
   });
 
   it("fetches a commit's raw file at its SHA", async () => {
@@ -272,7 +314,7 @@ describe("content", () => {
     const source = createPrDataSource(fetchFn);
 
     expect(await source.content(head, "a", signal())).toEqual({ ok: false, problem: "failed" });
-    expect(await source.content(head, "a", signal())).toEqual({ ok: true, text: "x" });
+    expect(await source.content(head, "a", signal())).toEqual({ ok: true, text: "x", blob: xBlob });
   });
 });
 
@@ -432,7 +474,7 @@ describe("a head whose page shows its repository public", () => {
     const result = await createPrDataSource(fetchFn).content(head, "src/my file.rs", s);
 
     expect(fetchFn).toHaveBeenCalledExactlyOnceWith(direct, { credentials: "omit", signal: s });
-    expect(result).toEqual({ ok: true, text: "fn main() {}" });
+    expect(result).toEqual({ ok: true, text: "fn main() {}", blob: mainBlob });
   });
 
   it("reads a prefix straight from raw.githubusercontent.com without cookies", async () => {
@@ -450,11 +492,11 @@ describe("a head whose page shows its repository public", () => {
   });
 
   it.each([
-    { read: "content", init: { credentials: "include" } },
-    { read: "prefix", init: { credentials: "include", headers: range } },
+    { read: "content", init: { credentials: "include" }, answer: { text: "x", blob: xBlob } },
+    { read: "prefix", init: { credentials: "include", headers: range }, answer: { text: "x" } },
   ] as const)(
     "reads $read through github.com with cookies when raw.githubusercontent.com answers 404",
-    async ({ read, init }) => {
+    async ({ read, init, answer }) => {
       const fetchFn = routedFetch({
         [direct]: async () => new Response("", { status: 404 }),
         [viaGitHub]: async () => new Response("x"),
@@ -465,7 +507,7 @@ describe("a head whose page shows its repository public", () => {
 
       expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([direct, viaGitHub]);
       expect(fetchFn).toHaveBeenLastCalledWith(viaGitHub, { ...init, signal: s });
-      expect(result).toEqual({ ok: true, text: "x" });
+      expect(result).toEqual({ ok: true, ...answer });
     },
   );
 

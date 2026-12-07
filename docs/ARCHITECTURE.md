@@ -806,7 +806,8 @@ cheapest first:
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short, and on a pull
    request replaces its per-file store with every file the page doesn't flag generated
-   whose reads all succeeded.
+   whose diff names its head blob and whose reads all succeeded. A read that found a head
+   at another commit than its diff caches nothing, as below.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
@@ -853,6 +854,18 @@ fingerprint they were stored under. A read replaces the whole item, so it never 
 than one head's files. `index.ts` keeps 25 pull requests, evicting the least recently
 stored the way the diff cache does. A commit gets no per-file store, since its diff never
 changes under its URL.
+
+The key names a file's head by the diff's `headBlob`, but the head is read at the client's
+head SHA, and the two can disagree: a page loaded before a push asks for the diff at its
+own head, and the worker fetches the latest `.diff`. So `PrDataSource.content` answers
+each head with the git blob id of the bytes it read, `SHA-1("blob <length>\0" + bytes)`,
+what `git hash-object` prints, and keeps it in the worker's cache beside the text. A head
+whose blob id doesn't start with its `headBlob` was read at another commit than the diff
+describes, which shows the client's head isn't the diff's. The read still lands for the
+visit, but it stores no file and caches nothing whole, and it warns once. An added file's
+head comes from its patch, so it needs no check. A prefix holds too little of its file to
+check, so a file read only for its prefix is stored unless the same read found such a
+head.
 
 Every cached diff and per-file item also carries the rules fingerprint, so a build whose
 placement rules changed misses every entry an older build stored, which then ages out of
