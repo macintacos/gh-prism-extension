@@ -51,7 +51,8 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
   as a package or as a function passed in, changes placements without missing the cache.
   So a service worker constant that decides a placement lives in the closure, and the
   worker imports it from there: `pr-source.ts` takes `PREFIX_BYTES` from
-  `utils/hunk-rules/generated.ts`. The build fails on a package import in the closure.
+  `utils/hunk-rules/generated.ts`. The build fails on a package import in the closure, and
+  on a dynamic `import()` of anything but one double-quoted string.
 
 ## Workers
 
