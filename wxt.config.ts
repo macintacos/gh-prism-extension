@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { packagedWasmPaths } from "./scripts/tasks/grammars";
+import { intentRulesFingerprint } from "./scripts/tasks/intent-rules";
 import { WASM_DIR } from "./utils/structural/packaged";
 
 // Outside the repo so the GitHub login survives `wxt clean` and is shared by every worktree, so only one
@@ -44,7 +45,8 @@ export default defineConfig({
       // Chrome's service worker cannot construct a Worker, so an offscreen document hosts the engine's; it adds no install warning either.
       ...(browser === "firefox" ? [] : ["offscreen"]),
     ],
-    // github.com's .diff and raw/ URLs redirect to these two githubusercontent hosts.
+    // github.com's .diff and raw/ URLs redirect to these two githubusercontent hosts; a public
+    // repo's head files are read from the second directly.
     host_permissions: [
       "https://github.com/*",
       "https://patch-diff.githubusercontent.com/*",
@@ -74,7 +76,25 @@ export default defineConfig({
       : {}),
   }),
   vite: ({ browser }) => ({
-    plugins: [tailwindcss()],
+    // Recomputed on every build, a dev rebuild included, so cached intent never outlives its rules.
+    define: { "import.meta.env.WXT_INTENT_RULES": JSON.stringify(intentRulesFingerprint()) },
+    plugins: [
+      tailwindcss(),
+      {
+        // A content script built without the define would key every cached diff "undefined".
+        name: "gh-prism:intent-rules",
+        generateBundle(_options, bundle) {
+          const rules = intentRulesFingerprint();
+          for (const chunk of Object.values(bundle)) {
+            const content =
+              chunk.type === "chunk" &&
+              chunk.moduleIds.some((id) => id.endsWith("/entrypoints/content/index.ts"));
+            if (content && !chunk.code.includes(rules))
+              throw new Error(`${chunk.fileName} was built without this build's WXT_INTENT_RULES`);
+          }
+        },
+      },
+    ],
     resolve: {
       alias: [
         {

@@ -12,6 +12,7 @@ import type { Browser, WxtBrowser } from "wxt/browser";
 import { STRUCTURAL_ATTRS } from "../entrypoints/content/diffs/structural-attrs";
 import { commitPage } from "../entrypoints/content/files-page";
 import { LANGUAGE_ICONS } from "../entrypoints/content/sidebar/language-icons";
+import { intentRulesFingerprint } from "../scripts/tasks/intent-rules";
 import { installLayoutMenu } from "../tests/fixtures/layout-menu";
 import { launchExtension } from "./harness";
 
@@ -5209,8 +5210,7 @@ test("the header counter's hidden tooltips never widen the page, closed or pinne
     ),
   );
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  // Seeds the entry without the cache's index: the install handler may still be clearing the
-  // cache, and that clear drops every entry the index lists.
+  // Under the build's rules fingerprint, as the content script reads it; an entry needs no index.
   await worker.evaluate(
     (key) =>
       (globalThis as unknown as { chrome: WxtBrowser }).chrome.storage.local.set({
@@ -5226,7 +5226,7 @@ test("the header counter's hidden tooltips never widen the page, closed or pinne
           commentLines: [],
         },
       }),
-    `${base}...${head}`,
+    `${intentRulesFingerprint()}:${base}...${head}`,
   );
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(PR_URL);

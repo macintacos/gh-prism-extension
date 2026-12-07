@@ -21,7 +21,7 @@ import {
   readViewedSeed,
 } from "@/utils/github/pr-ref";
 import { teamRosterReader } from "@/utils/github/team-roster";
-import { storedIntents } from "@/utils/intent/cache";
+import { storedFileIntents, storedIntents } from "@/utils/intent/cache";
 import {
   type IntentSources,
   intentFor,
@@ -87,7 +87,12 @@ import {
 import { showDiffViewControl } from "./diffs/view-control";
 import { visitViewed } from "./diffs/viewed";
 import { type WrapChoice, wrapLinesItem } from "./diffs/wrap-lines";
-import { findCommentAuthors, findFilesCommentAuthors, followRightPanel } from "./files-page";
+import {
+  findCommentAuthors,
+  findFilesCommentAuthors,
+  followRightPanel,
+  isPublicRepo,
+} from "./files-page";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
 import { followSettings, mountWhileOn } from "./live-settings";
 import type { OnboardingChoice } from "./sidebar/onboarding";
@@ -103,6 +108,8 @@ import { showHeaderTab, showVisit } from "./visit/land";
 import { watchClassicPages, watchFilesPages, watchHeaderPages } from "./visit/watch";
 
 const CACHED_DIFFS = 50;
+// About as many pull requests as CACHED_DIFFS holds pinned, each under its pin and diff key.
+const CACHED_PRS = 25;
 
 /**
  * On every Files view on github.com, stands in for the diffstat unless the Lines changed by
@@ -133,9 +140,11 @@ export default defineContentScript({
     if (!(await readSetting(MASTER_SWITCH))) return;
 
     const version = browser.runtime.getManifest().version;
+    const rules = import.meta.env.WXT_INTENT_RULES;
     const sources = {
-      connect: connectPrData,
-      cache: storedIntents(storage, CACHED_DIFFS),
+      connect: (diff) => connectPrData({ ...diff, isPublic: isPublicRepo(document, diff) }),
+      cache: storedIntents(storage, CACHED_DIFFS, rules),
+      files: storedFileIntents(storage, CACHED_PRS, rules),
       pinOf: (diff) => readDiffPin(document, diff),
       generatedOf: (diff) => readGeneratedPaths(document, diff),
     } satisfies IntentSources;

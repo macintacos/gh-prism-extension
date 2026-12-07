@@ -4,7 +4,7 @@ import { storage } from "wxt/utils/storage";
 import { CONVERSATION_FRAME_PORT, conversationFraming } from "../utils/github/conversation-frame";
 import { PR_DATA_PORT, servePrDataPort } from "../utils/github/pr-port";
 import { createPrDataSource } from "../utils/github/pr-source";
-import { forgetIntents } from "../utils/intent/cache";
+import { forgetRetiredIntents } from "../utils/intent/cache";
 import {
   installedWithOnboarding,
   onboarded,
@@ -20,16 +20,16 @@ import { dismissWhatsNew } from "../utils/whats-new";
 
 /**
  * Serves pull request data and, on request, a file's structural changes to content scripts, lets
- * a tab's Conversation panel frame its pull request's Conversation tab, clears the intent cache
- * and retired storage keys on install, marks a fresh install's what's-new notes and Structural
- * popup dismissed, and settles the onboarding on install and update. A dev build also applies
+ * a tab's Conversation panel frame its pull request's Conversation tab, clears retired storage
+ * keys on install, marks a fresh install's what's-new notes and Structural popup dismissed, and
+ * settles the onboarding on install and update. A dev build also applies
  * `mise run dev`'s onboarding flag on install, reload, and browser start.
  */
 export default defineBackground(() => {
-  // Intents clear on installs, updates, and dev reloads alike: a new build may place files
-  // differently. Only a fresh install marks the notes and the popup, so an update still shows them.
+  // A build answers cached intent only under its own rules' fingerprint, so an update keeps it.
+  // Only a fresh install marks the notes and the popup, so an update still shows them.
   browser.runtime.onInstalled.addListener(({ reason }) => {
-    void forgetIntents(storage);
+    void forgetRetiredIntents(storage);
     void storage
       .removeItem(RETIRED_HIDDEN_COMMITS)
       .catch((error: unknown) =>

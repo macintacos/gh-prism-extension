@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ConfigEnv, ResolvedPublicFile, Wxt, WxtHooks } from "wxt";
+import { intentRulesFingerprint } from "../scripts/tasks/intent-rules";
 import { GRAMMAR_WASM, RUNTIME_WASM, WASM_DIR } from "../utils/structural/packaged";
 import config from "../wxt.config";
 
@@ -24,6 +25,20 @@ const viteConfigFor = async (browser: string) => {
 };
 
 const cssTargetFor = async (browser: string) => (await viteConfigFor(browser)).build?.cssTarget;
+
+/** Runs the Chrome build's `gh-prism:intent-rules` check over a content script holding `code`. */
+const contentBundled = async (code: string) => {
+  const plugins = (await viteConfigFor("chrome")).plugins?.flat() ?? [];
+  const plugin = plugins.find(
+    (entry) => entry && "name" in entry && entry.name === "gh-prism:intent-rules",
+  );
+  const generateBundle = plugin && "generateBundle" in plugin ? plugin.generateBundle : undefined;
+  if (typeof generateBundle !== "function") throw new Error("no gh-prism:intent-rules plugin");
+
+  const fileName = "content-scripts/content.js";
+  const chunk = { type: "chunk", fileName, moduleIds: ["/r/entrypoints/content/index.ts"], code };
+  return () => Reflect.apply(generateBundle, undefined, [{}, { [fileName]: chunk }, false]);
+};
 
 const entityDecoderFor = async (browser: string) => {
   const alias = (await viteConfigFor(browser)).resolve?.alias;
@@ -59,6 +74,32 @@ describe("wxt.config", () => {
 
     expect(firefox).toBe("firefox147");
     expect(chrome).toBe("chrome123");
+  });
+
+  it.each(["chrome", "firefox"])(
+    "hands the %s build the fingerprint of the rules that place files",
+    async (browser) => {
+      const define = (await viteConfigFor(browser)).define;
+
+      expect(define?.["import.meta.env.WXT_INTENT_RULES"]).toBe(
+        JSON.stringify(intentRulesFingerprint()),
+      );
+    },
+  );
+
+  it.each([
+    { built: "without the define", code: "storedIntents(s, 50, {}.WXT_INTENT_RULES)" },
+    { built: "under other rules", code: `storedIntents(s, 50, "${"0".repeat(64)}")` },
+  ])("fails a build whose content script was built $built", async ({ code }) => {
+    const bundle = await contentBundled(code);
+
+    expect(bundle).toThrow("WXT_INTENT_RULES");
+  });
+
+  it("passes a build whose content script carries the fingerprint", async () => {
+    const bundle = await contentBundled(`storedIntents(s, 50, "${intentRulesFingerprint()}")`);
+
+    expect(bundle).not.toThrow();
   });
 
   it("bundles the entity decoder that never assigns innerHTML", async () => {

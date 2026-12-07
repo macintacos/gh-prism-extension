@@ -4,7 +4,8 @@ export type PrFileStatus = "added" | "deleted" | "modified" | "renamed";
 /**
  * One file of a PR's `.diff`. A text file's `patch` is its hunks from the first `@@` to the last
  * line, with no trailing newline — the REST API's `patch` shape — and is empty for a mode-only
- * change or a pure rename.
+ * change or a pure rename. `headBlob` is the abbreviated blob its `index` line names at the head,
+ * absent when the diff has no `index` line for it.
  */
 export type PrFileDiff =
   | {
@@ -13,12 +14,14 @@ export type PrFileDiff =
       previousPath?: string;
       status: PrFileStatus;
       patch: string;
+      headBlob?: string;
     }
   | {
       kind: "binary";
       path: string;
       previousPath?: string;
       status: PrFileStatus;
+      headBlob?: string;
     };
 
 /** One `@@` hunk of a {@link PrFileDiff} patch. */
@@ -106,6 +109,20 @@ export function hunkOps(lines: readonly string[]): HunkOp[] | undefined {
   return ops;
 }
 
+/**
+ * The whole file an added file's `patch` holds: its `+` lines, each ending in a newline unless a
+ * `\ No newline at end of file` line follows it. `undefined` when a hunk's lines can't be read.
+ */
+export function addedFileText(patch: string): string | undefined {
+  let text = "";
+  for (const hunk of parsePrHunks(patch)) {
+    const ops = hunkOps(hunk.lines);
+    if (ops === undefined) return undefined;
+    for (const op of ops) if (op.kind === "+") text += op.text;
+  }
+  return text;
+}
+
 /** Splits a unified `git diff` into one entry per file. */
 export function parsePrDiff(diff: string): PrFileDiff[] {
   const blocks: string[][] = [];
@@ -115,6 +132,9 @@ export function parsePrDiff(diff: string): PrFileDiff[] {
   }
   return blocks.map(parseBlock);
 }
+
+/** The head side of an `index <base>..<head> [<mode>]` line's value. */
+const INDEX_HEAD_BLOB = /^[0-9a-f]+\.\.([0-9a-f]+)/;
 
 function parseBlock(block: string[]): PrFileDiff {
   while (block.length > 1 && block.at(-1) === "") block.pop();
@@ -135,14 +155,16 @@ function parseBlock(block: string[]): PrFileDiff {
           : "modified";
   const path = pathOf(header, headerValue);
   const previousPath = renameFrom === undefined ? {} : { previousPath: unquote(renameFrom) };
+  const headBlob = INDEX_HEAD_BLOB.exec(headerValue("index ") ?? "")?.[1];
+  const blob = headBlob === undefined ? {} : { headBlob };
 
   if (
     header.some((line) => line.startsWith("Binary files ") || line.startsWith("GIT binary patch"))
   )
-    return { kind: "binary", path, ...previousPath, status };
+    return { kind: "binary", path, ...previousPath, status, ...blob };
 
   const patch = hunkStart === -1 ? "" : block.slice(hunkStart).join("\n");
-  return { kind: "text", path, ...previousPath, status, patch };
+  return { kind: "text", path, ...previousPath, status, patch, ...blob };
 }
 
 const dropPrefix = (name: string) => name.replace(/^[ab]\//, "");

@@ -17,10 +17,14 @@ such as visit, page, intent, and landing are defined in
 ## Overview
 
 The service worker in [`entrypoints/background.ts`](../entrypoints/background.ts) reads
-diffs and file contents from github.com. It serves them to content scripts over a
-long-lived message port, defined in
-[`utils/github/pr-port.ts`](../utils/github/pr-port.ts). The same port answers one file's
-structural changes, built in
+diffs and file contents from github.com. When the page's `<head>` shows the repository
+public, as `isPublicRepo` in [`files-page.ts`](../entrypoints/content/files-page.ts) reads
+it, the content script says so with each read, and the worker reads a head file straight
+from raw.githubusercontent.com without cookies, skipping github.com's redirect there. It
+treats that word as a hint, not authorization: a direct read that answers 404 reads again
+through github.com. It serves the results to content scripts over a long-lived message
+port, defined in [`utils/github/pr-port.ts`](../utils/github/pr-port.ts). The same port
+answers one file's structural changes, built in
 [`utils/structural/file-changes.ts`](../utils/structural/file-changes.ts) from the cached
 diff and head text, reading the diff once at a time and refusing a head past the engine's
 text limit before it reaches the engine, cached in memory up to a span bound, and
@@ -33,8 +37,9 @@ githubusercontent.com initiators instead, GitHub's sandbox frames, and the tab, 
 URL, and the rule's lifetime bound it. Its lifetime ends when the port closes, which the
 content script forces on `pagehide`. Removing it when the port closes is best effort: a
 worker stopped while idle never hears the port close. Closing the tab removes it always,
-and a leftover rule still matches only that tab's marked URL. It also clears the intent
-cache whenever the extension is installed, updated, or reloaded in development, and on a
+and a leftover rule still matches only that tab's marked URL. Whenever the extension is
+installed, updated, or reloaded in development, it drops retired storage keys but keeps
+the intent cache, which a build answers only under its own rules' fingerprint, and on a
 fresh install it marks the installed version's what's-new notes and the Structural popup
 dismissed. On install it also marks this browser's install as one the onboarding greets;
 on an update without that mark it stores the onboarding as dismissed, since that user had
@@ -792,10 +797,18 @@ cheapest first:
    commit and the page's generated flags. A hit returns the cached intent and also stores
    it under the pin.
 3. **Read.** Otherwise `readIntent` places every file, reading each file's head where a
-   hunk rule needs it, at most six at once. A file read only for its marker gets a prefix
-   of at most 4 KiB instead, through `PrDataSource.prefix` in
+   hunk rule needs it, at most 24 at once. A file the page flags generated lands in
+   Generated unread, and on a pull request so does each file whose key its per-file store
+   holds: that file lands as an earlier read placed it and counts toward progress at once.
+   An added file's patch holds its whole head, so its head is built from the patch rather
+   than read. A file read only for its marker gets a prefix of at most 4 KiB instead,
+   through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
-   both keys, unless a rate limit or failure cut a file's read short.
+   both keys, unless a rate limit or failure cut a file's read short, and on a pull
+   request replaces its per-file store with every file the page doesn't flag generated
+   whose diff names its head blob, or that changes no line, and whose reads all succeeded
+   but for a head too large to send. A read that found a head at another commit than its
+   diff caches nothing, as below.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
@@ -808,9 +821,17 @@ flowchart TD
     pin -- no --> list[fetch file list, hash with head and generated flags]
     list --> key{diff-key hit?}
     key -- yes --> done
-    key -- no --> read[readIntent: place every file]
-    read --> store[cache under diff key and pin]
+    key -- no --> prRead{pull request?}
+    prRead -- yes --> known[load its per-file store]
+    known --> read[readIntent: place each file not yet known]
+    prRead -- no --> read
+    read --> stale{a head from another commit than the diff?}
+    stale -- yes --> done
+    stale -- no --> cache[cache under diff key and pin, unless a read was cut short]
+    cache --> prStore{pull request?}
+    prStore -- yes --> store[store its files]
     store --> done
+    prStore -- no --> done
 ```
 
 A read line-scans each head it fetches, unless the visit's `IntentSources` supplies
@@ -826,11 +847,54 @@ keys, so an outlined result and a line-scanned one never stand in for each other
 [`utils/intent/cache.ts`](../utils/intent/cache.ts) keeps intent in extension storage.
 `index.ts` sizes it to 50 entries; a pinned diff takes two, one under its diff key and one
 under its pin. Each store moves its key to the front of an index and drops the entries
-past the limit, so the cache keeps the 50 most recently stored keys. A cache hit alone
-does not refresh its entry. Entries live under the `intent.v2` key prefix; a new stored
-shape takes a new prefix, so an older entry never validates. The service worker clears the
-cache on install, update, and dev reload, because a new build may place files differently,
-and the clear also drops the retired `intent.v1` entries.
+past the limit, so the cache keeps the 50 most recently stored keys. The limits count
+entries, not bytes, so when storage refuses an entry, as a full `storage.local` does, the
+store drops the older half of the index's other entries and tries once more. A cache hit
+alone does not refresh its entry. Entries live under the `intent.v2` key prefix; a new
+stored shape takes a new prefix, so an older entry never validates.
+
+It also keeps each pull request's per-file results, so a read at a new head reads only the
+files whose content changed. A file's key is a SHA-256 over its path, previous path,
+status, kind, patch, and head blob, with how heads were read. The head blob, `headBlob` in
+[`utils/github/pr-diff.ts`](../utils/github/pr-diff.ts), is the abbreviated head side of
+the file's `index` line; it changes with the file's content at the head, so the same patch
+over a different head file reads again. Each pull request is one storage item under
+`file-intents.v1:<owner/repo#number>`, lowercased, holding its latest read's files and the
+fingerprint they were stored under. A read replaces the whole item, so it never holds more
+than one head's files. `index.ts` keeps 25 pull requests, evicting the least recently
+stored the way the diff cache does. A commit gets no per-file store, since its diff never
+changes under its URL.
+
+The key names a file's head by the diff's `headBlob`, but the head is read at the client's
+head SHA, and the two can disagree: a page loaded before a push asks for the diff at its
+own head, and the worker fetches the latest `.diff`. So `PrDataSource.content` answers
+each head with the git blob id of the bytes it read, `SHA-1("blob <length>\0" + bytes)`,
+what `git hash-object` prints, and keeps it in the worker's cache beside the text. A head
+whose blob id doesn't start with its `headBlob` was read at another commit than the diff
+describes, which shows the client's head isn't the diff's. The read still lands for the
+visit, but it stores no file and caches nothing whole, and it warns once. An added file's
+head comes from its patch, so it needs no check. A prefix holds too little of its file to
+check, so a file read only for its prefix is stored unless the same read found such a
+head. A renamed file is never read whole, only for its marker's prefix. A file whose diff
+changes no line, a pure rename or a mode-only change, has no `index` line and so no head
+blob, and it is stored under a key without one, since its head holds the base's content;
+otherwise a pull request full of renames would read every such file's prefix again after
+each push.
+
+Every cached diff and per-file item also carries the rules fingerprint, so a build whose
+placement rules changed misses every entry an older build stored, which then ages out of
+its index. The fingerprint is a SHA-256 over the path and source of each module
+`utils/intent/read.ts` runs, found by following its imports past the type-only ones. The
+service worker's reads sit outside it, so a worker constant that decides a placement lives
+in one of those modules: `PREFIX_BYTES`, the prefix size, is in `generated.ts`.
+`intentRulesFingerprint` in
+[`scripts/tasks/intent-rules.ts`](../scripts/tasks/intent-rules.ts) computes it on every
+build, a dev rebuild included, and `wxt.config.ts` hands it to the build as
+`WXT_INTENT_RULES`, typed in `env.d.ts`. Its `gh-prism:intent-rules` plugin fails a build
+whose content script lacks that fingerprint, as one built without the define would. A
+release that leaves those modules alone keeps every cached diff, so the service worker
+clears no intent on install, update, or dev reload. It only drops the retired `intent.v1`
+entries.
 
 ## Code owners and reviewers
 
@@ -1580,7 +1644,7 @@ while the segment is hovered or shows keyboard focus.
 
 ```text
 entrypoints/
-  background.ts          service worker: PR data port, the Conversation panel's framing rule, cache clearing, what's-new mark, and onboarding rule on install
+  background.ts          service worker: PR data port, the Conversation panel's framing rule, retired-key clearing, what's-new mark, and onboarding rule on install
   structural-engine.ts   the structural engine's dedicated Worker script
   structural-offscreen/  Chrome only: the offscreen document that owns the engine's Worker and answers the service worker's relayed requests
   conversation-frame.content.ts  content script in the Conversation panel's frame

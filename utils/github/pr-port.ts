@@ -16,7 +16,9 @@ import type {
   PrFileContentResult,
   PrFilesResult,
   PrHeadAndFilesResult,
+  PrHeadFileResult,
   PrHeadResult,
+  PublicHint,
 } from "./pr-source";
 
 /** The `runtime.connect` port name the content script opens and the service worker serves. */
@@ -26,14 +28,14 @@ export const PR_DATA_PORT = "gh-prism:pr-data";
 export type PrDataRequest =
   | { kind: "headAndFiles"; pr: PrRef }
   | { kind: "files"; pr: DiffHead }
-  | { kind: "content"; pr: DiffHead; path: string }
-  | { kind: "prefix"; pr: DiffHead; path: string }
-  | { kind: "structural"; pr: DiffHead; path: string };
+  | { kind: "content"; pr: DiffHead & PublicHint; path: string }
+  | { kind: "prefix"; pr: DiffHead & PublicHint; path: string }
+  | { kind: "structural"; pr: DiffHead & PublicHint; path: string };
 
 type PrDataResultsByKind = {
   headAndFiles: PrHeadAndFilesResult;
   files: PrFilesResult;
-  content: PrFileContentResult;
+  content: PrHeadFileResult;
   prefix: PrFileContentResult;
   structural: FileChangesResult;
 };
@@ -66,10 +68,10 @@ export interface PrDataClient {
    */
   files(): Promise<PrHeadAndFilesResult>;
   /**
-   * Only for a `kind: "text"` entry whose status isn't `deleted`; any other path reads as
-   * `no-access`.
+   * The file at the head, with the git blob id of the bytes read. Only for a `kind: "text"` entry
+   * whose status isn't `deleted`; any other path reads as `no-access`.
    */
-  fileContent(path: string): Promise<PrFileContentResult>;
+  fileContent(path: string): Promise<PrHeadFileResult>;
   /**
    * At most the file's first `PREFIX_BYTES` bytes at the head, a cut last line included, under
    * `fileContent`'s rules.
@@ -120,6 +122,12 @@ function asDiffHead(value: unknown): DiffHead | undefined {
   return asPrHead(value) ?? asCommitHead(value);
 }
 
+/** `value` as a head to read files at; a public hint other than `true` reads as absent. */
+function asHeadToRead(value: unknown): (DiffHead & PublicHint) | undefined {
+  const head = asDiffHead(value);
+  return head && isObject(value) ? { ...head, isPublic: value.isPublic === true } : undefined;
+}
+
 // `.` and `..` segments would normalize the URL out of /raw/<sha>/ onto other github.com
 // paths, sent with the user's cookies.
 function isSafePath(path: unknown): path is string {
@@ -135,9 +143,12 @@ function asRequest(value: unknown): PrDataRequest | undefined {
     const pr = asPrRef(value.pr);
     return pr && { kind: "headAndFiles", pr };
   }
-  const pr = asDiffHead(value.pr);
+  if (value.kind === "files") {
+    const pr = asDiffHead(value.pr);
+    return pr && { kind: "files", pr };
+  }
+  const pr = asHeadToRead(value.pr);
   if (!pr) return undefined;
-  if (value.kind === "files") return { kind: "files", pr };
   if (value.kind === "content" && isSafePath(value.path))
     return { kind: "content", pr, path: value.path };
   if (value.kind === "prefix" && isSafePath(value.path))
@@ -231,11 +242,11 @@ function memoUntilFailure<T extends { ok: boolean }>(
 /**
  * A {@link PrDataClient} over ports from `connect`; `pageHeadSha` skips a PR's head lookup when the
  * page already names it, and otherwise the worker looks the head up alongside the diff. A commit is
- * its own head.
+ * its own head. `pr`'s public hint rides on every head read.
  */
 export function openPrData(
   connect: () => PrDataPort,
-  pr: DiffRef,
+  pr: DiffRef & PublicHint,
   pageHeadSha: string | undefined,
 ): PrDataClient {
   let port: PrDataPort | undefined;
@@ -311,7 +322,7 @@ export function openPrData(
   );
 
   async function atHead<R extends { ok: boolean }>(
-    request: (head: DiffHead) => Promise<R>,
+    request: (head: DiffHead & PublicHint) => Promise<R>,
   ): Promise<R | PrFailure> {
     const resolved = await resolveHead();
     return resolved.ok ? request({ ...pr, headSha: resolved.headSha }) : resolved;
@@ -332,7 +343,7 @@ export function openPrData(
 }
 
 /** The content side's {@link PrDataClient} for `pr`; see its remarks for the client's lifetime. */
-export function connectPrData(pr: DiffRef): PrDataClient {
+export function connectPrData(pr: DiffRef & PublicHint): PrDataClient {
   return openPrData(
     () => browser.runtime.connect({ name: PR_DATA_PORT }),
     pr,

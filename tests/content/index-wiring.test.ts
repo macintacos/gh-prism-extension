@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
+import { storage } from "wxt/utils/storage";
 import contentScript from "../../entrypoints/content";
 import { showCommitMessage } from "../../entrypoints/content/commit/message-view";
 import { showStepLinks } from "../../entrypoints/content/commit/step-links";
@@ -29,6 +30,8 @@ import {
 import { readFilesRoute } from "../../utils/github/files-route";
 import { readNextCommit } from "../../utils/github/next-commit";
 import { connectPrData, type PrDataClient } from "../../utils/github/pr-port";
+import type { PrRef } from "../../utils/github/pr-ref";
+import { type LandedIntent, storedFileIntents, storedIntents } from "../../utils/intent/cache";
 import { intentFor } from "../../utils/intent/read";
 import {
   type CommitMessageView,
@@ -500,7 +503,7 @@ describe("content script", () => {
       const next = structuralOf(-1);
       next?.files.request(["a.ts"]);
 
-      expect(firstAsked).toEqual([[readFilesRoute(PR)?.diff]]);
+      expect(firstAsked).toEqual([[{ ...readFilesRoute(PR)?.diff, isPublic: false }]]);
       const client = vi.mocked(connectPrData).mock.results[0]?.value as PrDataClient;
       expect(client.close).toHaveBeenCalledOnce();
       expect(next?.files).not.toBe(first?.files);
@@ -958,6 +961,65 @@ describe("content script", () => {
     if (!pr1) throw new Error("the fixture's path is a Files route");
     expect(vi.mocked(intentFor).mock.calls[0]?.[2].pinOf?.(pr1)).toEqual(pin);
   });
+
+  it("keeps intent under the build's rules", async () => {
+    const rules = "f".repeat(64);
+    const landed: LandedIntent = {
+      ok: true,
+      placements: new Map(),
+      lines: new Map(),
+      commentLines: new Map(),
+    };
+    vi.stubEnv("WXT_INTENT_RULES", rules);
+    await storedIntents(storage, 1, rules).set("k", landed);
+
+    await run();
+
+    const cache = vi.mocked(intentFor).mock.calls[0]?.[2].cache;
+    expect(await cache?.get("k")).toEqual(landed);
+  });
+
+  it("keeps each pull request's per-file intent under the build's rules", async () => {
+    const rules = "f".repeat(64);
+    const pr: PrRef = { kind: "pr", owner: "o", repo: "r", number: 1 };
+    const kept = new Map([["k", { placement: undefined, commentLines: { added: 1, removed: 0 } }]]);
+    vi.stubEnv("WXT_INTENT_RULES", rules);
+    await storedFileIntents(storage, 1, rules).set(pr, kept);
+
+    await run();
+
+    const files = vi.mocked(intentFor).mock.calls[0]?.[2].files;
+    expect(await files?.get(pr)).toEqual(kept);
+  });
+
+  it.each([
+    { visibility: "public", content: "true", isPublic: true },
+    { visibility: "private", content: "false", isPublic: false },
+  ])(
+    "connects a $visibility repository's reads with whether the page shows it public",
+    async ({ content, isPublic }) => {
+      const metas = [
+        ["public", content],
+        ["nwo", "o/r"],
+      ].map(([name, value]) =>
+        Object.assign(document.createElement("meta"), {
+          name: `octolytics-dimension-repository_${name}`,
+          content: value,
+        }),
+      );
+      document.head.append(...metas);
+      onTestFinished(() => {
+        for (const meta of metas) meta.remove();
+      });
+
+      await run();
+
+      const pr1 = readFilesRoute(PR)?.diff;
+      if (!pr1) throw new Error("the fixture's path is a Files route");
+      vi.mocked(intentFor).mock.calls[0]?.[2].connect(pr1);
+      expect(connectPrData).toHaveBeenCalledExactlyOnceWith({ ...pr1, isPublic });
+    },
+  );
 
   it("warns once when the Files changed tree never shows", async () => {
     document.body.innerHTML = "";

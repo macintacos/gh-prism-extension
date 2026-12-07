@@ -1,5 +1,6 @@
 import type { FilesRoute } from "../github/files-route";
 import {
+  addedFileText,
   type HeadLineSpan,
   hunkHeadSpan,
   hunkLineCounts,
@@ -9,7 +10,7 @@ import {
   parsePrHunks,
 } from "../github/pr-diff";
 import type { PrDataClient } from "../github/pr-port";
-import type { DiffPin, DiffRef } from "../github/pr-ref";
+import type { DiffPin, DiffRef, PrRef } from "../github/pr-ref";
 import type { PrDataProblem, PrFileContentResult, PrFilesResult } from "../github/pr-source";
 import { commentLineCounts, type DocVerdict, docHunkVerdicts } from "../hunk-rules/doc-intent";
 import { markerVerdict, patchMarkerVerdict } from "../hunk-rules/generated";
@@ -17,14 +18,15 @@ import { headFromOutline, type ScannedHead, scanHeadText } from "../hunk-rules/h
 import { inlineTestHunkVerdicts, inlineTestRuleApplies } from "../hunk-rules/inline-tests";
 import { classify, SECTIONS, type SectionKey } from "../sections";
 import type { HeadOutline } from "../structural/outline";
-import type { IntentCache, LandedIntent } from "./cache";
+import type { FileIntentStore, IntentCache, LandedIntent } from "./cache";
 import { sectionOf, sum } from "./landing";
 
 /**
- * The most files `readIntent` places at once, and so the most heads it reads at once. Over
- * HTTP/2 the browser sets no limit of its own; more than six invites GitHub's rate limiting.
+ * The most files `readIntent` places at once, and so the most heads it reads at once. Head reads
+ * are network-bound: 56 at once took 0.45 s where six at a time took 2.7–3.3 s, and none of 280
+ * reads at that width was rate-limited, so 24 stays well inside what GitHub served (EXC-1964).
  */
-export const HEAD_READS_AT_ONCE = 6;
+export const HEAD_READS_AT_ONCE = 24;
 
 /** Why the view keeps path-only sections. */
 export type PathOnlyReason = PrDataProblem | "commit-filtered";
@@ -76,7 +78,8 @@ export type IntentResult =
 const isDocs = (verdict: DocVerdict) => verdict === "docs";
 
 /** Where `readIntent` reads a file's head and prefix, and, when given, its head's outline. */
-type FileReads = Pick<PrDataClient, "fileContent" | "filePrefix"> & {
+type FileReads = Pick<PrDataClient, "filePrefix"> & {
+  readonly fileContent: (path: string) => Promise<PrFileContentResult>;
   readonly headOutline?: (path: string) => Promise<HeadOutline | undefined>;
 };
 
@@ -84,14 +87,27 @@ async function readHead(
   client: Pick<FileReads, "fileContent" | "headOutline">,
   file: PrFileDiff,
 ): Promise<ScannedHead | undefined> {
-  const content = await client.fileContent(file.path);
-  if (!content.ok) return undefined;
-  if (client.headOutline === undefined) return scanHeadText(file.path, content.text);
+  const text = await headText(client, file);
+  if (text === undefined) return undefined;
+  if (client.headOutline === undefined) return scanHeadText(file.path, text);
 
   const outline = await outlineOrNone(client.headOutline, file.path);
   return outline === undefined
-    ? scanHeadText(file.path, content.text)
-    : headFromOutline(file.path, content.text, outline);
+    ? scanHeadText(file.path, text)
+    : headFromOutline(file.path, text, outline);
+}
+
+/** `file`'s head text, read unless the file is added: an added file's patch holds all of it. */
+async function headText(
+  client: Pick<FileReads, "fileContent">,
+  file: PrFileDiff,
+): Promise<string | undefined> {
+  const added =
+    file.kind === "text" && file.status === "added" ? addedFileText(file.patch) : undefined;
+  if (added !== undefined) return added;
+
+  const content = await client.fileContent(file.path);
+  return content.ok ? content.text : undefined;
 }
 
 /** `path`'s outline from `read`, or `undefined` when `read` throws or rejects. */
@@ -109,7 +125,7 @@ async function outlineOrNone(
 const sumHunkLines = (hunks: readonly PrHunk[]): LineCounts => sum(hunks.map(hunkLineCounts));
 
 /** Where one file lands, and the comment lines in its hunks that stay in its path section. */
-interface FileIntent {
+export interface FileIntent {
   /** `undefined` keeps the file in its path section. */
   readonly placement: Placement | undefined;
   readonly commentLines: LineCounts;
@@ -270,27 +286,31 @@ async function mapAtMost<T, R>(
 /**
  * Reads the PR's files and places each one's hunks. A file whose head can't be read keeps the hunks
  * its patch settles, and the rest stay in its path section; only a `files()` failure makes the
- * result not ok. `onProgress` reports once after `files()` succeeds, then once per file as it is
- * placed. At most `HEAD_READS_AT_ONCE` files are placed at once. Each path in `generated`, the
- * files GitHub flags generated, lands whole in Generated without a read.
+ * result not ok. Each file `known` holds by path lands as it says, unread. `onProgress` reports
+ * once after `files()` succeeds, with the known files already checked, then once per other file as
+ * it is placed. At most `HEAD_READS_AT_ONCE` files are placed at once.
  */
 export async function readIntent(
   client: FileReads & { files(): Promise<PrFilesResult> },
   onProgress?: (progress: IntentProgress) => void,
-  generated: ReadonlySet<string> = new Set(),
+  known: ReadonlyMap<string, FileIntent> = new Map(),
 ): Promise<IntentResult> {
   const listed = await client.files();
   if (!listed.ok) return listed;
 
   const total = listed.files.length;
-  onProgress?.({ checked: 0, total });
-  let checked = 0;
-  const placed = await mapAtMost(listed.files, HEAD_READS_AT_ONCE, async (file) => {
-    const intent = generated.has(file.path) ? GENERATED : await fileIntent(client, file);
+  let checked = listed.files.filter((file) => known.has(file.path)).length;
+  onProgress?.({ checked, total });
+  const placeCounted = async (file: PrFileDiff) => {
+    const intent = await fileIntent(client, file);
     checked += 1;
     onProgress?.({ checked, total });
-    return { path: file.path, ...intent };
-  });
+    return intent;
+  };
+  const placed = await mapAtMost(listed.files, HEAD_READS_AT_ONCE, async (file) => ({
+    path: file.path,
+    ...(known.get(file.path) ?? (await placeCounted(file))),
+  }));
 
   const placements = new Map<string, Placement>();
   const commentLines = new Map<string, LineCounts>();
@@ -308,6 +328,11 @@ export async function readIntent(
 export interface IntentSources {
   readonly connect: (diff: DiffRef) => PrDataClient;
   readonly cache: IntentCache;
+  /**
+   * Each pull request's latest per-file results: a read that misses `cache` reuses each file whose
+   * key this holds, reading only the rest. Unset, and on a commit, every file is placed afresh.
+   */
+  readonly files?: FileIntentStore;
   /**
    * What the page says pins `diff`: a revisit with the same pin lands from `cache` without reading
    * the diff.
@@ -331,23 +356,134 @@ export interface IntentSources {
 /** Problems a later read of a file may not hit. */
 const PASSING: ReadonlySet<PrDataProblem> = new Set(["rate-limited", "failed"]);
 
-/** How heads were read: `""` line-scanned, `"outline"` with an outline. Marks both cache keys. */
+/** What one read's head and prefix reads showed about keeping what it placed, by path. */
+interface ReadsSeen {
+  /** Files a read failed for: the per-file store skips them. */
+  readonly failed: Set<string>;
+  /** Files a passing problem cut short: the read isn't cached whole. */
+  readonly cutShort: Set<string>;
+  /**
+   * Files whose head's blob id doesn't start with the diff's head blob, so the head was read at
+   * another commit than the diff describes: nothing from the read is kept.
+   */
+  readonly stale: Set<string>;
+}
+
+/** `client`'s head and prefix reads for `listed`, noting in `seen` what each answer showed. */
+function watchedReads(
+  client: Pick<PrDataClient, "fileContent" | "filePrefix">,
+  listed: readonly PrFileDiff[],
+  seen: ReadsSeen,
+): Pick<FileReads, "fileContent" | "filePrefix"> {
+  const headBlobs = new Map(listed.map(({ path, headBlob }) => [path, headBlob]));
+  const noteFailure = (path: string, result: PrFileContentResult) => {
+    if (result.ok) return;
+    // Every read of a blob too large to send fails alike, so its placement holds.
+    // ponytail: it shows no blob id, so a read at a stale head stores that head's failure; wrong
+    // only if the file crossed the size cap between the heads.
+    if (result.problem !== "too-large") seen.failed.add(path);
+    if (PASSING.has(result.problem)) seen.cutShort.add(path);
+  };
+
+  return {
+    async fileContent(path) {
+      const head = await client.fileContent(path);
+      noteFailure(path, head);
+      const headBlob = headBlobs.get(path);
+      if (head.ok && headBlob !== undefined && !head.blob.startsWith(headBlob))
+        seen.stale.add(path);
+      return head;
+    },
+    // ponytail: a prefix is too little of its file to check against the diff, so a prefix read at
+    // a stale head, in a read with no whole head to show the staleness, files that head's marker
+    // verdict under the diff's key. A pure rename or mode-only change, keyed with no head blob,
+    // carries that verdict to later heads, where a main-branch merge can change its content while
+    // its diff still changes no line. Either is wrong only if the generator marker in the leading
+    // comment block changed between the two heads, outside the patch's first hunk; check the
+    // prefix's lines against the patch's head-side lines where they overlap if that bites.
+    async filePrefix(path) {
+      const prefix = await client.filePrefix(path);
+      noteFailure(path, prefix);
+      return prefix;
+    },
+  };
+}
+
+/** How heads were read: `""` line-scanned, `"outline"` with an outline. Marks every cache key. */
 type HeadReading = "" | "outline";
+
+/** `value`'s JSON, hashed with SHA-256, in hex. */
+async function hashOf(value: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 /**
  * A key for `files` read at `headSha` with the page's `generated` flags and `reading`: a diff
  * whose head, patches, flags, or head reading change gets a new one.
  */
-async function diffKey(
+function diffKey(
   headSha: string,
   files: readonly PrFileDiff[],
   generated: ReadonlySet<string>,
   reading: HeadReading,
 ): Promise<string> {
   const parts = [headSha, files, [...generated].sort()];
-  const bytes = new TextEncoder().encode(JSON.stringify(reading ? [...parts, reading] : parts));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hashOf(reading ? [...parts, reading] : parts);
+}
+
+/**
+ * A key for `file`'s intent under `reading`. Its path, previous path, status, kind, patch, and
+ * head blob all go in: the same patch can sit in another head once the merge base moves, and the
+ * head decides comment scans and test blocks.
+ */
+const fileKey = (file: PrFileDiff, reading: HeadReading): Promise<string> =>
+  hashOf([reading, file]);
+
+/** One read's part of a pull request's per-file store. */
+interface StoreSlice {
+  /** What the store holds for each listed file, by path. */
+  readonly known: ReadonlyMap<string, FileIntent>;
+  /** Replaces the store's files with `result`'s intent for each listed file `keeps` accepts. */
+  readonly keep: (result: LandedIntent, keeps: (file: PrFileDiff) => boolean) => Promise<void>;
+}
+
+/** A commit's part: its diff never changes under its URL, so its diff key alone covers it. */
+const UNSTORED: StoreSlice = { known: new Map(), keep: () => Promise.resolve() };
+
+const intentOf = (result: LandedIntent, path: string): FileIntent => ({
+  placement: result.placements.get(path),
+  commentLines: result.commentLines.get(path) ?? NO_LINES,
+});
+
+/** `listed`'s files in `pr`'s per-file store `files`, each under its key for `reading`. */
+async function storeSlice(
+  files: FileIntentStore,
+  pr: PrRef,
+  listed: readonly PrFileDiff[],
+  reading: HeadReading,
+): Promise<StoreSlice> {
+  const keyed = await Promise.all(
+    listed.map(async (file) => [file, await fileKey(file, reading)] as const),
+  );
+  const kept = await files.get(pr);
+
+  const known = new Map<string, FileIntent>();
+  for (const [{ path }, key] of keyed) {
+    const intent = kept.get(key);
+    if (intent) known.set(path, intent);
+  }
+  return {
+    known,
+    keep: (result, keeps) => {
+      const keeping = keyed.filter(([file]) => keeps(file));
+      return files.set(
+        pr,
+        new Map(keeping.map(([{ path }, key]) => [key, intentOf(result, path)])),
+      );
+    },
+  };
 }
 
 const pinKey = ({ baseSha, headSha }: DiffPin, reading: HeadReading) =>
@@ -364,17 +500,20 @@ async function keepUnder(
 
 /**
  * Where a diff's files land: from `cache` when it holds this very diff, else read and cached.
- * The diff key covers the page's generated flags, so a change in them reads the diff again; both
- * keys mark a read made with `headOutline`, so outlined and line-scanned reads never answer each
+ * The diff key covers the page's generated flags, so a change in them reads the diff again; every
+ * key marks a read made with `headOutline`, so outlined and line-scanned reads never answer each
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
- * that a file's passing problem cut short isn't cached. A commit-filtered route connects nothing;
- * otherwise the client is closed when `signal` aborts. Never rejects; once `signal` aborts it may
- * never settle.
+ * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
+ * file `files` holds and then stores every file the page doesn't flag generated whose diff names
+ * its head blob, or that changes no line, and whose reads all succeeded but for a head too large
+ * to send. A read that found a head whose blob id isn't the diff's caches nothing. A
+ * commit-filtered route connects nothing; otherwise the client is closed when `signal` aborts.
+ * Never rejects; once `signal` aborts it may never settle.
  */
 export async function intentFor(
   route: FilesRoute,
   signal: AbortSignal,
-  { connect, cache, pinOf, generatedOf, headOutline }: IntentSources,
+  { connect, cache, files, pinOf, generatedOf, headOutline }: IntentSources,
   onProgress?: (progress: IntentProgress) => void,
 ): Promise<IntentResult> {
   if (route.commitFiltered) return { ok: false, problem: "commit-filtered" };
@@ -407,31 +546,57 @@ export async function intentFor(
     return cached;
   }
 
-  let cutShort = false;
-  const notingCutShort =
-    (read: (path: string) => Promise<PrFileContentResult>) => async (path: string) => {
-      const content = await read(path);
-      if (!content.ok && PASSING.has(content.problem)) cutShort = true;
-      return content;
-    };
+  const store =
+    route.diff.kind === "pr" && files
+      ? await storeSlice(files, route.diff, listed.files, reading)
+      : UNSTORED;
+  const flagged = listed.files.filter(({ path }) => generated.has(path));
+  const known = new Map([...store.known, ...flagged.map(({ path }) => [path, GENERATED] as const)]);
+
+  const seen: ReadsSeen = { failed: new Set(), cutShort: new Set(), stale: new Set() };
   const result = await readIntent(
     {
       files: () => client.files(),
-      fileContent: notingCutShort((path) => client.fileContent(path)),
-      filePrefix: notingCutShort((path) => client.filePrefix(path)),
+      ...watchedReads(client, listed.files, seen),
       ...(headOutline && {
         headOutline: (path: string) => headOutline(route.diff, listed.headSha, path),
       }),
     },
     onProgress,
-    generated,
+    known,
   );
+  if (!result.ok) return result;
 
+  // One head from another commit shows the client's head isn't the diff's, so no file is trusted.
+  if (seen.stale.size > 0) {
+    console.warn(
+      "gh-prism: read heads at another commit than the diff, so this read caches nothing",
+    );
+    return result;
+  }
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
-  if (result.ok && !cutShort) void keepUnder(cache, result, [key, pinnedHere]);
+  if (seen.cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
+  void store.keep(
+    result,
+    (file) =>
+      (file.headBlob !== undefined || changesNoLine(file)) &&
+      !generated.has(file.path) &&
+      !seen.failed.has(file.path),
+  );
   return result;
 }
+
+/**
+ * A pure rename or a mode-only change: its head holds the base's content, so its diff names no
+ * head blob.
+ */
+const changesNoLine = (file: PrFileDiff): boolean =>
+  file.status !== "added" &&
+  file.status !== "deleted" &&
+  file.headBlob === undefined &&
+  file.kind === "text" &&
+  file.patch === "";
 
 /**
  * Reads where the changed files land, reporting its progress through `onProgress`. Returns the

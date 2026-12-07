@@ -1,3 +1,4 @@
+import { PREFIX_BYTES } from "../hunk-rules/generated";
 import { type PrFileDiff, parsePrDiff } from "./pr-diff";
 import {
   type DiffHead,
@@ -25,13 +26,29 @@ export type PrHeadResult = { ok: true; headSha: string } | PrFailure;
 export type PrFilesResult = { ok: true; files: PrFileDiff[] } | PrFailure;
 /** One head file's text, or why it couldn't be read. */
 export type PrFileContentResult = { ok: true; text: string } | PrFailure;
+/** A head file's text, and the git blob id of its bytes: what `git hash-object` prints for them. */
+export interface HeadFile {
+  readonly text: string;
+  readonly blob: string;
+}
+/** One whole head file, or why it couldn't be read. */
+export type PrHeadFileResult = ({ ok: true } & HeadFile) | PrFailure;
 /** A PR's head SHA and the files of its diff at that head, or why either couldn't be read. */
 export type PrHeadAndFilesResult = { ok: true; headSha: string; files: PrFileDiff[] } | PrFailure;
 
 /**
- * Reads a PR's data through github.com with the browser's session; aborting `signal` rejects
- * with `AbortError`. Callers validate `pr` and `path` first, as {@link servePrDataPort} does:
- * URLs are built from them with per-segment encoding only.
+ * Whether the page shows the repository public. It only picks the route a head read takes, never
+ * authorizes one: a wrong `true` costs one read without cookies that answers 404.
+ */
+export interface PublicHint {
+  readonly isPublic?: boolean;
+}
+
+/**
+ * Reads a PR's data through github.com with the browser's session, and a public repository's head
+ * files straight from raw.githubusercontent.com; aborting `signal` rejects with `AbortError`.
+ * Callers validate `pr` and `path` first, as {@link servePrDataPort} does: URLs are built from them
+ * with per-segment encoding only.
  */
 export interface PrDataSource {
   /**
@@ -40,23 +57,37 @@ export interface PrDataSource {
    */
   headAndFiles(pr: PrRef, signal: AbortSignal): Promise<PrHeadAndFilesResult>;
   files(pr: DiffHead, signal: AbortSignal): Promise<PrFilesResult>;
-  content(pr: DiffHead, path: string, signal: AbortSignal): Promise<PrFileContentResult>;
+  /** A head file, decoded as `Response.text()` decodes, with the blob id of the bytes read. */
+  content(pr: DiffHead & PublicHint, path: string, signal: AbortSignal): Promise<PrHeadFileResult>;
   /**
    * The start of a head file, at most `PREFIX_BYTES` decoded bytes, cached per path like `content`
    * but apart from it: a prefix never stands in for a whole body.
    */
-  prefix(pr: DiffHead, path: string, signal: AbortSignal): Promise<PrFileContentResult>;
+  prefix(
+    pr: DiffHead & PublicHint,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<PrFileContentResult>;
 }
-
-/** The most bytes a prefix read asks for: room for a license header above a generator's marker. */
-export const PREFIX_BYTES = 4096;
 
 interface PrCacheEntry {
   headSha: string;
   files?: PrFileDiff[];
-  contents: Map<string, string>;
+  contents: Map<string, HeadFile>;
   prefixes: Map<string, string>;
 }
+
+/** Where a read goes, whether it sends cookies, and the route a 404 there reads instead. */
+interface Route {
+  readonly url: string;
+  readonly credentials: RequestCredentials;
+  readonly onNotFound?: FinalRoute;
+}
+
+/** A route with no fallback of its own, so a read retries once at most. */
+type FinalRoute = Route & { readonly onNotFound?: never };
+
+const viaGitHub = (url: string): FinalRoute => ({ url, credentials: "include" });
 
 /**
  * `body` decoded until `maxBytes` bytes arrive or it ends, then cancelled; a server that ignores
@@ -116,6 +147,26 @@ function failureFor(url: string, response: Response): PrFailure {
   return problem === "failed" ? failedRead(url, response.status) : { ok: false, problem };
 }
 
+const readText = async (response: Response) => ({ ok: true as const, text: await response.text() });
+
+/** The git blob id of `bytes`: what `git hash-object` prints for a file holding them. */
+async function blobIdOf(bytes: Uint8Array): Promise<string> {
+  const header = new TextEncoder().encode(`blob ${bytes.byteLength}\0`);
+  const object = new Uint8Array(header.byteLength + bytes.byteLength);
+  object.set(header);
+  object.set(bytes, header.byteLength);
+
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", object));
+  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** `response`'s body as a head file, its text decoded as `Response.text()` would decode it. */
+async function readHeadFile(response: Response): Promise<{ ok: true } & HeadFile> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  // TextDecoder's UTF-8 drops a leading BOM and replaces malformed bytes, as text() does.
+  return { ok: true, text: new TextDecoder().decode(bytes), blob: await blobIdOf(bytes) };
+}
+
 /**
  * A {@link PrDataSource} over `fetchFn` that caches successful `files` and `content` results in
  * memory, one head per PR and one commit per repository: a request naming another head replaces
@@ -154,26 +205,32 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   // The diff and raw endpoints redirect to a `?token=` URL, here and in `fetchPrefix`: never log
   // it or read the response's URL.
-  async function fetchText(url: string, signal: AbortSignal): Promise<PrFileContentResult> {
+  async function fetchRead<R extends { ok: true }>(
+    route: Route,
+    signal: AbortSignal,
+    read: (response: Response) => Promise<R>,
+  ): Promise<R | PrFailure> {
+    const { url, credentials, onNotFound } = route;
     try {
-      const response = await fetchFn(url, { credentials: "include", signal });
+      const response = await fetchFn(url, { credentials, signal });
+      if (response.status === 404 && onNotFound) return fetchRead(onNotFound, signal, read);
       if (!response.ok) return failureFor(url, response);
-      return { ok: true, text: await response.text() };
+      return await read(response);
     } catch (error) {
       if (signal.aborted) throw error;
       return failedRead(url, error);
     }
   }
 
-  async function fetchPrefix(url: string, signal: AbortSignal): Promise<PrFileContentResult> {
+  async function fetchPrefix(route: Route, signal: AbortSignal): Promise<PrFileContentResult> {
+    const { url, credentials, onNotFound } = route;
     try {
       const response = await fetchFn(url, {
-        credentials: "include",
+        credentials,
         signal,
         headers: { Range: `bytes=0-${PREFIX_BYTES - 1}` },
       });
-      // A range past an empty file's end is unsatisfiable.
-      if (response.status === 416) return { ok: true, text: "" };
+      if (response.status === 404 && onNotFound) return fetchPrefix(onNotFound, signal);
       if (!response.ok) return failureFor(url, response);
 
       const text = await readAtMost(response.body, PREFIX_BYTES);
@@ -188,13 +245,23 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
     }
   }
 
-  // Through github.com: raw.githubusercontent.com and ref paths both 404 on private repos.
-  const rawUrl = (pr: DiffHead, path: string) =>
-    `${repoUrl(pr)}/raw/${pr.headSha}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  // github.com's raw URL redirects to raw.githubusercontent.com, adding a `?token=` only for a
+  // private repo, whose read 404s there without it. A public read skips the redirect. An LFS file
+  // differs: github.com redirects it to its object, while the direct URL serves its pointer.
+  function headRoute(pr: DiffHead & PublicHint, path: string): Route {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const github = viaGitHub(`${repoUrl(pr)}/raw/${pr.headSha}/${encoded}`);
+    if (!pr.isPublic) return github;
+    return {
+      url: `https://raw.githubusercontent.com/${pr.owner}/${pr.repo}/${pr.headSha}/${encoded}`,
+      credentials: "omit",
+      onNotFound: github,
+    };
+  }
 
   async function lookUpHead(pr: PrRef, signal: AbortSignal): Promise<PrHeadResult> {
     const url = `${repoUrl(pr)}/pull/${pr.number}`;
-    const page = await fetchText(url, signal);
+    const page = await fetchRead(viaGitHub(url), signal, readText);
     if (!page.ok) return page;
     const headSha = prHeadShaFromEmbeddedData(prEmbeddedDataFromHtml(page.text), pr);
     return headSha ? { ok: true, headSha } : failedRead(url, "its page data names no head SHA");
@@ -202,7 +269,7 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   async function readDiff(pr: DiffRef, signal: AbortSignal): Promise<PrFilesResult> {
     const url = `${diffUrl(pr)}.diff`;
-    const diff = await fetchText(url, signal);
+    const diff = await fetchRead(viaGitHub(url), signal, readText);
     if (!diff.ok) return diff;
     const files = parsePrDiff(diff.text);
     // A non-empty 200 that parses to no files is an interstitial page, not an empty PR.
@@ -244,10 +311,10 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
     async content(pr, path, signal) {
       const entry = entryFor(pr);
       const cached = entry.contents.get(path);
-      if (cached !== undefined) return { ok: true, text: cached };
+      if (cached) return { ok: true, ...cached };
 
-      const result = await fetchText(rawUrl(pr, path), signal);
-      if (result.ok) entry.contents.set(path, result.text);
+      const result = await fetchRead(headRoute(pr, path), signal, readHeadFile);
+      if (result.ok) entry.contents.set(path, { text: result.text, blob: result.blob });
       return result;
     },
 
@@ -256,7 +323,7 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
       const cached = entry.prefixes.get(path);
       if (cached !== undefined) return { ok: true, text: cached };
 
-      const result = await fetchPrefix(rawUrl(pr, path), signal);
+      const result = await fetchPrefix(headRoute(pr, path), signal);
       if (result.ok) entry.prefixes.set(path, result.text);
       return result;
     },

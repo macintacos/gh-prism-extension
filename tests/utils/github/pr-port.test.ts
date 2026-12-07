@@ -21,6 +21,8 @@ const page = `<script data-target="react-app.embeddedData">${JSON.stringify({
 const diff =
   "diff --git a/src/engine.rs b/src/engine.rs\n--- a/src/engine.rs\n+++ b/src/engine.rs\n@@ -1 +1 @@\n-a\n+b\n";
 const base = "https://github.com/o/r";
+// What `git hash-object` prints for a file holding "fn main() {}".
+const mainBlob = "e71fdf55421d043f171eba8c32329338498cad17";
 
 type Side = PrDataPort & {
   messageListeners: ((m: unknown) => void)[];
@@ -122,7 +124,11 @@ describe("openPrData", () => {
     const { connect } = harness(fetchFn);
     const client = openPrData(connect, pr, sha);
     expect((await client.files()).ok).toBe(true);
-    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
     expect(urls(fetchFn)).toEqual([`${base}/pull/7.diff`, `${base}/raw/${sha}/src/engine.rs`]);
   });
 
@@ -138,7 +144,11 @@ describe("openPrData", () => {
     );
 
     expect((await client.files()).ok).toBe(true);
-    expect(await client.fileContent("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
     expect(urls(fetchFn)).toEqual([
       `${base}/commit/${sha}.diff`,
       `${base}/raw/${sha}/src/engine.rs`,
@@ -600,4 +610,68 @@ describe("structural over the port", () => {
 
     expect(settled).not.toHaveBeenCalled();
   });
+});
+
+describe("a repository the page shows public", () => {
+  const direct = (path: string) => `https://raw.githubusercontent.com/o/r/${sha}/${path}`;
+  const publicPr = { ...pr, isPublic: true };
+
+  it("reads a file's head straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...okRoutes(),
+      [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.fileContent("src/engine.rs")).toEqual({
+      ok: true,
+      text: "fn main() {}",
+      blob: mainBlob,
+    });
+    expect(urls(fetchFn)).toEqual([direct("src/engine.rs")]);
+  });
+
+  it("reads a file's prefix straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...okRoutes(),
+      [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.filePrefix("src/engine.rs")).toEqual({ ok: true, text: "fn main() {}" });
+    expect(urls(fetchFn)).toEqual([direct("src/engine.rs")]);
+  });
+
+  it("reads the head its structural changes compare straight from raw.githubusercontent.com", async () => {
+    const fetchFn = routedFetch({
+      ...tsRoutes(`${base}/pull/7.diff`),
+      [direct("src/a.ts")]: async () => new Response("const a = 2;\n"),
+    });
+    const client = openPrData(harness(fetchFn).connect, publicPr, sha);
+
+    expect(await client.structural("src/a.ts")).toEqual({ ok: true, changes });
+    expect(urls(fetchFn)).toEqual([`${base}/pull/7.diff`, direct("src/a.ts")]);
+  });
+
+  it.each(["true", 1, {}, null])(
+    "reads through github.com when the port's hint is %j rather than true",
+    async (isPublic) => {
+      const fetchFn = routedFetch({
+        ...okRoutes(),
+        [direct("src/engine.rs")]: async () => new Response("fn main() {}"),
+      });
+      const { client, replies } = served(fetchFn);
+
+      client.postMessage({
+        id: 1,
+        request: { kind: "content", pr: { ...pr, headSha: sha, isPublic }, path: "src/engine.rs" },
+      });
+      await vi.waitFor(() => expect(replies).toHaveLength(1));
+
+      expect(replies).toEqual([
+        { id: 1, result: { ok: true, text: "fn main() {}", blob: mainBlob } },
+      ]);
+      expect(urls(fetchFn)).toEqual([`${base}/raw/${sha}/src/engine.rs`]);
+    },
+  );
 });
