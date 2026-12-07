@@ -2022,6 +2022,27 @@ describe("intentFor with per-file results", () => {
     expect(result).toEqual(await fromScratch(after));
   });
 
+  it("keeps a file it reused for the next head, which reads only the file that changed again", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+    await visitWith(files, { connect: () => renderRead([a, { ...b, headBlob: "b2" }]) });
+    const client = renderRead([a, { ...b, headBlob: "b3" }]);
+
+    await visitWith(files, { connect: () => client });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/b.rs"]]);
+  });
+
+  it("reads every head again on a visit that outlines heads", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+    const client = renderRead(before);
+
+    await visitWith(files, { connect: () => client, headOutline: async () => undefined });
+
+    expect(client.fileContent.mock.calls).toEqual([["src/a.rs"], ["src/b.rs"]]);
+  });
+
   it("reads again a file whose patch stayed while its head moved", async () => {
     const files = memoryFiles();
     await visitWith(files, { connect: () => renderRead(before) });
