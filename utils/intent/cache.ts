@@ -151,10 +151,25 @@ const isKeys = (value: unknown): value is string[] =>
 
 /**
  * Entries in `storage` under `index`'s prefix, of which `index` lists the `limit` most recently
- * set; setting one removes those past the limit. Rejects when storage does.
+ * set; setting one removes those past the limit. When storage refuses an entry, as a full
+ * `storage.local` does, setting it removes the older half of the others and tries once more.
+ * Rejects when storage does.
  */
 function recentEntries(storage: IntentStorage, index: LocalKey, limit: number) {
   const entryKey = (key: string) => entryOf(index, key);
+
+  /** Sets `key`'s entry, making room among `others` if it must; resolves to the others kept. */
+  async function write(key: string, value: unknown, others: string[]): Promise<string[]> {
+    try {
+      await storage.setItem(entryKey(key), value);
+      return others;
+    } catch {
+      const newer = others.slice(0, Math.floor(others.length / 2));
+      await storage.removeItems(others.slice(newer.length).map(entryKey));
+      await storage.setItem(entryKey(key), value);
+      return newer;
+    }
+  }
 
   return {
     get: (key: string) => storage.getItem(entryKey(key)),
@@ -162,8 +177,9 @@ function recentEntries(storage: IntentStorage, index: LocalKey, limit: number) {
       const listed = await storage.getItem(index);
       // ponytail: two tabs storing at once can each drop the other's key, orphaning an entry the
       // limit never evicts; store the index per entry if storage ever fills.
-      const kept = [key, ...(isKeys(listed) ? listed.filter((other) => other !== key) : [])];
-      await storage.setItem(entryKey(key), value);
+      const others = isKeys(listed) ? listed.filter((other) => other !== key) : [];
+
+      const kept = [key, ...(await write(key, value, others))];
       await storage.setItem(index, kept.slice(0, limit));
       await storage.removeItems(kept.slice(limit).map(entryKey));
     },

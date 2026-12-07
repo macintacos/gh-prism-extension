@@ -839,9 +839,11 @@ keys, so an outlined result and a line-scanned one never stand in for each other
 [`utils/intent/cache.ts`](../utils/intent/cache.ts) keeps intent in extension storage.
 `index.ts` sizes it to 50 entries; a pinned diff takes two, one under its diff key and one
 under its pin. Each store moves its key to the front of an index and drops the entries
-past the limit, so the cache keeps the 50 most recently stored keys. A cache hit alone
-does not refresh its entry. Entries live under the `intent.v2` key prefix; a new stored
-shape takes a new prefix, so an older entry never validates.
+past the limit, so the cache keeps the 50 most recently stored keys. The limits count
+entries, not bytes, so when storage refuses an entry, as a full `storage.local` does, the
+store drops the older half of the index's other entries and tries once more. A cache hit
+alone does not refresh its entry. Entries live under the `intent.v2` key prefix; a new
+stored shape takes a new prefix, so an older entry never validates.
 
 It also keeps each pull request's per-file results, so a read at a new head reads only the
 files whose content changed. A file's key is a SHA-256 over its path, previous path,
