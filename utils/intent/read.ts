@@ -446,11 +446,11 @@ interface StoreSlice {
   /** What the store holds for each listed file, by path. */
   readonly known: ReadonlyMap<string, FileIntent>;
   /** Replaces the store's files with `result`'s intent for each listed file `keeps` accepts. */
-  readonly keep: (result: LandedIntent, keeps: (file: PrFileDiff) => boolean) => void;
+  readonly keep: (result: LandedIntent, keeps: (file: PrFileDiff) => boolean) => Promise<void>;
 }
 
 /** A commit's part: its diff never changes under its URL, so its diff key alone covers it. */
-const UNSTORED: StoreSlice = { known: new Map(), keep: () => {} };
+const UNSTORED: StoreSlice = { known: new Map(), keep: () => Promise.resolve() };
 
 const intentOf = (result: LandedIntent, path: string): FileIntent => ({
   placement: result.placements.get(path),
@@ -478,7 +478,10 @@ async function storeSlice(
     known,
     keep: (result, keeps) => {
       const keeping = keyed.filter(([file]) => keeps(file));
-      void files.set(pr, new Map(keeping.map(([{ path }, key]) => [key, intentOf(result, path)])));
+      return files.set(
+        pr,
+        new Map(keeping.map(([{ path }, key]) => [key, intentOf(result, path)])),
+      );
     },
   };
 }
@@ -574,7 +577,7 @@ export async function intentFor(
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
   if (seen.cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
-  store.keep(
+  void store.keep(
     result,
     (file) =>
       (file.headBlob !== undefined || changesNoLine(file)) &&
