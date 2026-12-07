@@ -855,9 +855,11 @@ stored the way the diff cache does. A commit gets no per-file store, since its d
 changes under its URL.
 
 Every cached diff and per-file item also carries the rules fingerprint, so a build whose
-placement code changed misses every entry an older build stored, which then ages out of
+placement rules changed misses every entry an older build stored, which then ages out of
 its index. The fingerprint is a SHA-256 over the path and source of each module
-`utils/intent/read.ts` runs, found by following its imports past the type-only ones.
+`utils/intent/read.ts` runs, found by following its imports past the type-only ones. The
+service worker's reads sit outside it, so a worker constant that decides a placement lives
+in one of those modules: `PREFIX_BYTES`, the prefix size, is in `generated.ts`.
 `intentRulesFingerprint` in
 [`scripts/tasks/intent-rules.ts`](../scripts/tasks/intent-rules.ts) computes it on every
 build, a dev rebuild included, and `wxt.config.ts` hands it to the build as

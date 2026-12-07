@@ -1,3 +1,4 @@
+import { PREFIX_BYTES } from "../hunk-rules/generated";
 import { type PrFileDiff, parsePrDiff } from "./pr-diff";
 import {
   type DiffHead,
@@ -64,9 +65,6 @@ export interface PrDataSource {
     signal: AbortSignal,
   ): Promise<PrFileContentResult>;
 }
-
-/** The most bytes a prefix read asks for: room for a license header above a generator's marker. */
-export const PREFIX_BYTES = 4096;
 
 interface PrCacheEntry {
   headSha: string;

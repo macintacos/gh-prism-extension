@@ -9,6 +9,9 @@ const GENERATED_MARKERS: readonly RegExp[] = [
   /(?<!\w)@generated(?!\w)/,
 ];
 
+/** The most bytes a prefix read asks for: room for a license header above a generator's marker. */
+export const PREFIX_BYTES = 4096;
+
 /** What a file's opening lines say: `"needs-content"` when they end inside its leading comment block. */
 export type MarkerVerdict = "generated" | "not-generated" | "needs-content";
 

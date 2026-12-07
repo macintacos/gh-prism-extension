@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CommitHead, PrHead, PrRef } from "../../../utils/github/pr-ref";
-import { createPrDataSource, PREFIX_BYTES } from "../../../utils/github/pr-source";
+import { createPrDataSource } from "../../../utils/github/pr-source";
+import { PREFIX_BYTES } from "../../../utils/hunk-rules/generated";
 import { heldResponses, routedFetch } from "../../fixtures/fetch";
 
 const shaA = "a".repeat(40);
