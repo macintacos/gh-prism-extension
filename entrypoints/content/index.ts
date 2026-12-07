@@ -135,7 +135,7 @@ export default defineContentScript({
     const version = browser.runtime.getManifest().version;
     const sources = {
       connect: connectPrData,
-      cache: storedIntents(storage, CACHED_DIFFS),
+      cache: storedIntents(storage, CACHED_DIFFS, import.meta.env.WXT_INTENT_RULES),
       pinOf: (diff) => readDiffPin(document, diff),
       generatedOf: (diff) => readGeneratedPaths(document, diff),
     } satisfies IntentSources;

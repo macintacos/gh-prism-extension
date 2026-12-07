@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ConfigEnv, ResolvedPublicFile, Wxt, WxtHooks } from "wxt";
+import { intentRulesFingerprint } from "../scripts/tasks/intent-rules";
 import { GRAMMAR_WASM, RUNTIME_WASM, WASM_DIR } from "../utils/structural/packaged";
 import config from "../wxt.config";
 
@@ -60,6 +61,17 @@ describe("wxt.config", () => {
     expect(firefox).toBe("firefox147");
     expect(chrome).toBe("chrome123");
   });
+
+  it.each(["chrome", "firefox"])(
+    "hands the %s build the fingerprint of the rules that place files",
+    async (browser) => {
+      const define = (await viteConfigFor(browser)).define;
+
+      expect(define?.["import.meta.env.WXT_INTENT_RULES"]).toBe(
+        JSON.stringify(intentRulesFingerprint()),
+      );
+    },
+  );
 
   it("bundles the entity decoder that never assigns innerHTML", async () => {
     const firefox = await entityDecoderFor("firefox");

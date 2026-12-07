@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
+import { storage } from "wxt/utils/storage";
 import contentScript from "../../entrypoints/content";
 import { showCommitMessage } from "../../entrypoints/content/commit/message-view";
 import { showStepLinks } from "../../entrypoints/content/commit/step-links";
@@ -29,6 +30,7 @@ import {
 import { readFilesRoute } from "../../utils/github/files-route";
 import { readNextCommit } from "../../utils/github/next-commit";
 import { connectPrData, type PrDataClient } from "../../utils/github/pr-port";
+import { type LandedIntent, storedIntents } from "../../utils/intent/cache";
 import { intentFor } from "../../utils/intent/read";
 import {
   type CommitMessageView,
@@ -957,6 +959,23 @@ describe("content script", () => {
     const pr1 = readFilesRoute(PR)?.diff;
     if (!pr1) throw new Error("the fixture's path is a Files route");
     expect(vi.mocked(intentFor).mock.calls[0]?.[2].pinOf?.(pr1)).toEqual(pin);
+  });
+
+  it("keeps intent under the build's rules", async () => {
+    const rules = "f".repeat(64);
+    const landed: LandedIntent = {
+      ok: true,
+      placements: new Map(),
+      lines: new Map(),
+      commentLines: new Map(),
+    };
+    vi.stubEnv("WXT_INTENT_RULES", rules);
+    await storedIntents(storage, 1, rules).set("k", landed);
+
+    await run();
+
+    const cache = vi.mocked(intentFor).mock.calls[0]?.[2].cache;
+    expect(await cache?.get("k")).toEqual(landed);
   });
 
   it("warns once when the Files changed tree never shows", async () => {

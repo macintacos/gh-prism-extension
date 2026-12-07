@@ -43,7 +43,13 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
 - **Retire a released key by removing it, not by leaving it.** A key no item reads any
   more still sits in users' browsers. Name it in `utils/prefs.ts` and remove it with
   `storage.removeItem` in the background's `runtime.onInstalled` listener, beside
-  `forgetIntents`, and keep that removal.
+  `forgetRetiredIntents`, and keep that removal.
+- **Keep every module that decides where intent places a file reachable from
+  `utils/intent/read.ts` through its relative imports.** The build fingerprints the source
+  of that import closure (`scripts/tasks/intent-rules.ts`), and the intent cache answers
+  only under the fingerprint it was stored with. A rule that reaches the read another way,
+  as a package or as a function passed in, changes placements without missing the cache.
+  The build fails on a package import in the closure.
 
 ## Workers
 

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { forgetIntents, type IntentStorage, storedIntents } from "../../../utils/intent/cache";
+import {
+  forgetRetiredIntents,
+  type IntentStorage,
+  storedIntents,
+} from "../../../utils/intent/cache";
 import type { FileLines, IntentResult } from "../../../utils/intent/read";
 
 /** Storage that, like chrome.storage, keeps a JSON copy of each value. */
@@ -20,6 +24,8 @@ function jsonStorage(): IntentStorage & { values: Map<string, string> } {
     },
   };
 }
+
+const RULES = "a".repeat(64);
 
 const landed: Extract<IntentResult, { ok: true }> = {
   ok: true,
@@ -52,7 +58,7 @@ const landed: Extract<IntentResult, { ok: true }> = {
 describe("storedIntents", () => {
   it("misses a stored entry without comment lines", async () => {
     const storage = jsonStorage();
-    const cache = storedIntents(storage, 10);
+    const cache = storedIntents(storage, 10, RULES);
     await cache.set("a", landed);
     for (const [key, value] of storage.values)
       storage.values.set(key, value.replace('"commentLines"', '"other"'));
@@ -61,19 +67,27 @@ describe("storedIntents", () => {
   });
 
   it("gives back a stored result, with its maps and hunks that have no head lines", async () => {
-    const cache = storedIntents(jsonStorage(), 10);
+    const cache = storedIntents(jsonStorage(), 10, RULES);
     await cache.set("a", landed);
     expect(await cache.get("a")).toEqual(landed);
   });
 
+  it("misses a result stored under other rules", async () => {
+    const storage = jsonStorage();
+    await storedIntents(storage, 10, RULES).set("a", landed);
+
+    expect(await storedIntents(storage, 10, "b".repeat(64)).get("a")).toBeUndefined();
+    expect(await storedIntents(storage, 10, RULES).get("a")).toEqual(landed);
+  });
+
   it("misses a key it hasn't stored", async () => {
-    const cache = storedIntents(jsonStorage(), 10);
+    const cache = storedIntents(jsonStorage(), 10, RULES);
     await cache.set("a", landed);
     expect(await cache.get("b")).toBeUndefined();
   });
 
   it("keeps only the most recently stored results, up to its limit", async () => {
-    const cache = storedIntents(jsonStorage(), 2);
+    const cache = storedIntents(jsonStorage(), 2, RULES);
     for (const key of ["a", "b", "c", "b"]) await cache.set(key, landed);
 
     const kept = [];
@@ -83,7 +97,7 @@ describe("storedIntents", () => {
 
   it("misses a stored entry whose placements it can't read", async () => {
     const storage = jsonStorage();
-    const cache = storedIntents(storage, 10);
+    const cache = storedIntents(storage, 10, RULES);
     await cache.set("a", landed);
     for (const [key, value] of storage.values)
       storage.values.set(key, value.replace('"whole"', '"sideways"'));
@@ -96,6 +110,7 @@ describe("storedIntents", () => {
     const cache = storedIntents(
       { ...jsonStorage(), getItem: () => Promise.reject(new Error("quota")) },
       10,
+      RULES,
     );
 
     expect(await cache.get("a")).toBeUndefined();
@@ -104,26 +119,19 @@ describe("storedIntents", () => {
   });
 });
 
-describe("forgetIntents", () => {
-  it("leaves nothing of what storedIntents kept", async () => {
+describe("forgetRetiredIntents", () => {
+  it("drops the retired intent.v1 entries, keeping what storedIntents kept", async () => {
     const storage = jsonStorage();
-    const cache = storedIntents(storage, 10);
+    const cache = storedIntents(storage, 10, RULES);
     await cache.set("a", landed);
-    await cache.set("b", landed);
-
-    await forgetIntents(storage);
-
-    expect(await cache.get("a")).toBeUndefined();
-    expect(storage.values.size).toBe(0);
-  });
-
-  it("leaves nothing of the retired intent.v1 entries either", async () => {
-    const storage = jsonStorage();
     await storage.setItem("local:intent.v1", ["k"]);
     await storage.setItem("local:intent.v1:k", {});
 
-    await forgetIntents(storage);
+    await forgetRetiredIntents(storage);
 
-    expect(storage.values.size).toBe(0);
+    expect(await cache.get("a")).toEqual(landed);
+    expect([...storage.values.keys()].filter((key) => key.startsWith("local:intent.v1"))).toEqual(
+      [],
+    );
   });
 });

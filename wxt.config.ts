@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { packagedWasmPaths } from "./scripts/tasks/grammars";
+import { intentRulesFingerprint } from "./scripts/tasks/intent-rules";
 import { WASM_DIR } from "./utils/structural/packaged";
 
 // Outside the repo so the GitHub login survives `wxt clean` and is shared by every worktree, so only one
@@ -74,6 +75,8 @@ export default defineConfig({
       : {}),
   }),
   vite: ({ browser }) => ({
+    // Recomputed on every build, a dev rebuild included, so cached intent never outlives its rules.
+    define: { "import.meta.env.WXT_INTENT_RULES": JSON.stringify(intentRulesFingerprint()) },
     plugins: [tailwindcss()],
     resolve: {
       alias: [

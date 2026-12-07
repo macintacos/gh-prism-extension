@@ -36,7 +36,7 @@ type StoredPlacement =
   | { readonly kind: "split"; readonly shares: readonly StoredShare[] };
 
 // The entries' shape is versioned in their keys; a new shape takes a new prefix, and
-// forgetIntents drops the old one.
+// forgetRetiredIntents drops the old one.
 const INDEX: LocalKey = "local:intent.v2";
 const entryKey = (key: string): LocalKey => `local:intent.v2:${key}`;
 const RETIRED_INDEX: LocalKey = "local:intent.v1";
@@ -119,12 +119,18 @@ const isStored = (value: unknown): value is StoredIntent =>
 const isKeys = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((key) => typeof key === "string");
 
-/** An {@link IntentCache} in `storage` that keeps the `limit` most recently stored results. */
-export function storedIntents(storage: IntentStorage, limit: number): IntentCache {
+/**
+ * An {@link IntentCache} in `storage` that keeps the `limit` most recently stored results. It
+ * answers only what it stored under `rules`, the fingerprint of the code that placed them, so a
+ * build that places files differently misses every result an older build stored.
+ */
+export function storedIntents(storage: IntentStorage, limit: number, rules: string): IntentCache {
+  const scoped = (key: string) => `${rules}:${key}`;
+
   return {
     async get(key) {
       try {
-        const stored = await storage.getItem(entryKey(key));
+        const stored = await storage.getItem(entryKey(scoped(key)));
         return isStored(stored) ? fromStored(stored) : undefined;
       } catch (error) {
         console.error("gh-prism: reading cached sections failed", error);
@@ -132,12 +138,13 @@ export function storedIntents(storage: IntentStorage, limit: number): IntentCach
       }
     },
     async set(key, intent) {
+      const own = scoped(key);
       try {
         const index = await storage.getItem(INDEX);
         // ponytail: two tabs storing at once can each drop the other's key, orphaning an entry the
         // limit never evicts; store the index per entry if storage ever fills.
-        const kept = [key, ...(isKeys(index) ? index.filter((other) => other !== key) : [])];
-        await storage.setItem(entryKey(key), toStored(intent));
+        const kept = [own, ...(isKeys(index) ? index.filter((other) => other !== own) : [])];
+        await storage.setItem(entryKey(own), toStored(intent));
         await storage.setItem(INDEX, kept.slice(0, limit));
         await storage.removeItems(kept.slice(limit).map(entryKey));
       } catch (error) {
@@ -148,21 +155,17 @@ export function storedIntents(storage: IntentStorage, limit: number): IntentCach
 }
 
 /**
- * Drops every result {@link storedIntents} keeps in `storage`, and the retired `intent.v1` entries
- * no build reads, as another build may place files differently. Never rejects: a storage failure
- * is logged.
+ * Drops the retired `intent.v1` entries, which no build reads. Never rejects: a storage failure is
+ * logged.
  */
-export async function forgetIntents(storage: IntentStorage): Promise<void> {
+export async function forgetRetiredIntents(storage: IntentStorage): Promise<void> {
   try {
-    const index = await storage.getItem(INDEX);
     const retired = await storage.getItem(RETIRED_INDEX);
     await storage.removeItems([
-      INDEX,
-      ...(isKeys(index) ? index.map(entryKey) : []),
       RETIRED_INDEX,
       ...(isKeys(retired) ? retired.map(retiredEntryKey) : []),
     ]);
   } catch (error) {
-    console.error("gh-prism: clearing cached sections failed", error);
+    console.error("gh-prism: clearing retired cached sections failed", error);
   }
 }

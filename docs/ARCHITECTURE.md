@@ -33,8 +33,9 @@ githubusercontent.com initiators instead, GitHub's sandbox frames, and the tab, 
 URL, and the rule's lifetime bound it. Its lifetime ends when the port closes, which the
 content script forces on `pagehide`. Removing it when the port closes is best effort: a
 worker stopped while idle never hears the port close. Closing the tab removes it always,
-and a leftover rule still matches only that tab's marked URL. It also clears the intent
-cache whenever the extension is installed, updated, or reloaded in development, and on a
+and a leftover rule still matches only that tab's marked URL. Whenever the extension is
+installed, updated, or reloaded in development, it drops retired storage keys but keeps
+the intent cache, which a build answers only under its own rules' fingerprint, and on a
 fresh install it marks the installed version's what's-new notes and the Structural popup
 dismissed. On install it also marks this browser's install as one the onboarding greets;
 on an update without that mark it stores the onboarding as dismissed, since that user had
@@ -829,9 +830,17 @@ keys, so an outlined result and a line-scanned one never stand in for each other
 under its pin. Each store moves its key to the front of an index and drops the entries
 past the limit, so the cache keeps the 50 most recently stored keys. A cache hit alone
 does not refresh its entry. Entries live under the `intent.v2` key prefix; a new stored
-shape takes a new prefix, so an older entry never validates. The service worker clears the
-cache on install, update, and dev reload, because a new build may place files differently,
-and the clear also drops the retired `intent.v1` entries.
+shape takes a new prefix, so an older entry never validates.
+
+Every key also carries the rules fingerprint, so a build whose placement code changed
+misses every entry an older build stored, which then ages out of the index. The
+fingerprint is a SHA-256 over the path and source of each module `utils/intent/read.ts`
+runs, found by following its imports past the type-only ones. `intentRulesFingerprint` in
+[`scripts/tasks/intent-rules.ts`](../scripts/tasks/intent-rules.ts) computes it on every
+build, a dev rebuild included, and `wxt.config.ts` hands it to the build as
+`WXT_INTENT_RULES`. A release that leaves those modules alone keeps every cached diff, so
+the service worker clears no intent on install, update, or dev reload. It only drops the
+retired `intent.v1` entries.
 
 ## Code owners and reviewers
 
@@ -1581,7 +1590,7 @@ while the segment is hovered or shows keyboard focus.
 
 ```text
 entrypoints/
-  background.ts          service worker: PR data port, the Conversation panel's framing rule, cache clearing, what's-new mark, and onboarding rule on install
+  background.ts          service worker: PR data port, the Conversation panel's framing rule, retired-key clearing, what's-new mark, and onboarding rule on install
   structural-engine.ts   the structural engine's dedicated Worker script
   structural-offscreen/  Chrome only: the offscreen document that owns the engine's Worker and answers the service worker's relayed requests
   conversation-frame.content.ts  content script in the Conversation panel's frame
