@@ -228,8 +228,6 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
         headers: { Range: `bytes=0-${PREFIX_BYTES - 1}` },
       });
       if (response.status === 404 && onNotFound) return fetchPrefix(onNotFound, signal);
-      // A range past an empty file's end is unsatisfiable.
-      if (response.status === 416) return { ok: true, text: "" };
       if (!response.ok) return failureFor(url, response);
 
       const text = await readAtMost(response.body, PREFIX_BYTES);

@@ -388,14 +388,6 @@ describe("prefix", () => {
     expect(result).toEqual({ ok: true, text: "" });
   });
 
-  it("reads an unsatisfiable range as an empty prefix", async () => {
-    const fetchFn = routedFetch({ [rawUrl]: async () => new Response("", { status: 416 }) });
-
-    const result = await createPrDataSource(fetchFn).prefix(head, "src/my file.rs", signal());
-
-    expect(result).toEqual({ ok: true, text: "" });
-  });
-
   it("keeps the text read before the body fails", async () => {
     let pulled = false;
     const stream = new ReadableStream<Uint8Array>(
