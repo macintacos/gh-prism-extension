@@ -519,10 +519,11 @@ describe("fileChanges", () => {
       await vi.waitFor(() => expect(release).toHaveLength(STRUCTURAL_READS_AT_ONCE));
 
       controller.abort();
+      const refused = expect(waiting).rejects.toThrow();
       for (const go of release) go();
       await Promise.all(first);
 
-      await expect(waiting).rejects.toThrow();
+      await refused;
       expect(fetchFn.mock.calls.some(([url]) => String(url).endsWith(`f${count - 1}.ts`))).toBe(
         false,
       );
