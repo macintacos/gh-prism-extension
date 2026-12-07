@@ -110,6 +110,27 @@ targets are in [`github-rules.md`](github-rules.md).
   `light-dark()` palette, which colors the file icons, follows the OS instead of GitHub's
   theme. The file icons keep that palette rather than Primer tokens.
 
+## Selector cost
+
+- **Never put `:has()` left of a combinator in a rule that can match GitHub's diffs, not
+  even behind a gating attribute.** Chrome re-checks such a `:has()` on every change under
+  its anchor and restyles everything the rule could reach. Hovering a diff line mounts
+  GitHub's "+", so a `:has()` on the diff list cost a commit page 25 s of style recalc
+  over four hover sweeps, against 42 ms without gh-prism, and the hover tint trailed the
+  pointer. The cost outlives the rule: one that applied only while
+  `html[data-gh-prism-diffs="covered"]` stayed as slow after the cover lifted. Put
+  `:has()` on the rule's subject, as `diffEntries` in
+  [`files-page.ts`](../../entrypoints/content/files-page.ts) does.
+- **Lead a subject that walks siblings with a cheap test of its place.** Chrome matches
+  the subject first, so `A ~ :not(B)` walks back over the earlier siblings of every
+  element on the page. `afterEntries` leads with `:is(<list> > *)`, so only the list's
+  children walk.
+- **Check a selector's cost in a real browser.** happy-dom keeps only the first compound
+  inside `:is()`, `:where()`, and `:has()`, so a unit test can pin such a rule's text but
+  not its matching. Read `RecalcStyleDuration` from the DevTools protocol's
+  `Performance.getMetrics` around a scripted sweep of the pointer down a long diff, with
+  and without gh-prism loaded.
+
 ## Testing styles
 
 Vitest stubs every CSS import unless the sheet is opted in; see

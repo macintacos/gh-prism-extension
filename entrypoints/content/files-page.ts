@@ -56,6 +56,8 @@ export interface PageKind {
   readonly treeToggleButton: string;
   /** The list in `diffs` that holds each file's entry. */
   readonly diffList: string;
+  /** Every child of `diffList`, matched with no `:has()`; it may match more outside the list. */
+  readonly diffListChild: string;
   /** Every file's entry in `diffList`. */
   readonly diffEntries: string;
   /**
@@ -125,6 +127,7 @@ export const prPage = {
   treeToggle: '[class*="RegularTreeToggle"]',
   treeToggleButton: '[class*="RegularTreeToggle"]',
   diffList: PR_DIFF_LIST,
+  diffListChild: `${PR_DIFF_LIST} > *`,
   diffEntries: `${PR_DIFF_LIST} > ${HOLDS_DIFF}`,
   diffEntry: (anchor) => `${PR_DIFF_LIST} > :has(#${anchor})`,
   listLayout: "flex",
@@ -138,6 +141,9 @@ export const prPage = {
 
 // A commit's list while its diffs are in flow; a virtualized commit nests each diff a level deeper.
 const COMMIT_DIFF_LIST = '#diff-content-parent > :has(> * > [role="region"])';
+// Entries are found from here, not from the list: Chrome restyles every row under a `:has()` left
+// of a rule's subject on each change inside it, and hovering a diff line changes it.
+const COMMIT_LIST_CHILD = "#diff-content-parent > * > *";
 
 /** Where a single commit's page keeps its changed files' markup. */
 export const commitPage = {
@@ -153,8 +159,9 @@ export const commitPage = {
   // `.d-md-none` marks the narrow layout's overlay toggle.
   treeToggleButton: '[aria-controls="diff_file_tree"]:not(.d-md-none)',
   diffList: COMMIT_DIFF_LIST,
-  diffEntries: `${COMMIT_DIFF_LIST} > ${HOLDS_DIFF}`,
-  diffEntry: (anchor) => `${COMMIT_DIFF_LIST} > :has(a[href="#${anchor}"])`,
+  diffListChild: COMMIT_LIST_CHILD,
+  diffEntries: `${COMMIT_LIST_CHILD}:has(> [role="region"])`,
+  diffEntry: (anchor) => `${COMMIT_LIST_CHILD}:has(> [role="region"]):has(a[href="#${anchor}"])`,
   listLayout: "block",
   afterDiffs: ":scope > #comments",
   // A commit's diff has no id; its header links to the file's anchor instead.
@@ -179,8 +186,13 @@ export const commitPage = {
 /** Every page kind, in the order `findFilesPage` tries them. */
 export const PAGE_KINDS: readonly PageKind[] = [prPage, commitPage];
 
-/** What follows the files in `kind`'s diff list, such as GitHub's loader for more of them. */
-export const afterEntries = (kind: PageKind): string => `${kind.diffEntries} ~ :not(${HOLDS_DIFF})`;
+/**
+ * What follows the files in `kind`'s diff list, such as GitHub's loader for more of them. The
+ * `:is()` leads so Chrome walks back over the siblings of the list's children alone, not of every
+ * diff row.
+ */
+export const afterEntries = (kind: PageKind): string =>
+  `${kind.diffEntries} ~ :is(${kind.diffListChild}):not(${HOLDS_DIFF})`;
 
 /** A pull request's or commit's Files changed markup, as `findFilesPage` finds it. */
 export interface FilesPage {

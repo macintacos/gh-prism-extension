@@ -579,7 +579,7 @@ describe("a page kind's list rules", () => {
     expect(listRules(prPage)).toBe(
       [
         `${entries} { order: 999999; }`,
-        `${entries} ~ :not(:has([role="region"])) { order: 1000000; }`,
+        `${entries} ~ :is([data-testid="progressive-diffs-list"] > *):not(:has([role="region"])) { order: 1000000; }`,
         'html[data-gh-prism-diffs="covered"] [data-testid="progressive-diffs-list"] { display: none !important; }',
         reveal(entries),
       ].join("\n"),
@@ -588,13 +588,14 @@ describe("a page kind's list rules", () => {
 
   it("make a commit's list a flex column and keep its toolbar in view while covered", () => {
     const list = '#diff-content-parent > :has(> * > [role="region"])';
-    const entries = `${list} > :has([role="region"])`;
+    const entries = '#diff-content-parent > * > *:has(> [role="region"])';
+    const after = `${entries} ~ :is(#diff-content-parent > * > *):not(:has([role="region"]))`;
     expect(listRules(commitPage)).toBe(
       [
         `${list} { display: flex; flex-direction: column; }`,
         `${entries} { order: 999999; }`,
-        `${entries} ~ :not(:has([role="region"])) { order: 1000000; }`,
-        `html[data-gh-prism-diffs="covered"] ${list} > :not(:first-child) { display: none !important; }`,
+        `${after} { order: 1000000; }`,
+        `html[data-gh-prism-diffs="covered"] ${entries}, html[data-gh-prism-diffs="covered"] ${after} { display: none !important; }`,
         reveal(entries),
       ].join("\n"),
     );

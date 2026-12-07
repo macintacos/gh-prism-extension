@@ -46,15 +46,18 @@ const COVER_LIMIT_MS = 15_000;
 export function listRules(kind: PageKind): string {
   const { diffList, diffEntries } = kind;
   const block = kind.listLayout === "block";
+  const after = afterEntries(kind);
+  const covered = 'html[data-gh-prism-diffs="covered"]';
   return [
     // `order` takes effect only in a flex or grid container.
     ...(block ? [`${diffList} { display: flex; flex-direction: column; }`] : []),
     // A file the sidebar doesn't list, such as one its filter hides, follows the ones it does;
     // never `!important`, so a listed entry's inline `order` wins.
     `${diffEntries} { order: 999999; }`,
-    `${afterEntries(kind)} { order: 1000000; }`,
-    // A block list keeps its toolbar, the list's first child, in view.
-    `html[data-gh-prism-diffs="covered"] ${block ? `${diffList} > :not(:first-child)` : diffList} { display: none !important; }`,
+    `${after} { order: 1000000; }`,
+    // A block list keeps its toolbar in view. Its files are hidden, not the list's children: a
+    // `:has()` on the list while covered would leave Chrome restyling whole diffs on every hover.
+    `${block ? `${covered} ${diffEntries}, ${covered} ${after}` : `${covered} ${diffList}`} { display: none !important; }`,
     // Never `!important`: the entry's inline `animation-delay` staggers it.
     "@media (prefers-reduced-motion: no-preference) { " +
       `html[data-gh-prism-diffs="revealed"] ${diffEntries} { ` +
