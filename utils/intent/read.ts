@@ -380,12 +380,12 @@ function diffKey(
 }
 
 /**
- * A key for `file`'s intent under `reading`, flagged generated or not. Its path, previous path,
- * status, kind, patch, and head blob all go in: the same patch can sit in another head once the
- * merge base moves, and the head decides comment scans and test blocks.
+ * A key for `file`'s intent under `reading`. Its path, previous path, status, kind, patch, and
+ * head blob all go in: the same patch can sit in another head once the merge base moves, and the
+ * head decides comment scans and test blocks.
  */
-const fileKey = (file: PrFileDiff, flagged: boolean, reading: HeadReading): Promise<string> =>
-  hashOf([reading, flagged, file]);
+const fileKey = (file: PrFileDiff, reading: HeadReading): Promise<string> =>
+  hashOf([reading, file]);
 
 /** One read's part of a pull request's per-file store. */
 interface StoreSlice {
@@ -408,13 +408,10 @@ async function storeSlice(
   files: FileIntentStore,
   pr: PrRef,
   listed: readonly PrFileDiff[],
-  generated: ReadonlySet<string>,
   reading: HeadReading,
 ): Promise<StoreSlice> {
   const keyed = await Promise.all(
-    listed.map(
-      async (file) => [file, await fileKey(file, generated.has(file.path), reading)] as const,
-    ),
+    listed.map(async (file) => [file, await fileKey(file, reading)] as const),
   );
   const kept = await files.get(pr);
 
@@ -450,9 +447,9 @@ async function keepUnder(
  * key marks a read made with `headOutline`, so outlined and line-scanned reads never answer each
  * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
  * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
- * file `files` holds and then stores every file no passing problem cut short. A commit-filtered
- * route connects nothing; otherwise the client is closed when `signal` aborts. Never rejects; once
- * `signal` aborts it may never settle.
+ * file `files` holds and then stores every file the page doesn't flag generated and no passing
+ * problem cut short. A commit-filtered route connects nothing; otherwise the client is closed when
+ * `signal` aborts. Never rejects; once `signal` aborts it may never settle.
  */
 export async function intentFor(
   route: FilesRoute,
@@ -492,7 +489,7 @@ export async function intentFor(
 
   const store =
     route.diff.kind === "pr" && files
-      ? await storeSlice(files, route.diff, listed.files, generated, reading)
+      ? await storeSlice(files, route.diff, listed.files, reading)
       : UNSTORED;
   const flagged = listed.files.filter(({ path }) => generated.has(path));
   const known = new Map([...store.known, ...flagged.map(({ path }) => [path, GENERATED] as const)]);
@@ -521,7 +518,7 @@ export async function intentFor(
   // ponytail: a pinned diff is stored under both keys, doubling its slots and bytes; file the pin
   // as an alias of the diff key if the cache fills.
   if (cutShort.size === 0) void keepUnder(cache, result, [key, pinnedHere]);
-  store.keep(result, ({ path }) => !cutShort.has(path));
+  store.keep(result, ({ path }) => !generated.has(path) && !cutShort.has(path));
   return result;
 }
 

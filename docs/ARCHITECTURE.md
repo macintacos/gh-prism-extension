@@ -805,7 +805,8 @@ cheapest first:
    through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
    both keys, unless a rate limit or failure cut a file's read short, and on a pull
-   request replaces its per-file store with every file no rate limit or failure cut short.
+   request replaces its per-file store with every file the page doesn't flag generated and
+   no rate limit or failure cut short.
 
 A commit-filtered view skips all three and keeps path-only sections.
 
@@ -843,8 +844,7 @@ shape takes a new prefix, so an older entry never validates.
 
 It also keeps each pull request's per-file results, so a read at a new head reads only the
 files whose content changed. A file's key is a SHA-256 over its path, previous path,
-status, kind, patch, and head blob, with whether the page flags it generated and how heads
-were read. The head blob, `headBlob` in
+status, kind, patch, and head blob, with how heads were read. The head blob, `headBlob` in
 [`utils/github/pr-diff.ts`](../utils/github/pr-diff.ts), is the abbreviated head side of
 the file's `index` line; it changes with the file's content at the head, so the same patch
 over a different head file reads again. Each pull request is one storage item under

@@ -2083,6 +2083,31 @@ describe("intentFor with per-file results", () => {
     expect(result).toEqual(await fromScratch(before));
   });
 
+  it("lands a file in Generated once the page flags it, whatever the store holds for it", async () => {
+    const files = memoryFiles();
+    await visitWith(files, { connect: () => renderRead(before) });
+
+    const result = await visitWith(files, {
+      connect: () => renderRead(before),
+      generatedOf: () => new Set(["src/b.rs"]),
+    });
+
+    expect(result.ok && result.placements.get("src/b.rs")).toEqual(whole("generated"));
+  });
+
+  it("stores only the files the page doesn't flag generated", async () => {
+    const files = memoryFiles();
+    const set = vi.spyOn(files, "set");
+
+    await visitWith(files, {
+      connect: () => renderRead(before),
+      generatedOf: () => new Set(["src/b.rs"]),
+    });
+
+    expect(set).toHaveBeenCalledOnce();
+    expect(set.mock.calls[0]?.[1].size).toBe(1);
+  });
+
   it("counts each file it reuses toward progress at once", async () => {
     const files = memoryFiles();
     await visitWith(files, { connect: () => renderRead(before) });
