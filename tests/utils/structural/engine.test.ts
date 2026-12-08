@@ -186,6 +186,23 @@ describe("structuralChanges", () => {
     },
   );
 
+  it.each(COMMENTS.filter(([, style]) => style !== "/**"))(
+    "marks only the line a %s %s comment gains or loses above its first",
+    async (id, style, comment) => {
+      const oneLine = comment(["Copies the menu's group."]);
+      const twoLines = comment(["Keeps the order.", "Copies the menu's group."]);
+
+      expect(await changedTexts(id, oneLine, twoLines)).toEqual({
+        old: [],
+        new: [style, "Keeps", "the", "order", "."],
+      });
+      expect(await changedTexts(id, twoLines, oneLine)).toEqual({
+        old: [style, "Keeps", "the", "order", "."],
+        new: [],
+      });
+    },
+  );
+
   it.each([
     ["alone", "// f();\n", "f();\n", ["//", "f", "(", ")", ";"]],
     ["after another comment", "// a\n// f();\n", "// a\nf();\n", ["//", "f", "(", ")", ";"]],

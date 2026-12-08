@@ -99,12 +99,13 @@ grammar joins by naming its node kinds in two tables atop `tokens.ts`: comment k
 `*` that leads a block comment's later line, and the marker of a line comment that
 continues another, are layout tokens. The diff skips them, and the engine reports one as
 changed only when the rest of its line did, so a new comment's lines reach the painter
-changed in full. A parse with errors still gives every non-blank character a token and is
-compared like any other: a grammar that trails its language, as tree-sitter-go does on Go
-1.26's `new(expression)`, costs no file its structural diff. Python, Markdown, and YAML
-are the exception: their tokens carry a line's depth, which `keyedByIndentation` reads
-from the tree's brackets, so a parse with errors there answers `unparsed`. A `.txt` file
-has no grammar and no parse:
+changed in full. A marker that opens a comment on one side and continues one on the other,
+as when the comment gains or loses a line above, counts as unchanged. A parse with errors
+still gives every non-blank character a token and is compared like any other: a grammar
+that trails its language, as tree-sitter-go does on Go 1.26's `new(expression)`, costs no
+file its structural diff. Python, Markdown, and YAML are the exception: their tokens carry
+a line's depth, which `keyedByIndentation` reads from the tree's brackets, so a parse with
+errors there answers `unparsed`. A `.txt` file has no grammar and no parse:
 [`utils/structural/plain-text.ts`](../utils/structural/plain-text.ts) names it, and the
 engine compares its words alone.
 

@@ -169,6 +169,8 @@ function parsed(
 interface Source extends DiffSide, PairingSide {
   readonly starts: readonly number[];
   readonly layout: readonly Token[];
+  /** For each token, the key of the layout token right before it on its line, if any. */
+  readonly leaders: readonly (string | undefined)[];
 }
 
 const WORD = /[\p{L}\p{N}_]/u;
@@ -188,6 +190,12 @@ function sourceOf(text: string, { tokens: all, units }: Parsed): Source {
       words[at] === true &&
       (isWord(token.type) || token.type !== text.slice(token.start, token.end)),
   );
+  const leaders = all.flatMap((token, at) => {
+    if (token.layout) return [];
+    const before = all[at - 1];
+    const leads = before?.layout && !text.slice(before.end, token.start).includes("\n");
+    return [leads ? before.key : undefined];
+  });
 
   return {
     text,
@@ -198,6 +206,7 @@ function sourceOf(text: string, { tokens: all, units }: Parsed): Source {
     names,
     statements: units && innermostUnits(units),
     layout: all.filter((token) => token.layout),
+    leaders,
   };
 }
 
@@ -328,13 +337,19 @@ function pairedChanges(
 /** One version's tokens in a window. */
 interface WindowSide extends DiffSide {
   readonly tokens: readonly Token[];
+  readonly leaders: readonly (string | undefined)[];
 }
 
-const sideOf = ({ tokens, lines, words, names }: Source, from: number, to: number): WindowSide => ({
+const sideOf = (
+  { tokens, lines, words, names, leaders }: Source,
+  from: number,
+  to: number,
+): WindowSide => ({
   tokens: tokens.slice(from, to),
   lines: lines.slice(from, to),
   words: words.slice(from, to),
   names: names.slice(from, to),
+  leaders: leaders.slice(from, to),
 });
 
 /** The old and new token index ranges one Myers diff covers, `To` exclusive. */
@@ -458,13 +473,18 @@ function windowChanges(
   );
   const matched = new Set(matches);
 
+  const laidOut = heldAsLayout(matches, first, second);
   const moves = depthMoves(matches, first.tokens, second.tokens);
   const movedFrom = new Map(moves.flatMap((j, i) => (j === -1 ? [] : [[j, i] as const])));
   const removed = first.tokens.flatMap((token, i) =>
-    matches[i] === -1 ? changedPart(token, second.tokens[moves[i] ?? -1]) : [],
+    matches[i] !== -1 || laidOut.first.has(i)
+      ? []
+      : changedPart(token, second.tokens[moves[i] ?? -1]),
   );
   const added = second.tokens.flatMap((token, j) =>
-    matched.has(j) ? [] : changedPart(token, first.tokens[movedFrom.get(j) ?? -1]),
+    matched.has(j) || laidOut.second.has(j)
+      ? []
+      : changedPart(token, first.tokens[movedFrom.get(j) ?? -1]),
   );
 
   const matchedLines = matches.flatMap((j, i): LinePair[] => {
@@ -475,6 +495,39 @@ function windowChanges(
   return flipped
     ? { old: added, new: removed, matched: matchedLines }
     : { old: removed, new: added, matched: matchedLines };
+}
+
+/**
+ * The indexes of each side's tokens that the other side holds as layout: those whose next token
+ * `matches` pairs with one that layout token leads. One is a comment marker that opens a comment
+ * on one side and continues one on the other, as when the comment gains or loses a line above.
+ */
+function heldAsLayout(
+  matches: readonly number[],
+  first: WindowSide,
+  second: WindowSide,
+): { readonly first: ReadonlySet<number>; readonly second: ReadonlySet<number> } {
+  const firstOf = new Map(matches.map((j, i) => [j, i]));
+  const held = (
+    side: WindowSide,
+    other: WindowSide,
+    partnerOf: (at: number) => number | undefined,
+  ) =>
+    new Set(
+      side.tokens.flatMap((token, at) => {
+        const next = partnerOf(at + 1);
+        const leads =
+          next !== undefined &&
+          side.lines[at] === side.lines[at + 1] &&
+          other.leaders[next] === token.key;
+        return leads ? [at] : [];
+      }),
+    );
+
+  return {
+    first: held(first, second, (i) => (matches[i] === -1 ? undefined : matches[i])),
+    second: held(second, first, (j) => firstOf.get(j)),
+  };
 }
 
 /**
