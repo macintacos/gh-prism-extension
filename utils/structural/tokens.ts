@@ -17,6 +17,8 @@ export interface Token {
    * when the rest of its line is.
    */
   readonly layout?: true;
+  /** Set on a token whose key carries its line's depth: the width of the line's indent. */
+  readonly indent?: number;
 }
 
 /**
@@ -238,5 +240,16 @@ function withDepth(token: Token, text: string, lineStart: number, widths: number
   const width = /^[ \t]*/.exec(text.slice(lineStart, token.start))?.[0].length ?? 0;
   if (width > (widths.at(-1) ?? 0)) widths.push(width);
   while ((widths.at(-1) ?? 0) > width) widths.pop();
-  return { ...token, key: `${widths.length}${DEPTH_SEPARATOR}${token.key}` };
+  return { ...token, key: `${widths.length}${DEPTH_SEPARATOR}${token.key}`, indent: width };
+}
+
+/** Whether `a` and `b` both carry their lines' depths, and differ in those depths alone. */
+export function differInDepthAlone(a: Token, b: Token): boolean {
+  const unindented = ({ key }: Token) => key.slice(key.indexOf(DEPTH_SEPARATOR));
+  return (
+    a.indent !== undefined &&
+    b.indent !== undefined &&
+    a.key !== b.key &&
+    unindented(a) === unindented(b)
+  );
 }

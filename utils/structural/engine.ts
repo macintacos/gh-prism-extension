@@ -5,7 +5,14 @@ import type { LineMatch, StructuralChanges, TokenSpan } from "./changes";
 import type { Grammar } from "./grammar";
 import { innermostUnits, namedValues, type PairingSide } from "./named-values";
 import { PLAIN_TEXT, type PlainText, plainTextTokens } from "./plain-text";
-import { isWord, keyedByIndentation, leafTokens, lineStarts, type Token } from "./tokens";
+import {
+  differInDepthAlone,
+  isWord,
+  keyedByIndentation,
+  leafTokens,
+  lineStarts,
+  type Token,
+} from "./tokens";
 import { type Unit, wholeLineUnits } from "./units";
 
 /** Why the engine returned no changes. */
@@ -450,8 +457,16 @@ function windowChanges(
     { lines: second.lines, keys: secondKeys },
   );
   const matched = new Set(matches);
-  const removed = first.tokens.filter((_, i) => matches[i] === -1);
-  const added = second.tokens.filter((_, i) => !matched.has(i));
+
+  const moves = depthMoves(matches, first.tokens, second.tokens);
+  const movedFrom = new Map(moves.flatMap((j, i) => (j === -1 ? [] : [[j, i] as const])));
+  const removed = first.tokens.flatMap((token, i) =>
+    matches[i] === -1 ? changedPart(token, second.tokens[moves[i] ?? -1]) : [],
+  );
+  const added = second.tokens.flatMap((token, j) =>
+    matched.has(j) ? [] : changedPart(token, first.tokens[movedFrom.get(j) ?? -1]),
+  );
+
   const matchedLines = matches.flatMap((j, i): LinePair[] => {
     const [firstLine, secondLine] = [first.lines[i], second.lines[j]];
     if (firstLine === undefined || secondLine === undefined) return [];
@@ -460,6 +475,54 @@ function windowChanges(
   return flipped
     ? { old: added, new: removed, matched: matchedLines }
     : { old: removed, new: added, matched: matchedLines };
+}
+
+/**
+ * For each token of the diff's first side that `matches` leaves unmatched, the index of the
+ * second side's unmatched token that differs from it in its line's depth alone, or -1. The two
+ * must sit in the same place: right after tokens paired with each other, or right before them.
+ */
+function depthMoves(
+  matches: readonly number[],
+  first: readonly Token[],
+  second: readonly Token[],
+): number[] {
+  const moves = matches.map(() => -1);
+  const taken = new Set(matches);
+  // The second side's index paired with first index `i`; each side's edges pair with each other.
+  const pairedWith = (i: number): number | undefined => {
+    if (i < 0) return -1;
+    if (i >= first.length) return second.length;
+    const j = matches[i] === -1 ? moves[i] : matches[i];
+    return j === -1 ? undefined : j;
+  };
+  const isMove = (token: Token, j: number) => {
+    const other = second[j];
+    return other !== undefined && !taken.has(j) && differInDepthAlone(token, other);
+  };
+
+  first.forEach((token, i) => {
+    if (matches[i] !== -1) return;
+    const before = pairedWith(i - 1);
+    const after = pairedWith(i + 1);
+    const j = [before === undefined ? -1 : before + 1, after === undefined ? -1 : after - 1].find(
+      (j) => isMove(token, j),
+    );
+    if (j === undefined) return;
+    moves[i] = j;
+    taken.add(j);
+  });
+  return moves;
+}
+
+/**
+ * What changed of unmatched `token`: itself, or when `moved` is the same token at another depth,
+ * the columns of its indent past `moved`'s.
+ */
+function changedPart(token: Token, moved: Token | undefined): Token[] {
+  if (moved === undefined) return [token];
+  const past = (token.indent ?? 0) - (moved.indent ?? 0);
+  return past > 0 ? [{ start: token.start - past, end: token.start, key: "", type: "" }] : [];
 }
 
 /** Whether `a` sorts at or before `b`: shorter first, then by the first differing key. */

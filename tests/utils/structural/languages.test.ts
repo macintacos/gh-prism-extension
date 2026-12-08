@@ -384,11 +384,11 @@ describe("structuralChanges in each language", () => {
     expect(await changedTexts("a.html", oldText, newText)).toEqual(NO_CHANGE);
   });
 
-  it("marks a YAML key moved out of its mapping", async () => {
+  it("marks only the indent a YAML key leaves when it moves out of its mapping", async () => {
     const oldText = "a:\n  b: 1\n  c: 2\n";
     const newText = "a:\n  b: 1\nc: 2\n";
 
-    expect(await changedTexts("a.yaml", oldText, newText)).toEqual({ old: ["c"], new: ["c"] });
+    expect(await changedTexts("a.yaml", oldText, newText)).toEqual({ old: ["  "], new: [] });
   });
 
   it("finds no change in a YAML file indented deeper throughout", async () => {
@@ -521,12 +521,15 @@ describe("structuralChanges in each language", () => {
     { where: "fenced code", of: (code: string) => `\`\`\`py\n${code}\`\`\`\n` },
     { where: "indented code", of: (code: string) => `Text.\n\n${code.replace(/^/gm, "    ")}` },
     { where: "front matter", of: (code: string) => `---\n${code}---\n\nText.\n` },
-  ])("marks a line of Markdown $where moved under the line before it", async ({ of }) => {
-    const oldText = of("a:\n  b\nc\n");
-    const newText = of("a:\n  b\n  c\n");
+  ])(
+    "marks only the indent a line of Markdown $where gains when moved under the line before it",
+    async ({ of }) => {
+      const oldText = of("a:\n  b\nc\n");
+      const newText = of("a:\n  b\n  c\n");
 
-    expect(await changedTexts("a.md", oldText, newText)).toEqual({ old: ["c"], new: ["c"] });
-  });
+      expect(await changedTexts("a.md", oldText, newText)).toEqual({ old: [], new: ["  "] });
+    },
+  );
 
   it("finds no change in Markdown fenced code respaced inside its lines", async () => {
     const oldText = "```\nf(a,b)  # note\n  g( c )\n```\n";

@@ -92,17 +92,19 @@ comment or a reflowed Markdown paragraph changes no token. Markdown's text is it
 table cell, an HTML block, a link reference definition's parts, a fenced or indented code
 block, and front matter. All of it ignores spacing, so a padded table keeps its words, and
 a delimiter row's dashes are no tokens. A line of code or front matter keeps its depth on
-its first word, so re-indenting it is a change. A grammar joins by naming its node kinds
-in two tables atop `tokens.ts`: comment kinds in `COMMENT_TYPES`, and other text kinds in
-`TEXT_SPACING` with how their spacing counts. The `*` that leads a block comment's later
-line, and the marker of a line comment that continues another, are layout tokens. The diff
-skips them, and the engine reports one as changed only when the rest of its line did, so a
-new comment's lines reach the painter changed in full. A parse with errors still gives
-every non-blank character a token and is compared like any other: a grammar that trails
-its language, as tree-sitter-go does on Go 1.26's `new(expression)`, costs no file its
-structural diff. Python, Markdown, and YAML are the exception: their tokens carry a line's
-depth, which `keyedByIndentation` reads from the tree's brackets, so a parse with errors
-there answers `unparsed`. A `.txt` file has no grammar and no parse:
+its first word, so moving it into or out of a block is a change. When the depth is all
+that differs, the engine marks the indent columns the line gained or lost, not the word. A
+grammar joins by naming its node kinds in two tables atop `tokens.ts`: comment kinds in
+`COMMENT_TYPES`, and other text kinds in `TEXT_SPACING` with how their spacing counts. The
+`*` that leads a block comment's later line, and the marker of a line comment that
+continues another, are layout tokens. The diff skips them, and the engine reports one as
+changed only when the rest of its line did, so a new comment's lines reach the painter
+changed in full. A parse with errors still gives every non-blank character a token and is
+compared like any other: a grammar that trails its language, as tree-sitter-go does on Go
+1.26's `new(expression)`, costs no file its structural diff. Python, Markdown, and YAML
+are the exception: their tokens carry a line's depth, which `keyedByIndentation` reads
+from the tree's brackets, so a parse with errors there answers `unparsed`. A `.txt` file
+has no grammar and no parse:
 [`utils/structural/plain-text.ts`](../utils/structural/plain-text.ts) names it, and the
 engine compares its words alone.
 

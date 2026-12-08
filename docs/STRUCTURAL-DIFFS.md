@@ -34,6 +34,8 @@ and draws the result onto GitHub's own diff:
   that changed in full keeps GitHub's line colour at full strength, with no highlight.
 - A line whose change only reformats it also takes the lighter line colour, so you can
   skim past it.
+- In Python, YAML, and Markdown, where indentation is part of the code, a line moved into
+  or out of a block highlights the indentation it gained or lost, not its code.
 - In comments, strings, and prose files such as Markdown, it highlights the words that
   changed, so a re-wrapped paragraph doesn't light up.
 

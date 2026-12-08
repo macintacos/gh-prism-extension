@@ -265,10 +265,10 @@ describe("structuralChanges", () => {
     });
   });
 
-  it("marks a Python statement moved out of its block", async () => {
+  it("marks only the indent a Python statement leaves when it moves out of its block", async () => {
     const { oldText, newText } = readPair("python", "moved-out-of-block");
 
-    expect(await changedTexts("python", oldText, newText)).toEqual({ old: ["b"], new: ["b"] });
+    expect(await changedTexts("python", oldText, newText)).toEqual({ old: ["    "], new: [] });
   });
 
   it.each([
@@ -276,21 +276,30 @@ describe("structuralChanges", () => {
       name: "after a bracket in a string",
       oldText: 's = "("\ndef f(x):\n    if x:\n        a()\n        b()\n',
       newText: 's = "("\ndef f(x):\n    if x:\n        a()\n    b()\n',
-      moved: "b",
+      old: ["    "],
     },
     {
       name: "past a comment-only line",
       oldText: "if x:\n    a()\n# note\n    b()\n    c()\n",
       newText: "if x:\n    a()\n# note\n    b()\nc()\n",
-      moved: "c",
+      old: ["    "],
+    },
+    {
+      name: "as a lone word",
+      oldText: "if x:\n    if y:\n        a()\n        pass\n        b()\n",
+      newText: "if x:\n    if y:\n        a()\n    pass\n    b()\n",
+      old: ["    ", "    "],
+    },
+    {
+      name: "whose header is removed",
+      oldText: "try:\n    a()\nfinally:\n    b(1)\n    c()\n",
+      newText: "try:\n    a()\nb(1)\nc()\n",
+      old: ["finally", ":", "    ", "    "],
     },
   ])(
-    "marks a Python statement moved out of its block $name",
-    async ({ oldText, newText, moved }) => {
-      expect(await changedTexts("python", oldText, newText)).toEqual({
-        old: [moved],
-        new: [moved],
-      });
+    "marks only the indent a Python statement leaves when it moves out of its block $name",
+    async ({ oldText, newText, old }) => {
+      expect(await changedTexts("python", oldText, newText)).toEqual({ old, new: [] });
     },
   );
 
