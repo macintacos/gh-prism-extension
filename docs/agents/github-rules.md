@@ -791,30 +791,29 @@ on a private one.
   without GitHub's sheet must position the `td` too: in Firefox, a static `td` is the
   code's offset parent but not the inner's, which then measures from the table (Chromium
   and Firefox, signed in, 2026-11-14).
-- **Expect Refined GitHub to give every split table of the data-cell markup, and a
-  one-sided one of the class markup, `table-layout: auto !important`.** Its
-  no-unnecessary-split-diff-view feature adds `rgh-no-split-diff` to a four-column table
-  with no `td:nth-child(2) > .deletion` or no `td:nth-child(4) > .addition`, meaning to
-  hide the side with no changes, and its rule
-  `.rgh-no-split-diff { table-layout: auto !important }` (0,1,0) lets the row re-flow.
-  - The data-cell markup's code carries no `.deletion` or `.addition` class, so every
-    split table on a pull request gets the class, while the hiding rules, written for
-    `.diff-line-row`, hide nothing there (Refined GitHub 26.11.6, Chromium, signed in,
-    2026-12-06; Firefox unchecked).
-  - On the class markup, as on a commit page, the class is correct: a one-sided file also
-    gets `rgh-only-additions` or `rgh-only-deletions`, and
-    `.rgh-no-split-diff .diff-line-row > td:nth-child(2|4)` (`display` and `width`,
-    `!important`, 0,3,1) hides the empty side, which only works under the auto layout.
-    Read from Refined GitHub's source and a fixture probe, not on a live commit page.
+- **Expect Refined GitHub to give a one-sided split table `table-layout: auto !important`
+  and hide its empty side, in both markups.** Its no-unnecessary-split-diff-view feature
+  adds `rgh-no-split-diff` and `rgh-only-additions` to a four-column table with no
+  `td:nth-child(2) > :is(.deletion, [data-diff-type="deletion"])`, or `rgh-no-split-diff`
+  and `rgh-only-deletions` to one with no
+  `td:nth-child(4) > :is(.addition, [data-diff-type="addition"])`. Its rule
+  `.rgh-no-split-diff { table-layout: auto !important }` (0,1,0) lets the row re-flow, and
+  `.rgh-no-split-diff :is(.diff-line-row, [class*="diffLineRow"]) > td:nth-child(2|4)`
+  (`display` and `width`, `!important`, 0,3,1) hides the empty side, which only works
+  under the auto layout (Refined GitHub 26.12.12, read from its source, 2026-12-13).
+  - Refined GitHub 26.11.6 read only the class markup: it gave every data-cell split table
+    the class and its auto layout, and hid no side there.
   - Under auto layout an unwrapped line's max-content width sizes its column, and under a
-    fixed one a hidden side shifts the code into a number column, so while unwrapped
-    `wrap-lines.css` pins `table-layout: fixed !important` and shows both sides again
-    (0,4,2).
+    fixed one a hidden side shifts the new number into the old code's column and the new
+    code into the new number's. So while unwrapped `wrap-lines.css` pins
+    `table-layout: fixed !important` and shows both sides again, on either markup's line
+    row (0,5,4).
   - Re-check: read `assets/features/no-unnecessary-split-diff-view.js` and the
     `.rgh-no-split-diff` block of `assets/refined-github.css` in the installed extension's
-    folder; then, with Refined GitHub loaded, read each `table[data-diff-anchor]`'s
-    classes and computed `table-layout` on a pull request in Split, and open a one-sided
-    commit file in Split.
+    folder; then, with Refined GitHub loaded and Wrap lines unchecked, open a one-sided
+    file on a pull request and on a commit in Split, and read its
+    `table[data-diff-anchor]`'s classes, its computed `table-layout`, and each code cell's
+    width.
 - **Test the menu against the captured menus:** `tests/fixtures/layout-menu-pr.html` and
   `tests/fixtures/layout-menu-commit.html`, each opened from the gear with Unified saved.
 - **Test the gear against the captured toolbars:**
@@ -928,12 +927,12 @@ on a private one.
 - **Expect a `position: sticky` node in the file card to stick to the window.** The card
   and every ancestor up to `body` compute `overflow: visible`, at 1280px, 1000px, and
   600px wide. Nothing in the card scrolls sideways either: the table is
-  `table-layout: fixed` (`auto` under Refined GitHub, see § Diff layout), at the card's
-  width, and wraps long lines. The exception is the unwrapped view: while `<html>` has
-  `data-gh-prism-wrap="off"`, `wrap-lines.css` gives the card `overflow-x: auto`, so both
-  axes compute `auto` and a sticky node in the card sticks to the card, not the window.
-  gh-prism's Structural notice and loading line are held at the card's left there and give
-  up sticking under the header.
+  `table-layout: fixed` (`auto` for a one-sided file under Refined GitHub, see § Diff
+  layout), at the card's width, and wraps long lines. The exception is the unwrapped view:
+  while `<html>` has `data-gh-prism-wrap="off"`, `wrap-lines.css` gives the card
+  `overflow-x: auto`, so both axes compute `auto` and a sticky node in the card sticks to
+  the card, not the window. gh-prism's Structural notice and loading line are held at the
+  card's left there and give up sticking under the header.
 - **Don't measure the sticky bar itself.** The commit page's bar has no stable hook, and
   the pull request's is `height: 0` until stuck.
 - **Expect a pull request's collapsed sticky header to be a `--base-size-48` row over a

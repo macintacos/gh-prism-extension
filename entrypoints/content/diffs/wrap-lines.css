@@ -1,5 +1,6 @@
 /* GitHub hooks, each diff-line role in its class form and its data-cell form:
-   table[data-diff-anchor] and its parent div (a file's bordered box), a text cell
+   table[data-diff-anchor] and its parent div (a file's bordered box), a line row
+   (tr.diff-line-row or tr[class*="diffLineRow__"]), a text cell
    (td.diff-text-cell or td[data-diff-cell="text"]) and its code, the text cell at
    :nth-child(2) (a split row's old code cell, by position: a commit marks Unified deletions
    left-side-diff-cell too), and a text inner (.diff-text-inner or [data-diff-text-inner]),
@@ -7,7 +8,7 @@
    Keep in sync with files-page.ts's role constants. gh-prism hooks:
    .gh-prism-structural-notice and Structural's loading line, the box's other children.
    Refined GitHub hooks: .rgh-no-split-diff (its table-layout: auto !important, 0,1,0) and its
-   .diff-line-row > td:nth-child(2|4) side hiding (!important, 0,3,1), both outranked.
+   line row > td:nth-child(2|4) side hiding (!important, 0,3,1), both outranked.
    wrap-lines.ts mounts this sheet and writes data-gh-prism-wrap="off" on <html> while
    unwrapped; side-scroll.ts writes --gh-prism-x, --gh-prism-reach,
    --gh-prism-reach-old, and --gh-prism-reach-new on a table's parent. */
@@ -45,7 +46,7 @@ html[data-gh-prism-wrap="off"] table[data-diff-anchor] {
 
 html[data-gh-prism-wrap="off"]
   table[data-diff-anchor].rgh-no-split-diff
-  .diff-line-row
+  tr:is(.diff-line-row, [class*="diffLineRow__"])
   > td:is(:nth-child(2), :nth-child(4)) {
   display: table-cell !important;
   width: auto !important;

@@ -223,18 +223,19 @@ const columnWidths = (page: Page) =>
     };
   });
 
-// Refined GitHub's no-unnecessary-split-diff-view rules, verbatim but flattened (26.11.6,
+// Refined GitHub's no-unnecessary-split-diff-view rules, verbatim but flattened (26.12.12,
 // `assets/refined-github.css`).
 const REFINED_GITHUB_NO_SPLIT_DIFF = `
 .rgh-no-split-diff { table-layout: auto !important; }
+.rgh-no-split-diff :is(td, [class*="diffText"]) { overflow-wrap: anywhere !important; }
 .rgh-no-split-diff.rgh-only-additions { --rgh-left-side-d: none; --rgh-right-side-w: 100%; }
 .rgh-no-split-diff.rgh-only-deletions { --rgh-right-side-d: none; --rgh-left-side-w: 100%; }
-.rgh-no-split-diff .diff-line-number { min-width: 40px; }
-.rgh-no-split-diff .diff-line-row > td:nth-child(2) {
+.rgh-no-split-diff :is(.diff-line-number, [class*="DiffLineNumber"]) { min-width: 40px; }
+.rgh-no-split-diff :is(.diff-line-row, [class*="diffLineRow"]) > td:nth-child(2) {
   display: var(--rgh-left-side-d, table-cell) !important;
   width: var(--rgh-left-side-w, auto) !important;
 }
-.rgh-no-split-diff .diff-line-row > td:nth-child(4) {
+.rgh-no-split-diff :is(.diff-line-row, [class*="diffLineRow"]) > td:nth-child(4) {
   display: var(--rgh-right-side-d, table-cell) !important;
   width: var(--rgh-right-side-w, auto) !important;
 }`;
@@ -257,22 +258,6 @@ const inners = (page: Page, selector: string) =>
       transform: getComputedStyle(node).transform,
     })),
   );
-
-test("an unwrapped one-sided commit file keeps both split sides under Refined GitHub's side hiding", async ({
-  bundle,
-  page,
-}) => {
-  await mountHarness(page, bundle, readFixture("commit-page-diff-split.html"));
-  await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
-  await page
-    .locator("table[data-diff-anchor]")
-    .evaluate((table) => table.classList.add("rgh-no-split-diff", "rgh-only-additions"));
-
-  await page.evaluate(() => window.unwrapDiffs());
-
-  const widths = await columnWidths(page);
-  expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
-});
 
 test("on a commit's unified view, every line shifts by the same scroll once it passes the deletions' reach", async ({
   bundle,
@@ -599,12 +584,28 @@ for (const [markup, tables] of Object.entries(MARKUPS))
       expect(await page.locator("table[data-diff-anchor] tr").count()).toBe(rows);
     });
 
+    test("an unwrapped one-sided split file keeps both sides under Refined GitHub's side hiding", async ({
+      bundle,
+      page,
+    }) => {
+      await mountHarness(page, bundle, tables.split);
+      await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
+      await page
+        .locator("table[data-diff-anchor]")
+        .evaluate((table) => table.classList.add("rgh-no-split-diff", "rgh-only-additions"));
+
+      await page.evaluate(() => window.unwrapDiffs());
+
+      const widths = await columnWidths(page);
+      expect(toHundredths(widths.old)).toBe(toHundredths(widths.new));
+    });
+
     test("an unwrapped split file keeps its sides the same width at its box's width under an auto table layout, across a resize", async ({
       bundle,
       page,
     }) => {
       await mountHarness(page, bundle, tables.split);
-      // Refined GitHub marks every data-cell split table so; here it stands for any auto layout.
+      // Refined GitHub marks a one-sided table so; here it stands for any auto layout.
       await page.addStyleTag({ content: REFINED_GITHUB_NO_SPLIT_DIFF });
       await page
         .locator("table[data-diff-anchor]")
