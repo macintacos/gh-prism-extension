@@ -1,7 +1,7 @@
 // ponytail: accepts only upstream's `{a,b}` form with `*`, and throws on anything else.
 /**
- * A RegExp that matches a whole file name against one alternative; `*` matches any run,
- * newlines included.
+ * A RegExp that matches a whole file or directory name against one alternative; `*` matches any
+ * run, newlines included.
  */
 export function glob(pattern: string): RegExp {
   const body = /^\{([^{}?[\]]*)\}$/.exec(pattern)?.[1];
