@@ -12,7 +12,8 @@ imports a sheet or writes `tw:` classes are in [`styling-rules.md`](styling-rule
   wire listeners, mount, teardown, return. A body with no breaks hides where one step
   ends.
 - **Group related module-level code, with each constant beside its only consumer.** A
-  reader then finds a value where it is used.
+  reader then finds a value where it is used. A rule table a module matches against may
+  instead live in a sibling `*-rules/` folder, as `utils/path-rules/` does.
 - **Keep side-effect order exactly when a refactor regroups code.** Paragraphing and
   grouping change layout, never behavior.
 
