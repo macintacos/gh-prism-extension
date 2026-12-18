@@ -309,11 +309,14 @@ hk, a git hook manager configured in [`hk.pkl`](../hk.pkl), runs two hooks:
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push and pull
 request, as three jobs, and `e2e` fans out to one job per browser. `check` and `e2e`
 install the pinned tools and dependencies and cache bun's package cache, keyed on
-`bun.lock`. `check` runs `mise run preflight` then `mise run lint-firefox`. `e2e` runs as
-`e2e (chromium)` and `e2e (firefox)`, each with `mise run e2e <browser>`, and each caches
-only its own Playwright browser, keyed on the browser and `bun.lock`. Both e2e jobs skip
-`playwright install-deps`: the runner image already has Chromium's and Firefox's system
-libraries, and that step's apt downloads sometimes stall for minutes.
+`bun.lock`. `check` runs `mise run preflight` then `mise run lint-firefox`. It also caches
+the hk package that `hk.pkl` amends, keyed on `hk.pkl`, in both `pkl`'s package cache and
+hk's own (`pklr`). Downloading that package from GitHub sometimes times out and fails the
+run. `e2e` runs as `e2e (chromium)` and `e2e (firefox)`, each with
+`mise run e2e <browser>`, and each caches only its own Playwright browser, keyed on the
+browser and `bun.lock`. Both e2e jobs skip `playwright install-deps`: the runner image
+already has Chromium's and Firefox's system libraries, and that step's apt downloads
+sometimes stall for minutes.
 
 The third, `lockfile`, runs `gh actions-lock --verify`. The workflows reference actions by
 tag, and [`.github/workflows/actions.lock`](../.github/workflows/actions.lock) pins each
