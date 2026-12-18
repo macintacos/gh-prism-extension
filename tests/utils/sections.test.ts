@@ -20,6 +20,8 @@ const cases: Record<SectionKey, string[]> = {
     "spec/models/user.rb",
     "src/__tests__/a.js",
     "pkg/testdata/in.txt",
+    "jstests/core/find.js",
+    "src/mongo/jstests/helpers/fixture.json",
     "auth_spec.lua",
     "auth_test.go",
     "auth.test.ts",
