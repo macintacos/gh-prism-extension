@@ -53,6 +53,8 @@ const cases: Record<SectionKey, string[]> = {
     "unit/com/acme/billing/README.md",
     // On purpose: any `unit` dir is a test dir, a units-of-measure package included.
     "src/main/java/com/acme/unit/Meter.java",
+    // On purpose: any `*Tests` dir is a test dir, an A/B-tests package included.
+    "Sources/ABTests/Experiment.swift",
     "Tests/LinterTests/RuleTests.swift",
     "Tests/LinterTests/Fixtures/sample.json",
     "AppTests/AppTests.swift",
@@ -177,6 +179,7 @@ const cases: Record<SectionKey, string[]> = {
     "App/Localizable.xcstrings",
     "App/en.lproj/Localizable.strings",
     "App/Model.xcdatamodeld/Model.xcdatamodel/contents",
+    "App/Model.xcdatamodeld/.xccurrentversion",
     "App/Assets.xcassets/Contents.json",
     "App/Assets.xcassets/AppIcon.appiconset/Contents.json",
     "App/Assets.xcassets/AppIcon.appiconset/icon-1024.png",

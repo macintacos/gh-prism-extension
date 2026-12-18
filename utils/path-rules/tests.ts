@@ -2,7 +2,7 @@ import { glob } from "./glob";
 
 /**
  * Dirs that put every file under them in Tests: upstream's, plus `e2e`, `unit`, `jstests`, and
- * Xcode and SwiftPM test targets' `*Tests`, `Tests` itself included.
+ * Xcode and SwiftPM test targets' case-sensitive `*Tests`, `Tests` itself included.
  */
 export const TEST_DIRS = glob("{tests,test,spec,__tests__,testdata,e2e,unit,jstests,*Tests}");
 /**

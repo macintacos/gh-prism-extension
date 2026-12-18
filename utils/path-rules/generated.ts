@@ -1,8 +1,8 @@
 import { glob } from "./glob";
 
 /**
- * Upstream's lockfile names, plus Apple package managers' and the Xcode files GitHub's Linguist
- * flags as generated.
+ * Upstream's lockfile names, plus SwiftPM's, Carthage's, and Homebrew's, and the Xcode files
+ * GitHub's Linguist flags as generated.
  */
 export const GENERATED_FILES = glob(
   "{*.lock,*-lock.json,*-lock.yaml,go.sum," +

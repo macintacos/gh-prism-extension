@@ -1,4 +1,4 @@
-import { ASSET_DIRS, CONFIG_DIRS, CONFIG_FILES, SCRIPT_FILES } from "./path-rules/config";
+import { CONFIG_DIRS, CONFIG_FILES, RESOURCE_DIRS, SCRIPT_FILES } from "./path-rules/config";
 import { DOC_DIRS, DOC_FILES, DOC_TREE_DIRS } from "./path-rules/docs";
 import { GENERATED_DIRS, GENERATED_FILES } from "./path-rules/generated";
 import { TEST_DIRS, TEST_FILES } from "./path-rules/tests";
@@ -7,10 +7,11 @@ import { TEST_DIRS, TEST_FILES } from "./path-rules/tests";
  * Path rules ported from changeset.nvim's `lua/changeset/sections.lua` at
  * macintacos/changeset.nvim@2b6115db3a5394a207836afdeaa8237225b8de93. The globs and directory
  * names live in `utils/path-rules/`, each noting what it adds to upstream; here, `*.pkl` files
- * go to Config ahead of Tests and Docs, and asset catalogs' files skip Config, which upstream
- * doesn't do. Diff upstream against both when syncing. Upstream's labels and icons are not
- * ported; this sidebar's own live in `entrypoints/content/ui/section-catalog.ts`. Upstream's
- * `test_rule` is ported in `utils/hunk-rules/inline-tests.ts`.
+ * go to Config ahead of Tests and Docs, and resource bundles' files (asset catalogs and Core
+ * Data models) skip Config, which upstream doesn't do. Diff upstream against both when syncing.
+ * Upstream's labels and icons are not ported; this sidebar's own live in
+ * `entrypoints/content/ui/section-catalog.ts`. Upstream's `test_rule` is ported in
+ * `utils/hunk-rules/inline-tests.ts`.
  */
 
 /** The sidebar's sections, in display order. */
@@ -22,7 +23,8 @@ export type SectionKey = (typeof SECTIONS)[number];
 /**
  * The section a changed file belongs in, from its repo-relative `/`-separated path.
  * Generated wins, then any Pkl file is Config, then Tests, Docs & Comments and Config in that
- * order, though an asset catalog's files skip Config; anything unmatched is Implementation.
+ * order, though a resource bundle's files (asset catalogs and Core Data models) skip Config;
+ * anything unmatched is Implementation.
  *
  * @param generated - Whether the file is known to be generated, e.g. from a
  *   `linguist-generated` attribute or a Go `// Code generated … DO NOT EDIT.` header;
@@ -41,13 +43,13 @@ export function classify(path: string, generated = false): SectionKey {
   ) {
     return "docs";
   }
-  if (hasDir(dirs, ASSET_DIRS)) return "implementation";
+  if (hasDir(dirs, RESOURCE_DIRS)) return "implementation";
   if (CONFIG_FILES.test(name) || (hasDir(dirs, CONFIG_DIRS) && !SCRIPT_FILES.test(name))) {
     return "config";
   }
   return "implementation";
 }
 
-function hasDir(dirs: readonly string[], names: RegExp): boolean {
-  return dirs.some((dir) => names.test(dir));
+function hasDir(dirs: readonly string[], pattern: RegExp): boolean {
+  return dirs.some((dir) => pattern.test(dir));
 }
