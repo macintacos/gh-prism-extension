@@ -111,6 +111,7 @@ const cases: Record<SectionKey, string[]> = {
     "latest.ts",
     "contest.py",
     "testing/a.lua",
+    "myjstests/a.js",
     "mydocs/a.txt",
     "src/man/page.ts",
     "src/config.ts",

@@ -1671,7 +1671,7 @@ utils/
   hunk-rules/            the docstring and inline-test rules, and the generator-marker scan; a head is line-scanned, or built from a head outline when one is given
   path-rules/            each section's globs and directory names, and the glob matcher they share
   structural/            rebuilding a changed file's old text from its patch; the tree-sitter token-diff engine, its grammar table, and the rules that pair a named value and drop a diff's chance pairings; outlining a head file's multi-line comments, strings, and test blocks from a parse; mapping an engine's structural changes onto diff lines; the request shape a message carries, the runner that compiles the packaged WebAssembly, the one-at-a-time host, the engine Worker's message channel, Chrome's offscreen relay, the engine thread the host runs requests on, and the list of packaged files; building and caching a file's structural changes for the port; reading changed regions from hunks; the engine's default limits
-  sections.ts            the five sections, and which one a changed file's path puts it in
+  sections.ts            the five sections, and a changed file's path section
   settings.ts            the settings the settings view shows, each an on/off switch
   prefs.ts               saved preferences
   whats-new.ts           when the what's-new block shows

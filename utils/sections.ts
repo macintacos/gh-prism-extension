@@ -5,12 +5,12 @@ import { TEST_DIRS, TEST_FILES } from "./path-rules/tests";
 
 /**
  * Path rules ported from changeset.nvim's `lua/changeset/sections.lua` at
- * macintacos/changeset.nvim@2b6115db3a5394a207836afdeaa8237225b8de93 — the glob strings are
- * copied verbatim, plus the `e2e`, `unit`, and `jstests` test dirs, `*.e2e.*` and `*Tests.java` test files, `*.config.*` tool configs
- * such as `vite.config.ts`, `*.bazel` build files, `LICENSE*` files, and `man1`–`man9` man page
- * dirs, and `*.pkl` files going to Config ahead of Tests and Docs, so diff that file against this one and `utils/path-rules/` when syncing. Upstream's labels and icons are not ported; this sidebar's
- * own live in `entrypoints/content/ui/section-catalog.ts`.
- * Upstream's `test_rule` is ported in `utils/hunk-rules/inline-tests.ts`.
+ * macintacos/changeset.nvim@2b6115db3a5394a207836afdeaa8237225b8de93. The globs and directory
+ * names live in `utils/path-rules/`, each noting what it adds to upstream; here, `*.pkl` files
+ * go to Config ahead of Tests and Docs, which upstream doesn't do. Diff upstream against both
+ * when syncing. Upstream's labels and icons are not ported; this sidebar's own live in
+ * `entrypoints/content/ui/section-catalog.ts`. Upstream's `test_rule` is ported in
+ * `utils/hunk-rules/inline-tests.ts`.
  */
 
 /** The sidebar's sections, in display order. */
