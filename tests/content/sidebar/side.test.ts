@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commitPage, type PageKind, prPage } from "../../../entrypoints/content/files-page";
 import { dockSidebar, type SideChoice } from "../../../entrypoints/content/sidebar/side";
+import { type PressGuard, pressGuard } from "../../../entrypoints/content/ui/press-guard";
 import overlayFixture from "../../fixtures/pr-overlay.html?raw";
 import { setViewport } from "../../fixtures/viewport";
 
@@ -19,6 +20,8 @@ const TOOLBAR = `
 </section>`;
 
 let controller: AbortController;
+let visit: AbortController;
+let guard: PressGuard;
 
 const switcher = () => document.querySelector<HTMLButtonElement>(".gh-prism-side-switch");
 const treeToggle = () => document.querySelector<HTMLButtonElement>('[class*="RegularTreeToggle"]');
@@ -41,17 +44,20 @@ function dock(side: SideChoice["side"], kind: PageKind = prPage, width = 640) {
   const overlayWidth = { width };
   const saveOverlayWidth = vi.fn();
   const page = { kind, sidebar: document.body, tree: document.body, diffs: document.body };
-  dockSidebar(page, controller.signal, { choice, save, overlayWidth, saveOverlayWidth });
+  dockSidebar(page, controller.signal, { choice, save, overlayWidth, saveOverlayWidth, guard });
   return { choice, save, overlayWidth, saveOverlayWidth };
 }
 
 beforeEach(() => {
   document.body.innerHTML = TOOLBAR;
   controller = new AbortController();
+  visit = new AbortController();
+  guard = pressGuard(document, visit.signal);
 });
 
 afterEach(() => {
   controller.abort();
+  visit.abort();
   Reflect.deleteProperty(document, "startViewTransition");
 });
 
@@ -74,6 +80,20 @@ it("switches sides on click, keeping the tab's choice and saving it", () => {
   switcher()?.click();
   expect(docked()).toBe("right");
   expect(save).toHaveBeenLastCalledWith("right");
+});
+
+it("switches sides once on a press the page re-mounts the switch under", () => {
+  dock("right");
+  switcher()?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+
+  controller.abort();
+  controller = new AbortController();
+  const { choice, save } = dock("right");
+  switcher()?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+
+  expect(docked()).toBe("left");
+  expect(choice.side).toBe("left");
+  expect(save).toHaveBeenCalledExactlyOnceWith("left");
 });
 
 it("switches at once while another glide runs, leaving that glide its names", () => {
