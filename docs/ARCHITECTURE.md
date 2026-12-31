@@ -844,6 +844,10 @@ the trip sets out once more and its read carries on. A trip back to the commit t
 already reads starts no second read. The guide reads only where the reader is going, never
 the commit after that.
 
+**A press on the button.** A press on a toolbar GitHub hasn't hydrated yet replaces the
+button before the release, so no click fires. `guide.ts` builds one `pressGuard` for each
+visit, and `toolbar.ts` wires the button and the introduction's badge to it.
+
 **Remembering.** Browser sync carries the choice and whether the reader has seen the
 introduction. While the sidebar's onboarding shows, the introduction's badge waits as a
 question mark, so a new user meets one introduction at a time. The reviewed marks stay on
@@ -1595,8 +1599,9 @@ the toolbar has no room for it. It measures that on mount, on a toolbar resize, 
 child-list change in a pull request's toolbar, which sits outside the diffs. It moves its
 resize observer, and on a pull request its child-list observer, to a replacement toolbar.
 Hydration can re-mount the control between `pointerdown` and `pointerup`, so no click
-fires: `pressGuard` in [`ui/press-guard.ts`](../entrypoints/content/ui/press-guard.ts),
-built once per visit by `index.ts`, keeps the press and runs it on a release over the
+fires: a `pressGuard` from
+[`ui/press-guard.ts`](../entrypoints/content/ui/press-guard.ts), which `index.ts` builds
+once per visit for this control, keeps the press and runs it on a release over the
 re-mounted segment of the same view once the original has left the page; a release or
 cancel anywhere else forgets it. A commit-filtered pull request page, or one showing the
 commit guide, shows Structural disabled. Hovering or focusing the Structural segment opens
