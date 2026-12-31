@@ -1,0 +1,68 @@
+/* No GitHub hooks: every rule selects only gh-prism's own classes. */
+@import "./tailwind.css" prefix(tw);
+@source "./diff-loading.ts";
+
+/* Where the diffs will be: the same bar and count, over placeholder diffs. Compound, to outrank
+   loading-view.css, which the bar carries in beside this sheet. */
+.gh-prism-loading.gh-prism-diff-loading {
+  padding: 16px 0 0;
+}
+
+.gh-prism-diff-loading .gh-prism-spectrum {
+  margin-bottom: 16px;
+}
+
+/* Lines of code, right of the line numbers' gutter. */
+.gh-prism-diff-card > span {
+  height: 10px;
+  margin-left: 64px;
+  border-radius: 5px;
+  background: var(--borderColor-muted);
+  animation: gh-prism-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.gh-prism-diff-card > span:nth-child(2) {
+  width: 46%;
+}
+
+.gh-prism-diff-card > span:nth-child(3) {
+  width: 61%;
+}
+
+.gh-prism-diff-card > span:nth-child(4) {
+  width: 38%;
+}
+
+.gh-prism-diff-card > span:nth-child(5) {
+  width: 54%;
+}
+
+/* As tall as GitHub's file header. */
+.gh-prism-diff-card > .gh-prism-diff-card-header {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  margin: 0 0 4px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--borderColor-default);
+  border-radius: 0;
+  background: var(--bgColor-muted);
+  animation: none;
+}
+
+.gh-prism-diff-card-header::before {
+  content: "";
+  width: 28%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--borderColor-muted);
+  animation: gh-prism-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-diff-card > span,
+  .gh-prism-diff-card-header::before {
+    transition: none;
+    animation: none;
+  }
+}

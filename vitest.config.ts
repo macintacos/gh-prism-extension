@@ -16,6 +16,7 @@ export default defineConfig({
         /message-view\.css/,
         /subject-badge\.css/,
         /loading-view\.css/,
+        /ui\/diff-loading\.css/,
         /notice\.css/,
         /owner-section\.css/,
         /ui\/pr-owners-toolbar\.css/,

@@ -634,8 +634,8 @@ the bar stands still at partial strength.
 Skeleton rows pulse under the bar, in the sidebar and over the diffs, shaped like the rows
 and diff cards they stand in for. Once the sections land, they drop in one after another,
 50 ms apart, on the spatial row of the [motion scale](tokens.md#motion).
-`ui/loading-view.ts`, `ui/loading-view.css`, `sidebar/sections-view.css`, and
-`diffs/order.css` hold these.
+`ui/loading-view.ts`, `ui/loading-view.css`, `ui/diff-loading.css`,
+`sidebar/sections-view.css`, and `diffs/order.css` hold these.
 
 A view that waits on one load, with no count to show, holds its place with a skeleton
 alone: shaped like what it stands in for, held back 150 ms, then pulsing. Two use it: the

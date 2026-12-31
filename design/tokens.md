@@ -104,7 +104,7 @@ sidebar's file-row decorations, such as the `Partial` pill, section counters, an
 scroll cue's arrow in `ui/scroll-cue.css` use `2em`, so they stay fully round. The Viewed
 box and the loading bar keep small fixed radii of their own, in `sidebar/section-tree.css`
 and `ui/loading-view.ts`, because they are too small for the medium radius. The skeleton
-lines in `diffs/order.css` and `sidebar/sections-view.css` take a fixed radius of half
+lines in `ui/diff-loading.css` and `sidebar/sections-view.css` take a fixed radius of half
 their height, so they stay round too. `exceptions.md` says why sections don't step up to a
 larger radius.
 

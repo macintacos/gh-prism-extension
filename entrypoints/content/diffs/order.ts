@@ -25,8 +25,8 @@ import {
   type PageKind,
   reorderable,
 } from "../files-page";
-import { el } from "../ui/dom";
-import { type LoadingView, loadingView } from "../ui/loading-view";
+import { diffLoadingView } from "../ui/diff-loading";
+import type { LoadingView } from "../ui/loading-view";
 import type { LandingView } from "../visit/land";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
 import css from "./order.css?inline";
@@ -254,25 +254,6 @@ function orderDiffs(page: FilesPage, signal: AbortSignal, landHash: () => void):
   };
 }
 
-/** A placeholder diff: a file header over `lines` lines of code. */
-const diffCard = (doc: Document, lines: number) =>
-  el(
-    doc,
-    "div",
-    "gh-prism-diff-card tw:flex tw:flex-col tw:gap-2.5 tw:pb-3.5 tw:overflow-hidden tw:border tw:border-border-default tw:rounded-medium",
-    el(doc, "span", "gh-prism-diff-card-header"),
-    ...Array.from({ length: lines }, () => el(doc, "span", "")),
-  );
-
-/** Placeholder diffs: a file header over a few lines of code each. */
-const diffSkeleton = (doc: Document) =>
-  el(
-    doc,
-    "div",
-    "gh-prism-diff-skeleton tw:flex tw:flex-col tw:gap-4",
-    ...[4, 2, 3].map((lines) => diffCard(doc, lines)),
-  );
-
 /**
  * Orders `page`'s diffs as the sections list their files until `signal` aborts, covering them
  * with a progress bar while intent is pending, if their order can follow, and calling `landHash`
@@ -288,9 +269,7 @@ export function showDiffOrder(
   return {
     pending() {
       if (!reorderable(page)) return;
-      const doc = page.diffs.ownerDocument;
-      loading = loadingView(doc, diffSkeleton(doc));
-      loading.root.classList.add("gh-prism-diff-loading");
+      loading = diffLoadingView(page.diffs.ownerDocument);
       order.cover(loading.root);
     },
     progress(progress) {
