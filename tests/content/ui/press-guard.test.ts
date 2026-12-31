@@ -4,10 +4,10 @@ import { pressGuard } from "../../../entrypoints/content/ui/press-guard";
 
 describe("pressGuard", () => {
   let visit: AbortController;
-  const down = (node: Element) =>
-    node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  const up = (node: Element) =>
-    node.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  const down = (node: Element, button = 0) =>
+    node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button }));
+  const up = (node: Element, button = 0) =>
+    node.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button }));
   const button = () => document.body.appendChild(document.createElement("button"));
 
   beforeEach(() => {
@@ -57,6 +57,24 @@ describe("pressGuard", () => {
     const second = button();
     guard(second, "split", onPress);
     up(second);
+
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["middle", 1],
+    ["right", 2],
+  ])("ignores a %s-button press, which fires no click", (_name, pointerButton) => {
+    const guard = pressGuard(document, visit.signal);
+    const onPress = vi.fn();
+    const first = button();
+    guard(first, "unified", onPress);
+
+    down(first, pointerButton);
+    first.remove();
+    const second = button();
+    guard(second, "unified", onPress);
+    up(second, pointerButton);
 
     expect(onPress).not.toHaveBeenCalled();
   });
