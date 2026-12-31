@@ -6,6 +6,7 @@
  */
 
 import { storage } from "wxt/utils/storage";
+import type { ReviewedCommits } from "./commit-guide";
 import type { WhatsNewState } from "./whats-new";
 
 /** The edge the sidebar docks on. */
@@ -97,6 +98,15 @@ export const commitMessageHidden = storage.defineItem<boolean>("sync:commitMessa
 export const structuralMode = storage.defineItem<boolean>("sync:structuralMode", {
   fallback: false,
 });
+
+/**
+ * The commits the user marked reviewed in Commit guide, by pull request, the last reviewed first;
+ * kept on this computer only, since they outgrow what Chrome sync holds.
+ */
+export const reviewedCommits = storage.defineItem<readonly ReviewedCommits[]>(
+  "local:reviewedCommits",
+  { fallback: [] },
+);
 
 /**
  * Whether the user last left diffs wrapping long lines; Chrome sync carries it to their other
