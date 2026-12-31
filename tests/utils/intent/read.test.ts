@@ -1874,6 +1874,81 @@ describe("intentFor", () => {
 
     expect(second.filePrefix).toHaveBeenCalled();
   });
+
+  describe("on a commit", () => {
+    const commitRoute = (sha: string): FilesRoute => ({
+      diff: { kind: "commit", owner: "macintacos", repo: "gh-prism-sandbox", headSha: sha },
+      commitFiltered: false,
+    });
+    const visitCommit = (sources: Parameters<typeof intentFor>[2], sha = headSha) =>
+      intentFor(commitRoute(sha), new AbortController().signal, sources);
+
+    it("lands a second visit from the cache without connecting", async () => {
+      const cache = memoryCache();
+      const first = await visitCommit({ connect: () => fakeClient(files, noAccess), cache });
+      const connect = spiedConnect();
+
+      const second = await visitCommit({ connect, cache });
+
+      expect(second).toEqual(first);
+      expect(connect).not.toHaveBeenCalled();
+    });
+
+    it("reads again under other generated flags", async () => {
+      const cache = memoryCache();
+      await visitCommit({ connect: () => fakeClient(schemaFiles, unreadable), cache });
+
+      const result = await visitCommit({
+        connect: () => fakeClient(schemaFiles, unreadable),
+        cache,
+        generatedOf: flagSchema,
+      });
+
+      expect(result.ok && result.placements.get("data/schema.json")).toEqual(whole("generated"));
+    });
+
+    it("reads again for an outline when only a read without one is cached", async () => {
+      const cache = memoryCache();
+      await visitCommit({ connect: () => fakeClient(files, noAccess), cache });
+      const connect = spiedConnect();
+
+      await visitCommit({ connect, cache, headOutline: async () => undefined });
+
+      expect(connect).toHaveBeenCalled();
+    });
+
+    it("reads the diff of a commit named by a short SHA, then lands it from the cache", async () => {
+      const cache = memoryCache();
+      const short = headSha.slice(0, 7);
+      await visitCommit({ connect: () => fakeClient(files, noAccess), cache }, short);
+      const second = fakeClient(files, noAccess);
+
+      await visitCommit({ connect: () => second, cache }, short);
+
+      expect(second.files).toHaveBeenCalled();
+      expect(second.fileContent).not.toHaveBeenCalled();
+    });
+
+    it("takes one cache entry", async () => {
+      const cache = memoryCache();
+      const set = vi.spyOn(cache, "set");
+
+      await visitCommit({ connect: () => fakeClient(files, noAccess), cache });
+      await visitCommit({ connect: () => fakeClient(files, noAccess), cache });
+
+      expect(new Set(set.mock.calls.map(([key]) => key)).size).toBe(1);
+    });
+
+    it("reads again when a passing problem cut the first read short", async () => {
+      const cache = memoryCache();
+      await visitCommit({ connect: () => fakeClient(files, unreadable), cache });
+      const second = fakeClient(files, noAccess);
+
+      await visitCommit({ connect: () => second, cache });
+
+      expect(second.fileContent).toHaveBeenCalled();
+    });
+  });
 });
 
 describe("intentFor with a head outline", () => {

@@ -35,7 +35,7 @@ export type DiffHead = PrHead | CommitHead;
 export const prKeyOf = ({ owner, repo, number }: PrRef): string =>
   `${owner}/${repo}`.toLowerCase() + `#${number}`;
 
-/** Whether `value` is a full 40-hex SHA; validates PR head and base SHAs from page data and ports. */
+/** Whether `value` is a full 40-hex SHA. */
 export function isPrHeadSha(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 }

@@ -842,7 +842,8 @@ because GitHub can take a second or more to bring the page. The visit there take
 over, and a trip that ends anywhere else stops it. When GitHub renders another page first,
 the trip sets out once more and its read carries on. A trip back to the commit the visit
 already reads starts no second read. The guide reads only where the reader is going, never
-the commit after that.
+the commit after that. A finished read is kept in extension storage by the commit's SHA,
+so a return to that commit downloads nothing, however long the reader took.
 
 **A press on the button.** A press on a toolbar GitHub hasn't hydrated yet replaces the
 button before the release, so no click fires. `guide.ts` builds one `pressGuard` for each
@@ -912,11 +913,14 @@ in Implementation or Tests; a line only an unread head could confirm counts as c
 `intentFor` in [`utils/intent/read.ts`](../utils/intent/read.ts) finds it in three steps,
 cheapest first:
 
-1. **Pin hit.** The diff pin, the base and head commits that the page's embedded data
-   names, keys a cache entry. A hit returns without connecting to the service worker.
-2. **Diff-key hit.** Otherwise it fetches the diff's file list and hashes it with the head
-   commit and the page's generated flags. A hit returns the cached intent and also stores
-   it under the pin.
+1. **Pin or commit hit.** A pull request's diff pin, the base and head commits that the
+   page's embedded data names, keys a cache entry. A commit named by its full SHA is keyed
+   by a hash of that SHA and the page's generated flags, which a commit's own page can
+   carry and a pull request's page never does for it. A hit returns without connecting to
+   the service worker.
+2. **Diff-key hit.** Otherwise it fetches the diff's file list and, unless a commit's full
+   SHA already keys it, hashes the list with the head commit and the page's generated
+   flags. A hit returns the cached intent and also stores it under the pin.
 3. **Read.** Otherwise `readIntent` places every file, reading each file's head where a
    hunk rule needs it, at most 24 at once. A file the page flags generated lands in
    Generated unread, and on a pull request so does each file whose key its per-file store
@@ -925,11 +929,11 @@ cheapest first:
    than read. A file read only for its marker gets a prefix of at most 4 KiB instead,
    through `PrDataSource.prefix` in
    [`utils/github/pr-source.ts`](../utils/github/pr-source.ts). It caches the result under
-   both keys, unless a rate limit or failure cut a file's read short, and on a pull
-   request replaces its per-file store with every file the page doesn't flag generated
-   whose diff names its head blob, or that changes no line, and whose reads all succeeded
-   but for a head too large to send. A read that found a head at another commit than its
-   diff caches nothing, as below.
+   the diff key and the pin, or under a full SHA's commit key alone, unless a rate limit
+   or failure cut a file's read short, and on a pull request replaces its per-file store
+   with every file the page doesn't flag generated whose diff names its head blob, or that
+   changes no line, and whose reads all succeeded but for a head too large to send. A read
+   that found a head at another commit than its diff caches nothing, as below.
 
 A commit-filtered view skips all three and keeps path-only sections. The exception is the
 commit guide, which reads its open commit's own intent (§ The commit guide).
@@ -938,10 +942,10 @@ commit guide, which reads its open commit's own intent (§ The commit guide).
 flowchart TD
     start([intentFor]) --> filtered{commit-filtered?}
     filtered -- yes --> pathOnly[path-only sections]
-    filtered -- no --> pin{pin hit in cache?}
+    filtered -- no --> pin{pin or commit key hit in cache?}
     pin -- yes --> done([landed intent])
-    pin -- no --> list[fetch file list, hash with head and generated flags]
-    list --> key{diff-key hit?}
+    pin -- no --> list[fetch file list, hash with head and generated flags unless a commit key exists]
+    list --> key{hit under that key?}
     key -- yes --> done
     key -- no --> prRead{pull request?}
     prRead -- yes --> known[load its per-file store]
@@ -949,7 +953,7 @@ flowchart TD
     prRead -- no --> read
     read --> stale{a head from another commit than the diff?}
     stale -- yes --> done
-    stale -- no --> cache[cache under diff key and pin, unless a read was cut short]
+    stale -- no --> cache[cache under diff key and pin, or commit key alone, unless a read was cut short]
     cache --> prStore{pull request?}
     prStore -- yes --> store[store its files]
     store --> done
@@ -963,17 +967,19 @@ the head text is read at. Then `headFromOutline` in
 the `HeadOutline` that [`utils/structural/outline.ts`](../utils/structural/outline.ts)
 makes from a parse, and the inline-test rule uses its `testBlocks`. A file with no outline
 (`headOutline` resolves `undefined`, throws, or rejects) is line-scanned as before.
-Nothing supplies `headOutline` yet. A read made with it caches under its own pin and diff
-keys, so an outlined result and a line-scanned one never stand in for each other.
+Nothing supplies `headOutline` yet. A read made with it caches under its own pin, diff,
+and commit keys, so an outlined result and a line-scanned one never stand in for each
+other.
 
 [`utils/intent/cache.ts`](../utils/intent/cache.ts) keeps intent in extension storage.
 `index.ts` sizes it to 50 entries; a pinned diff takes two, one under its diff key and one
-under its pin. Each store moves its key to the front of an index and drops the entries
-past the limit, so the cache keeps the 50 most recently stored keys. The limits count
-entries, not bytes, so when storage refuses an entry, as a full `storage.local` does, the
-store drops the older half of the index's other entries and tries once more. A cache hit
-alone does not refresh its entry. Entries live under the `intent.v2` key prefix; a new
-stored shape takes a new prefix, so an older entry never validates.
+under its pin, and a commit takes one. Each store moves its key to the front of an index
+and drops the entries past the limit, so the cache keeps the 50 most recently stored keys.
+The limits count entries, not bytes, so when storage refuses an entry, as a full
+`storage.local` does, the store drops the older half of the index's other entries and
+tries once more. A cache hit alone does not refresh its entry. Entries live under the
+`intent.v2` key prefix; a new stored shape takes a new prefix, so an older entry never
+validates.
 
 It also keeps each pull request's per-file results, so a read at a new head reads only the
 files whose content changed. A file's key is a SHA-256 over its path, previous path,
@@ -985,7 +991,7 @@ over a different head file reads again. Each pull request is one storage item un
 fingerprint they were stored under. A read replaces the whole item, so it never holds more
 than one head's files. `index.ts` keeps 25 pull requests, evicting the least recently
 stored the way the diff cache does. A commit gets no per-file store, since its diff never
-changes under its URL.
+changes.
 
 The key names a file's head by the diff's `headBlob`, but the head is read at the client's
 head SHA, and the two can disagree: a page loaded before a push asks for the diff at its
