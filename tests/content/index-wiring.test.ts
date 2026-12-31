@@ -781,6 +781,25 @@ describe("content script", () => {
       expect(visited()?.structural).toBeUndefined();
     });
 
+    it("lists the commits in the sidebar", async () => {
+      await fakeBrowser.storage.sync.set({ commitGuide: true });
+      openOn(`${PR}/${FIRST}`, loadCommitFilterFixture);
+      const showSidebar = vi.fn();
+      vi.mocked(showVisit).mockReturnValueOnce({
+        startStructural: () => {},
+        showSidebar,
+        showOwners: () => {},
+      });
+      await run();
+
+      const nav = document.createElement("nav");
+      showSidebar.mock.lastCall?.[1].commitsIn(nav, new AbortController().signal);
+
+      await vi.waitFor(() =>
+        expect(nav.querySelector('[aria-current="step"]')?.textContent).toBe("Step a"),
+      );
+    });
+
     it("keeps the page it leaves out of the Viewed state of the commit it goes to", async () => {
       await fakeBrowser.storage.sync.set({ commitGuide: true });
       openOn(PR, loadViewedFixture);

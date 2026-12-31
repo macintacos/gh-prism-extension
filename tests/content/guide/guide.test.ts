@@ -965,6 +965,61 @@ describe("keyboard focus", () => {
   });
 });
 
+describe("in the sidebar", () => {
+  let nav: HTMLElement;
+  const showIn = (shown: ShownGuide) => {
+    nav = document.body.appendChild(document.createElement("nav"));
+    shown.commitsIn?.(nav, page.signal);
+  };
+  const sideButton = (name: string) =>
+    [...nav.querySelectorAll("button")].find(
+      (found) => (found.getAttribute("aria-label") ?? found.textContent) === name,
+    ) ?? expect.fail(`no ${name} in the sidebar`);
+  const current = () => nav.querySelector('[aria-current="step"]')?.textContent;
+
+  it("follows the open commit, whichever list the reader opens it from", async () => {
+    showIn(arrive(at(A)));
+    await settle();
+    expect(current()).toBe("Step a");
+
+    sideButton("Step b").click();
+    await settle();
+
+    expect(openSha()).toBe(B);
+    expect(current()).toBe("Step b");
+    expect(followed).toEqual([at(B)]);
+
+    press("J");
+    expect(current()).toBe("Step c");
+  });
+
+  it("goes on when the open commit is reviewed there", async () => {
+    showIn(arrive(at(A)));
+    await settle();
+
+    sideButton("Reviewed, commit 1").click();
+    await settle();
+
+    expect([...marks]).toEqual([A]);
+    expect(followed).toEqual([at(B)]);
+  });
+
+  it("draws at once in a sidebar turned on after the commits were read", async () => {
+    const shown = arrive(at(A));
+    await settle();
+
+    showIn(shown);
+
+    expect(current()).toBe("Step a");
+  });
+
+  it("offers it nothing while the guide is off", () => {
+    choice.on = false;
+
+    expect(arrive(at(A)).commitsIn).toBeUndefined();
+  });
+});
+
 describe("leaving", () => {
   it("turns off at a press, remembers it, and goes back to every change", async () => {
     arrive(at(B));

@@ -11,6 +11,7 @@ import type { FilesPage } from "../files-page";
 import { shiftKeyOf } from "../ui/toggle-keys";
 import { type Chapters, type ChaptersActions, showChapters } from "./chapters";
 import type { CommitReview } from "./review";
+import { type Stack, showStack } from "./stack";
 import type { GuideFailure, GuideToolbar } from "./toolbar";
 import type { Trip, Trips } from "./trip";
 
@@ -32,13 +33,18 @@ export interface TourOptions {
   readonly giveUp: (why: GuideFailure) => void;
 }
 
+export interface Tour {
+  /** Lists the commits in `nav`, a sidebar's sections, until `until` aborts. */
+  commitsIn(nav: HTMLElement, until: AbortSignal): void;
+}
+
 /** Shows the commits on `page` until `signal` aborts, going to the first to review from every change's. */
 export function showTour(
   win: Window,
   page: FilesPage,
   signal: AbortSignal,
   { commit, pr, travel, review, toolbar, arrived, startsShut, go, seeAll, giveUp }: TourOptions,
-): void {
+): Tour {
   const open = (sha: string, lands: boolean) => {
     // Before the rows are drawn, which show placeholders while a trip is under way.
     go(sha, lands);
@@ -79,12 +85,15 @@ export function showTour(
     seeAll,
   };
   const chapters = showChapters(page, signal, { pr, actions, now: new Date() });
+  const stacks = new Set<Stack>();
   const draw = () => {
     const { commits, truncated, sizes, reviewed, open } = review;
     if (!commits) return;
     toolbar.update({ on: true, progress: review.progress() });
     const diffs = travel.current || !shaNames(commit, open) ? "coming" : "shown";
-    chapters.draw({ commits, truncated, sizes, reviewed, open, next: review.next(open), diffs });
+    const next = review.next(open);
+    for (const list of [chapters, ...stacks])
+      list.draw({ commits, truncated, sizes, reviewed, open, next, diffs });
   };
 
   review.follow(draw, signal);
@@ -112,6 +121,15 @@ export function showTour(
     if (first) open(first, lands);
     else if (lands) landOpenRow(win, chapters);
   });
+
+  return {
+    commitsIn(nav, until) {
+      const stack = showStack(nav, until, actions);
+      stacks.add(stack);
+      until.addEventListener("abort", () => stacks.delete(stack));
+      draw();
+    },
+  };
 }
 
 /** The commit `by` rows from the open one, or the next to review when none is open. */

@@ -692,6 +692,28 @@ describe("showSections", () => {
       ]);
     });
 
+    it("lists the notice and the sections under a block marked as leading", async () => {
+      const { block, pending } = mountUnderBlock();
+      const list = (className: string) =>
+        Object.assign(document.createElement("div"), { className });
+      const above = list("above");
+      above.setAttribute("data-gh-prism-lead", "");
+      block.after(above);
+      view()?.append(list("below"));
+
+      pending.resolve({ ok: false, problem: "no-access" });
+      await afterDebounce();
+
+      expect(childClasses()).toEqual([
+        "gh-prism-whats-new",
+        "above",
+        "gh-prism-notice",
+        ...sectionKeys().map(() => "gh-prism-section"),
+        "gh-prism-sections-mark",
+        "below",
+      ]);
+    });
+
     it("keeps the block first above the sections when there is no notice", async () => {
       const { pending } = mountUnderBlock();
       pending.resolve(landedWith());

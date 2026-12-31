@@ -1,0 +1,210 @@
+/* No GitHub hooks: every rule selects only gh-prism's own classes, in the sections view's nav. */
+@import "../ui/tailwind.css" prefix(tw);
+@import "./review-box.css";
+@source "./stack.ts";
+@source "./commit-text.ts";
+@source "../ui/line-counts.ts";
+
+/* The commits to come sit at the window's edge under a short list of files too. */
+.gh-prism-sections[data-gh-prism-stack]:not([data-gh-prism-stack="shut"]) {
+  min-height: var(--gh-prism-stack-room);
+}
+
+/* The files listed are another commit's, or none's. */
+.gh-prism-sections:is([data-gh-prism-stack="coming"], [data-gh-prism-stack="shut"])
+> :not([class*="gh-prism-stack-"], .gh-prism-whats-new, .gh-prism-onboarding),
+nav:is([data-gh-prism-stack="coming"], [data-gh-prism-stack="shut"]) > .gh-prism-section {
+  display: none;
+}
+
+.gh-prism-stack-above,
+.gh-prism-stack-below {
+  position: sticky;
+  /* Over the trees' rows and headers, whose own parts stack up to 2. */
+  z-index: 3;
+  flex-shrink: 0;
+  max-height: calc(var(--gh-prism-stack-room) * 0.45);
+  overflow-y: auto;
+  background: var(--bgColor-default);
+}
+
+.gh-prism-stack-above {
+  top: 0;
+  padding-bottom: 6px;
+}
+
+/* An edge for the files to scroll under. Longhands: the minifier folds a timeline into the
+   shorthand, which Chrome rejects. */
+@supports (animation-timeline: scroll()) {
+  .gh-prism-stack-above {
+    border-bottom: var(--borderWidth-thin, 1px) solid transparent;
+    animation-name: gh-prism-stack-edge;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll();
+    animation-range: 0 8px;
+  }
+}
+
+@keyframes gh-prism-stack-edge {
+  to {
+    border-bottom-color: var(--borderColor-muted);
+  }
+}
+
+.gh-prism-stack-below {
+  bottom: var(--gh-prism-stack-overhang, 0px);
+  margin-top: auto;
+  padding-block: 6px 10px;
+  border-top: var(--borderWidth-thin, 1px) solid var(--borderColor-muted);
+}
+
+.gh-prism-stack-below:empty {
+  display: none;
+}
+
+[data-gh-prism-stack="shut"] > .gh-prism-stack-above {
+  position: static;
+  max-height: none;
+}
+
+.gh-prism-stack-row {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--borderRadius-medium);
+}
+
+.gh-prism-stack-row:not([data-open]):hover {
+  background: var(--control-transparent-bgColor-hover);
+}
+
+.gh-prism-stack-tick,
+.gh-prism-stack-open,
+.gh-prism-stack-fold {
+  border: 0;
+  border-radius: var(--borderRadius-medium);
+  background: none;
+  font: inherit;
+}
+
+.gh-prism-stack-row button,
+.gh-prism-stack-fold {
+  cursor: pointer;
+}
+
+.gh-prism-stack-row button:focus-visible,
+.gh-prism-stack-fold:focus-visible {
+  outline: 2px solid var(--focus-outlineColor);
+  outline-offset: -2px;
+}
+
+.gh-prism-stack-tick {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-stack-tick > * {
+  display: grid;
+  grid-area: 1 / 1;
+  place-content: center;
+}
+
+.gh-prism-stack-row[data-reviewed] .gh-prism-stack-number {
+  color: var(--fgColor-accent);
+}
+
+.gh-prism-stack-tick > .gh-prism-guide-box {
+  opacity: 0;
+}
+
+/* The number turns into the box it stands for, for a pointer or the keyboard. */
+.gh-prism-stack-row:hover button > .gh-prism-guide-box,
+.gh-prism-stack-tick:focus-visible > .gh-prism-guide-box {
+  opacity: 1;
+}
+
+.gh-prism-stack-row:hover button > .gh-prism-stack-number,
+.gh-prism-stack-tick:focus-visible > .gh-prism-stack-number {
+  opacity: 0;
+}
+
+.gh-prism-stack-open {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px 4px 2px;
+  color: var(--fgColor-default);
+  line-height: 20px;
+  text-align: start;
+}
+
+.gh-prism-stack-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-prism-stack-row[data-reviewed]:not([data-open]) .gh-prism-stack-title {
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-stack-row[data-open] {
+  & .gh-prism-stack-tick {
+    color: var(--fgColor-default);
+    font-weight: var(--base-text-weight-semibold, 600);
+  }
+
+  & .gh-prism-stack-title {
+    font-size: var(--text-body-size-medium, 14px);
+    font-weight: var(--base-text-weight-semibold, 600);
+    text-wrap: pretty;
+    white-space: normal;
+  }
+}
+
+.gh-prism-stack-size {
+  display: flex;
+  gap: 6px;
+  color: var(--fgColor-muted);
+  line-height: 18px;
+}
+
+/* At the far end of its run, where it stays while the run scrolls; over the list's own padding. */
+.gh-prism-stack-fold {
+  position: sticky;
+  inset-block: 0 -10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  background: var(--bgColor-default);
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-stack-fold:hover {
+  background-image: linear-gradient(var(--control-transparent-bgColor-hover) 0 100%);
+  color: var(--fgColor-default);
+}
+
+.gh-prism-stack-fold > svg {
+  width: 28px;
+  transition: rotate 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gh-prism-stack-fold[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-stack-fold > svg {
+    transition: none;
+  }
+}

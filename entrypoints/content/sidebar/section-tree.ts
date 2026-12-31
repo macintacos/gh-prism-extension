@@ -128,10 +128,12 @@ export class SectionTree {
     this.#tree.render({ fileTreeContainer: host });
 
     // Stands in for a row the viewport hasn't rendered, so scrollIntoView reaches every scroller.
+    // Its margins keep the row clear of whatever is pinned over the list's two ends, which says how
+    // much it covers in these properties on the nav.
     this.#probe = el(
       host.ownerDocument,
       "span",
-      "gh-prism-probe tw:absolute tw:left-0 tw:w-px tw:invisible tw:pointer-events-none",
+      "gh-prism-probe tw:absolute tw:left-0 tw:w-px tw:invisible tw:pointer-events-none tw:scroll-mt-[var(--gh-prism-list-inset-top,0px)] tw:scroll-mb-[var(--gh-prism-list-inset-bottom,0px)]",
     );
     this.#probe.style.height = `${ROW_HEIGHT}px`;
     this.#onScreen = host.ownerDocument.createElement("style");

@@ -210,7 +210,7 @@ function keepingFocus(doc: Document, move: () => void): void {
 }
 
 /** What a list of the commits shows of one. */
-interface RowState {
+export interface RowState {
   readonly open: boolean;
   /** Whether it is open and its diffs are on their way. */
   readonly coming: boolean;
@@ -218,7 +218,7 @@ interface RowState {
   readonly size: CommitSize | undefined;
 }
 
-const rowStateOf = (
+export const rowStateOf = (
   { sha }: PrCommit,
   { open, reviewed, sizes, diffs }: ChaptersState,
 ): RowState => ({

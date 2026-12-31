@@ -367,10 +367,12 @@ export default defineContentScript({
               on: guiding,
               leaving,
               intent,
+              commitsIn,
             } = guided?.show(page, signal, remount) ?? {
               on: false,
               leaving: false,
               intent: unguided(),
+              commitsIn: undefined,
             };
             const pageStructuralFor = () => (guiding ? undefined : structuralFor());
             const owner = route.diff.kind === "pr" ? ownerOf(location.search) : undefined;
@@ -394,14 +396,14 @@ export default defineContentScript({
             });
             mountWhileOn(settings.fileSidebar, signal, (sidebarSignal) => {
               showReportLink(page, sidebarSignal, reportOptions);
-              showSidebar(
-                sidebarSignal,
+              showSidebar(sidebarSignal, {
+                commitsIn,
                 // Not calling whatsNewForPage leaves its first showing for a later mount: after
                 // the lift, or once the sidebar is on.
-                onboarding.whileVeiled.aborted
+                ...(onboarding.whileVeiled.aborted
                   ? { whatsNew: whatsNewForPage?.() }
-                  : { onboarding: { choice: onboarding, save: saveOnboarded } },
-              );
+                  : { onboarding: { choice: onboarding, save: saveOnboarded } }),
+              });
               mountWhileOn(settings.codeOwners, sidebarSignal, (ownersSignal) => {
                 const ownership = ownershipFor();
                 const { codeOwners, prReviewers } = ownership;

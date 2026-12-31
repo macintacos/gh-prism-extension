@@ -5,9 +5,9 @@
  * diffs are ever on the page.
  *
  * This module decides whether the guide shows on a visit, and what the page lands while it does.
- * `tour.ts` follows the reader through the commits on a page, `chapters.ts` draws them, `trip.ts`
- * moves between them through GitHub's router, and `review.ts` keeps what is reviewed above any
- * one page.
+ * `tour.ts` follows the reader through the commits on a page, `chapters.ts` draws them around the
+ * diffs and `stack.ts` around the sidebar's files, `trip.ts` moves between them through GitHub's
+ * router, and `review.ts` keeps what is reviewed above any one page.
  */
 
 import { type FilesRoute, filtersByOwner, readFilesRoute } from "@/utils/github/files-route";
@@ -25,7 +25,7 @@ import {
   showGuideToolbar,
   type ToolbarPart,
 } from "./toolbar";
-import { showTour } from "./tour";
+import { showTour, type Tour } from "./tour";
 import { goesOn, isAt, type Trip, type Trips, trips } from "./trip";
 
 /** Whether the guide is on. One per tab, so it stays as the reader left it from page to page. */
@@ -75,6 +75,8 @@ export interface ShownGuide {
   readonly leaving: boolean;
   /** What the page lands; pending for as long as it is `leaving`. */
   readonly intent: PendingIntent;
+  /** Lists the commits in the page's sidebar, while the guide is `on`. */
+  readonly commitsIn?: Tour["commitsIn"];
 }
 
 const NEVER: PendingIntent = () => new Promise(() => {});
@@ -251,7 +253,7 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
         return { on, leaving: false, intent: options.unguided() };
       }
 
-      showTour(win, page, signal, {
+      const { commitsIn } = showTour(win, page, signal, {
         commit,
         pr,
         travel,
@@ -270,12 +272,12 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
           restart();
         },
       });
-      if (travel.current) return { on, leaving: true, intent: NEVER };
-      if (!intents.commit) return { on, leaving: false, intent: intents.changes() };
+      if (travel.current) return { on, leaving: true, intent: NEVER, commitsIn };
+      if (!intents.commit) return { on, leaving: false, intent: intents.changes(), commitsIn };
 
       const intent = intents.commit();
       afterLanding(intent, () => !visit.aborted && review.readSizes());
-      return { on, leaving: false, intent };
+      return { on, leaving: false, intent, commitsIn };
     },
   };
 }
