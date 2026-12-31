@@ -10,8 +10,9 @@ import {
   teamMembersReader,
 } from "@/utils/github/code-owners";
 import { allowConversationFrame } from "@/utils/github/conversation-frame";
-import { ownerFilterLink, ownerOf } from "@/utils/github/files-route";
+import { type FilesRoute, ownerFilterLink, ownerOf } from "@/utils/github/files-route";
 import { type NextCommit, readNextCommit } from "@/utils/github/next-commit";
+import { readPrCommits } from "@/utils/github/pr-commits";
 import { connectPrData, type PrDataClient } from "@/utils/github/pr-port";
 import {
   type CommitHead,
@@ -28,11 +29,13 @@ import {
   type PendingIntent,
   shareIntent,
 } from "@/utils/intent/read";
+import { once } from "@/utils/once";
 import {
   type CommitMessageView,
   classicNoticeDismissed,
   clickToComment,
   commitColumnWidth,
+  commitGuide as commitGuidePref,
   commitMessageHidden,
   commitMessageView,
   conversationOpen,
@@ -88,11 +91,15 @@ import { showDiffViewControl } from "./diffs/view-control";
 import { visitViewed } from "./diffs/viewed";
 import { type WrapChoice, wrapLinesItem } from "./diffs/wrap-lines";
 import {
+  type FilesPage,
   findCommentAuthors,
   findFilesCommentAuthors,
   followRightPanel,
   isPublicRepo,
+  routerReady,
 } from "./files-page";
+import { commitGuide } from "./guide/guide";
+import { savedMarks } from "./guide/marks";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
 import { followSettings, mountWhileOn } from "./live-settings";
 import type { OnboardingChoice } from "./sidebar/onboarding";
@@ -112,25 +119,25 @@ const CACHED_DIFFS = 50;
 const CACHED_PRS = 25;
 
 /**
- * On every Files view on github.com, stands in for the diffstat unless the Lines changed by
- * section setting is off, on a pull request adds a button opening its Conversation in a panel
- * unless the Conversation panel setting is off, and, while the file sidebar setting is on, shows
- * the sidebar's sections, narrowed on a pull request to the `gh-prism-owner` owner's files when
- * set and the Code owners setting is on, orders the diffs to match, docks the sidebar on the saved
- * side with a switch, adds a link to report a miscategorized file, adds an "Only files owned by…"
- * section to GitHub's filter menu unless the Code owners setting is off, and, after an update,
- * opens the sidebar with that release's notes, and, for a new user, veils the sidebar's sections
- * with an introduction until they dismiss it. On a pull request's Files changed, adds a code owners
- * button to its toolbar unless the Code owners setting is off. On a pull request's header tabs,
- * stands in for the diffstat unless the Lines changed by section setting is off, and, unless the
- * Code owners setting is off, on Conversation lists a code owner's files from their Reviewers
- * sidebar shield, and on Conversation and Files changed from the shield beside their comments. On
- * a commit's page, shows its message rendered as Markdown, above the diffs or in a column beside
- * them, with a switch to its plain text and a toolbar toggle that hides it. On a pull request's
- * classic Files changed page, explains why gh-prism is off there, and, unless the Code owners
- * setting is off, shields its review comment authors. Everywhere, shows its controls' keycaps
- * unless the Keycap hints setting is off. While gh-prism is turned off in its settings, none of
- * this runs.
+ * On every Files view on github.com, stands in for the diffstat unless the Lines changed by section
+ * setting is off, on a pull request adds a button opening its Conversation in a panel unless the
+ * Conversation panel setting is off, and, while the file sidebar setting is on, shows the sidebar's
+ * sections, narrowed on a pull request to the `gh-prism-owner` owner's files when set and the Code
+ * owners setting is on, orders the diffs to match, docks the sidebar on the saved side with a
+ * switch, adds a link to report a miscategorized file, adds an "Only files owned by…" section to
+ * GitHub's filter menu unless the Code owners setting is off, and, after an update, opens the
+ * sidebar with that release's notes, and, for a new user, veils the sidebar's sections with an
+ * introduction until they dismiss it. On a pull request's Files changed, adds a button that shows
+ * its changes one commit at a time, and a code owners button unless the Code owners setting is off.
+ * On a pull request's header tabs, stands in for the diffstat unless the Lines changed by section
+ * setting is off, and, unless the Code owners setting is off, on Conversation lists a code owner's
+ * files from their Reviewers sidebar shield, and on Conversation and Files changed from the shield
+ * beside their comments. On a commit's page, shows its message rendered as Markdown, above the
+ * diffs or in a column beside them, with a switch to its plain text and a toolbar toggle that hides
+ * it. On a pull request's classic Files changed page, explains why gh-prism is off there, and,
+ * unless the Code owners setting is off, shields its review comment authors. Everywhere, shows its
+ * controls' keycaps unless the Keycap hints setting is off. While gh-prism is turned off in its
+ * settings, none of this runs.
  */
 export default defineContentScript({
   // Every GitHub page: soft navigation reaches a pull request without re-injecting the script.
@@ -166,6 +173,7 @@ export default defineContentScript({
       savedWrap,
       savedClickComment,
       savedMarkOnCollapse,
+      savedCommitGuide,
       whatsNewForPage,
       introChoice,
       onboarding,
@@ -185,6 +193,7 @@ export default defineContentScript({
       readSavedWrap(),
       readSavedClickToComment(),
       readSavedMarkViewedOnCollapse(),
+      readSavedCommitGuide(),
       release && followWhatsNew(release, ctx),
       followIntro(ctx),
       followOnboarding(ctx),
@@ -219,6 +228,25 @@ export default defineContentScript({
       { pinned: savedPinned, open: savedOpen, width: savedConversationWidth },
       fitsPinned(window),
     );
+    // One for the tab: GitHub loads each commit's diffs as a page of its own, and the review
+    // carries across them.
+    const guide = commitGuide(window, {
+      choice: { on: savedCommitGuide === true },
+      save: saveCommitGuide,
+      sources: {
+        commits: (pr) => readPrCommits(pr, fetch, ctx.signal),
+        async sizes(pr) {
+          const client = sources.connect(pr);
+          const read = await client.commitSizes();
+          client.close();
+          return read.ok ? read.sizes : undefined;
+        },
+        marks: savedMarks(),
+      },
+      afterLanding: (intent, task) => afterLanding(intent)(task),
+      routerReady,
+      signal: ctx.signal,
+    });
     const navigate = (href: string) => location.assign(href);
     let fullLoad = true;
     // Registered before watchFilesPages, so the flag clears before a navigation's visit runs.
@@ -230,12 +258,10 @@ export default defineContentScript({
       window,
       {
         onVisit: (route, visit) => {
-          const intent = shareIntent((onProgress) => intentFor(route, visit, sources, onProgress));
-          // A commit filter's breakout isn't the one the pull request's header tabs show.
-          const visitDiffstat = {
-            ...diffstat,
-            pr: route.diff.kind === "pr" && !route.commitFiltered ? prKeyOf(route.diff) : undefined,
-          };
+          const read = (asked: FilesRoute) =>
+            shareIntent((onProgress) => intentFor(asked, visit, sources, onProgress));
+          const unguided = once(() => read(route));
+          const guided = guide.visit(route, visit, { read, unguided });
           const teamMembers = teamMembersReader(fetch, visit);
           const teamAvatar = teamAvatarReader(fetch, visit);
           const teamRoster = teamRosterReader(fetch, visit);
@@ -295,7 +321,7 @@ export default defineContentScript({
           };
           const steps =
             route.diff.kind === "commit"
-              ? stepLinksFor(route.diff, seenChildren, { after: afterLanding(intent), visit })
+              ? stepLinksFor(route.diff, seenChildren, { after: afterLanding(unguided()), visit })
               : undefined;
           // ponytail: the panel lives per visit, so a same-PR route change that starts a new
           // visit (e.g. into one commit's diff) reloads the frame; key the panel by PR if that
@@ -335,12 +361,24 @@ export default defineContentScript({
             }
             return mode;
           };
-          return (page, signal) => {
+          return remountable((page, signal, remount) => {
+            // Before anything else in the toolbar, whose controls each take its start.
+            const {
+              on: guiding,
+              leaving,
+              intent,
+            } = guided?.show(page, signal, remount) ?? {
+              on: false,
+              leaving: false,
+              intent: unguided(),
+            };
+            const pageStructuralFor = () => (guiding ? undefined : structuralFor());
             const owner = route.diff.kind === "pr" ? ownerOf(location.search) : undefined;
             const { startStructural, showSidebar, showOwners } = showVisit(page, signal, {
               intent,
-              diffstat: visitDiffstat,
-              viewed,
+              diffstat: { ...diffstat, ...diffstatPrOf(route, guiding) },
+              // The visit's belongs to the page its URL names, not to the one still showing.
+              viewed: leaving ? visitViewed(undefined) : viewed,
               // Only while the sidebar and code owners both show does the first landing wait for
               // the owner filter. The same object reaches `showOwners`, so that call keeps the
               // hold.
@@ -352,7 +390,7 @@ export default defineContentScript({
               owner,
               filter,
               landHash,
-              structural: structuralFor(),
+              structural: pageStructuralFor(),
             });
             mountWhileOn(settings.fileSidebar, signal, (sidebarSignal) => {
               showReportLink(page, sidebarSignal, reportOptions);
@@ -374,11 +412,11 @@ export default defineContentScript({
             });
             showDiffViewControl(page, signal, {
               choice: pageStructural(structural, () => {
-                const mode = structuralFor();
+                const mode = pageStructuralFor();
                 if (mode) startStructural(mode);
               }),
               commit: route.diff.kind === "commit",
-              offersStructural: !route.commitFiltered,
+              offersStructural: !route.commitFiltered && !guiding,
               search: () => location.search,
               guard: diffViewGuard,
               intro: { choice: introChoice, save: saveIntroDismissed },
@@ -439,7 +477,7 @@ export default defineContentScript({
                   filter,
                 });
               });
-          };
+          });
         },
         onMissing: () =>
           console.warn("gh-prism: Files changed tree not found; leaving GitHub's tree as is"),
@@ -518,6 +556,32 @@ const afterLanding =
     const bound = new Promise((resolve) => setTimeout(resolve, INTENT_WAIT_MS));
     void Promise.race([Promise.resolve(intent(() => {})), bound]).then(schedule, schedule);
   };
+
+type MountPage = (page: FilesPage, signal: AbortSignal) => void;
+
+/** `mount`, handed a `remount` that takes down what it mounted on a page and mounts it there again. */
+const remountable =
+  (mount: (page: FilesPage, signal: AbortSignal, remount: () => void) => void): MountPage =>
+  (page, signal) => {
+    let mounted = new AbortController();
+    const remount = () => {
+      mounted.abort();
+      mounted = new AbortController();
+      if (!signal.aborted) mount(page, AbortSignal.any([signal, mounted.signal]), remount);
+    };
+    remount();
+  };
+
+/** Which pull request the diffstat on a page of `route` counts, whole or, in the guide, in part. */
+function diffstatPrOf(
+  { diff, commitFiltered }: FilesRoute,
+  guiding: boolean,
+): Pick<DiffstatOptions, "pr" | "partOf"> {
+  if (diff.kind !== "pr") return {};
+  // A commit filter's breakout isn't the one the pull request's header tabs show.
+  if (!commitFiltered) return { pr: prKeyOf(diff) };
+  return guiding ? { partOf: prKeyOf(diff) } : {};
+}
 
 /**
  * The child of each commit, by `owner/repo@sha` in lowercase, under which this tab last showed it
@@ -730,6 +794,20 @@ const saveStructural = (on: boolean) =>
     .setValue(on)
     .catch((error: unknown) =>
       console.error("gh-prism: saving whether Structural mode is on failed", error),
+    );
+
+/** Whether Commit guide was left on, unchecked, or off when storage won't read. */
+const readSavedCommitGuide = (): Promise<unknown> =>
+  commitGuidePref.getValue().catch((error: unknown) => {
+    console.error("gh-prism: reading whether Commit guide is on failed", error);
+    return commitGuidePref.fallback;
+  });
+
+const saveCommitGuide = (on: boolean) =>
+  commitGuidePref
+    .setValue(on)
+    .catch((error: unknown) =>
+      console.error("gh-prism: saving whether Commit guide is on failed", error),
     );
 
 /** Whether diffs were left wrapping long lines, unchecked, or wrapping when storage won't read. */

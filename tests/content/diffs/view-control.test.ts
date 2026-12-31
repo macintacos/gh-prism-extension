@@ -777,7 +777,9 @@ describe("showDiffViewControl", () => {
     await flush();
 
     expect(segment("structural")?.getAttribute("aria-disabled")).toBe("true");
-    expect(segment("structural")?.getAttribute("aria-description")).toMatch(/one commit/);
+    expect(segment("structural")?.getAttribute("aria-description")).toMatch(
+      /one commit.*Commit guide/,
+    );
     expect(pressed()).toEqual(["split"]);
     expect(log).toEqual([]);
   });

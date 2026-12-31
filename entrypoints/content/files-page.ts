@@ -246,6 +246,15 @@ export function findCommitMessage(page: FilesPage): CommitMessage | undefined {
   return { box, title, body: box.querySelector(":scope > .extended-commit-description-container") };
 }
 
+/**
+ * GitHub's box with the message, author, and neighbours of the one commit a pull request's page
+ * is narrowed to, a child of `page.diffs`; `undefined` while it's missing, as on any other page.
+ */
+export const findCommitFilterBox = (page: FilesPage): Element | undefined =>
+  [...page.diffs.children].find((child) =>
+    child.querySelector(':scope > * > [class*="CommitAttributionContainer__"]'),
+  );
+
 /** A commit's card row naming its parents and SHA, as `findCommitHeader` finds it. */
 export interface CommitHeader {
   /** GitHub's row, ending in its button copying the SHA. */
@@ -879,6 +888,30 @@ export function appendToDiffs(page: FilesPage, node: Element): void {
   const afterFiles = page.kind.afterDiffs && page.diffs.querySelector(page.kind.afterDiffs);
   if (afterFiles) afterFiles.before(node);
   else page.diffs.append(node);
+}
+
+const ROUTER_WAIT_MS = 5000;
+
+/**
+ * Whether GitHub's client router takes link clicks, waiting up to five seconds for it to. A tab
+ * opened in the background can take longer. Until it does, a click can reload the page, or go
+ * nowhere.
+ */
+export function routerReady(doc: Document): Promise<boolean> {
+  const app = doc.querySelector("react-app");
+  if (!app) return Promise.resolve(true);
+  const ready = () => app.classList.contains("loaded");
+  if (ready()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const settle = () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve(ready());
+    };
+    const observer = new MutationObserver(() => ready() && settle());
+    observer.observe(app, { attributeFilter: ["class"] });
+    const timer = setTimeout(settle, ROUTER_WAIT_MS);
+  });
 }
 
 /** Where a page's diffstat sits: its document and the selector for the header's counter slot. */

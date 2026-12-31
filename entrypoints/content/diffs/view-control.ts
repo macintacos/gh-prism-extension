@@ -110,7 +110,10 @@ export interface DiffViewOptions {
   readonly choice: StructuralChoice;
   /** Whether the page is a commit's, where three columns always mean Unified. */
   readonly commit: boolean;
-  /** Whether this page can show Structural mode; a commit-filtered pull request page can't. */
+  /**
+   * Whether this page can show Structural mode; a commit-filtered pull request page, or one showing
+   * Commit guide, can't.
+   */
   readonly offersStructural: boolean;
   /** The page's current `location.search`. */
   readonly search: () => string;
@@ -122,7 +125,8 @@ export interface DiffViewOptions {
 
 const STRUCTURAL_TIP =
   "Highlights what changed in the code and quiets formatting-only changes. Beta: it may have bugs.";
-const UNOFFERED_TIP = "Structural isn't available while viewing one commit of a pull request.";
+const UNOFFERED_TIP =
+  "Structural isn't available on one commit of a pull request, or in Commit guide.";
 
 const SEGMENT =
   "gh-prism-diff-view-segment tw:relative tw:inline-flex tw:items-center tw:gap-1 tw:h-full tw:px-2 tw:border tw:border-transparent tw:rounded-medium tw:bg-transparent tw:text-body-small tw:text-fg-default tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-focus-outline";

@@ -69,6 +69,10 @@ export function ownerOf(search: string): string | undefined {
 /** GitHub's own query parameter for "Only files owned by you", holding the viewer's login. */
 const OWNED_BY_PARAM = "owned-by[]";
 
+/** Whether `search` narrows Files changed to one owner's files, by gh-prism's filter or GitHub's. */
+export const filtersByOwner = (search: string): boolean =>
+  ownerOf(search) !== undefined || new URLSearchParams(search).has(OWNED_BY_PARAM);
+
 /**
  * `href` with the owner filter set to `owner`, a CODEOWNERS token, or cleared when `undefined`.
  * GitHub's own owner filter is dropped either way, so one owner applies at a time.

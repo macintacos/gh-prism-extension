@@ -9,6 +9,7 @@ export default defineConfig({
     css: {
       include: [
         /diffs\/order\.css/,
+        /guide\/chapters\.css/,
         /diffs\/wrap-lines\.css/,
         /conversation\/frame\.css/,
         /conversation\/reviewer-files\.css/,

@@ -100,6 +100,12 @@ export const structuralMode = storage.defineItem<boolean>("sync:structuralMode",
 });
 
 /**
+ * Whether the user last left Commit guide on, which shows a pull request's changes one commit at a
+ * time; Chrome sync carries it to their other computers when on.
+ */
+export const commitGuide = storage.defineItem<boolean>("sync:commitGuide", { fallback: false });
+
+/**
  * The commits the user marked reviewed in Commit guide, by pull request, the last reviewed first;
  * kept on this computer only, since they outgrow what Chrome sync holds.
  */

@@ -1,0 +1,22 @@
+@source "./review-box.ts";
+
+.gh-prism-guide-box {
+  box-sizing: border-box;
+  border: 1px solid var(--control-borderColor-emphasis, var(--fgColor-muted));
+  color: transparent;
+  transition:
+    background 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+[aria-pressed="true"] > .gh-prism-guide-box {
+  border-color: var(--bgColor-accent-emphasis);
+  background: var(--bgColor-accent-emphasis);
+  color: var(--fgColor-onEmphasis);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-guide-box {
+    transition: none;
+  }
+}

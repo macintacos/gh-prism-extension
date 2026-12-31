@@ -6064,3 +6064,70 @@ test("a code owner's shield the pointer rests on before gh-prism starts opens th
 
   await expect(page.locator(".gh-prism-reviewer-files")).toContainText("api/generated/client.ts");
 });
+
+const guideCommit = (digit: string, shortMessage: string, bodyMessageHtml: string) => ({
+  oid: digit.repeat(40),
+  shortMessage,
+  bodyMessageHtml,
+  authoredDate: "2026-11-14T22:04:17Z",
+  authors: [{ login: "octocat", path: "/octocat" }],
+});
+const FIRST_COMMIT = guideCommit("a", "feat(engine): add a reset", "So a run can start over.");
+const LAST_COMMIT = guideCommit("b", "cover the reset", "");
+
+/** Serves the pull request, and each of its two commits' own pages, to the guide. */
+const serveGuide = async (context: BrowserContext) => {
+  const body = withPrToolbar(PR_BODY);
+  for (const url of [PR_URL, ...[FIRST_COMMIT, LAST_COMMIT].map(({ oid }) => `${PR_URL}/${oid}`)])
+    await serve(context, url, body);
+  await context.route("https://github.com/o/r/pull/1/commits", (route) =>
+    route.fulfill({
+      json: {
+        payload: {
+          pullRequestsCommitsRoute: { commitGroups: [{ commits: [FIRST_COMMIT, LAST_COMMIT] }] },
+        },
+      },
+    }),
+  );
+};
+
+test("the commit guide takes a reviewer through the commits", async ({ context, page }) => {
+  await serveGuide(context);
+  await page.goto(PR_URL);
+  const reviewed = (n: number) =>
+    page.locator(".gh-prism-guide-row").getByRole("button", { name: `Reviewed, commit ${n}` });
+
+  await page.getByRole("button", { name: /^Commit guide/ }).click();
+
+  await expect(page).toHaveURL(`${PR_URL}/${FIRST_COMMIT.oid}`);
+  await expect(page.getByRole("heading", { name: "Add a reset" })).toBeVisible();
+  await expect(page.locator(".gh-prism-guide-body")).toContainText("So a run can start over.");
+
+  await reviewed(1).click();
+
+  await expect(page).toHaveURL(`${PR_URL}/${LAST_COMMIT.oid}`);
+  await expect(page.locator(".gh-prism-guide-body")).toHaveCount(1);
+  await expect(reviewed(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".gh-prism-guide-progress")).toHaveText("1 of 2 reviewed");
+
+  // A new visit opens at the first commit left to review, with the guide still on.
+  await page.goto(PR_URL);
+  await expect(page).toHaveURL(`${PR_URL}/${LAST_COMMIT.oid}`);
+});
+
+test("a pull request reads as it always has until the commit guide is turned on", async ({
+  context,
+  page,
+}) => {
+  await serveGuide(context);
+
+  await page.goto(PR_URL);
+
+  await expect(page.getByRole("button", { name: /^Commit guide/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(page.locator(".gh-prism-section").first()).toBeVisible();
+  await expect(page.locator(".gh-prism-guide-row")).toHaveCount(0);
+  await expect(page).toHaveURL(PR_URL);
+});
