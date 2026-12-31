@@ -406,6 +406,12 @@ To check behavior live, build the extension and drive Playwright's bundled Chrom
   page's embedded data (`pageHeadSha` in
   [`utils/github/pr-port.ts`](../../utils/github/pr-port.ts)), which a full load of Files
   changed or a soft navigation from Conversation provides.
+- **Close the welcome tab Refined GitHub opens on a fresh profile before judging a page
+  beside it.** The tab puts yours in the background, where the browser slows timers and
+  GitHub's React app can take more than 9 seconds to load. Left open, it is a way to check
+  a pull request opened in a background tab.
+- **Time several loads before blaming a change for a slow one.** Alternate runs with and
+  without the change, because one run on a busy machine can double every timing.
 - **In Firefox, drive a stock headless Firefox over WebDriver BiDi.** The e2e fixture
   loads the build into Playwright's Firefox through playwright-webextext; for a live
   check, use a stock Firefox: Playwright's Firefox can't route or observe the background
@@ -413,12 +419,14 @@ To check behavior live, build the extension and drive Playwright's bundled Chrom
   Start Firefox with `--remote-debugging-port` on a fresh temporary profile, never your
   own or the dev profile, and drive it from a Node script on the global `WebSocket`:
   `session.new`, then `webExtension.install` with a copy of `.output/firefox-mv3`, since a
-  rebuild mid-check changes what Firefox reads. Set the GitHub cookies from the saved
-  `storageState` with `storage.setCookie`, then use `browsingContext.navigate`,
-  `script.evaluate`, `input.performActions`, and the `log.entryAdded` and `network.*`
-  events for evidence. By hand, load the build as a temporary add-on from
-  `about:debugging#/runtime/this-firefox`, and read session rules with
-  `await browser.declarativeNetRequest.getSessionRules()` in gh-prism's Inspect console.
+  rebuild mid-check changes what Firefox reads. Open a tab with `browsingContext.create`,
+  because the tab Firefox starts with is a privileged page that scripts can't run in. Set
+  the GitHub cookies from the saved `storageState` with `storage.setCookie`, then use
+  `browsingContext.navigate`, `script.evaluate`, `input.performActions`, and the
+  `log.entryAdded` and `network.*` events for evidence. By hand, load the build as a
+  temporary add-on from `about:debugging#/runtime/this-firefox`, and read session rules
+  with `await browser.declarativeNetRequest.getSessionRules()` in gh-prism's Inspect
+  console.
 - **Select a range of diff lines with a real Shift key, not a click modifier.** Under
   Playwright, a pointer drag across number cells, or a click and then a click with Shift
   held as real key state (`keyboard.down("Shift")`), selects a range; a click's

@@ -172,6 +172,34 @@ diffs, and Older and Newer links step through its history.
 
 </details>
 
+### Commit guide (Beta)
+
+Press **Commit guide** in the Files changed toolbar to read a pull request one commit at a
+time, oldest first. Press it again to go back to every change at once. Each commit opens
+with its own message, followed by GitHub's diffs for that commit alone, so you can comment
+as usual. The guide is off until you turn it on, and gh-prism remembers the choice.
+
+- Tick **Reviewed** on a commit, or press <kbd>Shift</kbd>+<kbd>R</kbd>, to close it and
+  open the next one you haven't reviewed. GitHub offers no Viewed box on files while a
+  commit is open, so you mark the whole commit instead. <kbd>Shift</kbd>+<kbd>J</kbd> and
+  <kbd>Shift</kbd>+<kbd>K</kbd> open the next and previous commit. The keys do nothing
+  while you're typing.
+- gh-prism keeps your marks in this browser, and GitHub doesn't see them. A rebased commit
+  counts as new, so it comes back unreviewed.
+- The sidebar lists the commits around the open commit's files. Structural diffs are
+  unavailable while the guide shows the commits, and it shows only a pull request's first
+  250, because GitHub lists no more.
+
+<details>
+<summary>Screenshot: a pull request's first commit open in Commit guide, with the other commits listed in the sidebar</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/commit-guide-dark.png">
+  <img src="docs/images/commit-guide-light.png" width="1408" alt="A pull request's Files changed with Commit guide pressed in the toolbar and 0 of 10 reviewed beside it. The first commit is open: its title, Group gh-prism's diff settings items, sits beside a Feature label, its size, and a Reviewed button with a Shift+R keycap, above its message and its first file's diff. The sidebar shows that commit above its Implementation and Tests files, with commits 2 to 4 and “6 more” pinned at the bottom.">
+</picture>
+
+</details>
+
 ### Structural diffs (Beta)
 
 A control beside GitHub's diff settings gear, on a pull request's Files changed tab and on
@@ -317,8 +345,9 @@ It asks your browser for access to only these hosts:
 
 - `https://github.com/*`: it runs on every GitHub page, so it catches GitHub's in-page
   navigation, and acts only on pull request and commit pages. It reads a pull request's or
-  commit's diff and file contents, and a pull request's code owners and reviewers. It
-  reads each owning team's members, to tell who owns files through a team. On a commit
+  commit's diff and file contents, and a pull request's code owners and reviewers. While
+  Commit guide is on, it reads the pull request's commits and how much each one changes.
+  It reads each owning team's members, to tell who owns files through a team. On a commit
   page, it asks GitHub's commit search which commit comes next. When search finds none, it
   reads the branches that hold the commit and the first branch's commits. After you flip
   the settings view's first switch, it finds your open GitHub tabs, and it reloads them if
@@ -342,6 +371,7 @@ syncs these to your other computers:
 - Whether the Conversation panel is on, whether it's pinned, and whether it's open.
 - Whether you hid the commit message.
 - Whether Structural mode is on.
+- Whether Commit guide is on, and whether you've seen its introduction.
 - Whether diffs wrap long lines.
 - Whether you've revealed the sidebar past its first-run introduction.
 - Whether clicking a line opens a comment box.
@@ -362,6 +392,8 @@ It keeps these on this computer only:
   shipped.
 - Which version's release notes, shown in the sidebar after an update, you dismissed or
   first saw, and when.
+- Which commits you marked Reviewed in Commit guide, for the last 100 pull requests you
+  marked any on.
 - Which section it put each file in, for the diffs and pull requests it read most
   recently.
 

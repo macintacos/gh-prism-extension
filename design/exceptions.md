@@ -22,6 +22,11 @@ the departure as intended.
 - **Faces: GitHub's font stacks, not Berkeley Mono for code.** Reviewers don't have
   Berkeley Mono installed. A file name in the sidebar should also match its diff header,
   which GitHub sets in its own monospace stack.
+- **Line length: wider than 80 characters in the commit guide's message, not 45–75.** The
+  default holds prose to 45–75 characters a line, 80 at most. The maintainer asked for a
+  wide message. It shares a wide column with the diffs it explains, and most bodies are a
+  few lines long. At 80 characters, a hard-wrapped body still looks hard-wrapped after it
+  reflows. `decisions.md` has the pick.
 - **Radius: one medium radius for sections and their controls, not a 12px, 6px, and 3px
   hierarchy.** A 12px section looked too round beside GitHub's file cards, which use the
   same medium radius.
@@ -30,14 +35,18 @@ the departure as intended.
 - **Motion: a truncated name's reveal loops, not a brief motion.** The default keeps
   motion brief and never animates a repeated action. The scroll runs only while the
   reviewer holds a row on hover or focus, which they do to read it.
+- **Motion: the commit guide's "New" badge moves by itself.** The default moves only to
+  confirm an action or show a state change. The badge's glow breathes five times, because
+  the maintainer asked for a glowing call to action on a first run. It does so on a tab's
+  first page only, and holds still under reduced motion.
 - **Key hints: in the tooltip, not on the control.** The default puts a keycap on every
   control. GitHub shows its own shortcuts in tooltips, and keycaps at rest would make the
-  sidebar louder than the page around it. Five controls are exceptions to this rule,
+  sidebar louder than the page around it. Seven controls are exceptions to this rule,
   because the maintainer asked for keys a reader can see without hovering: a commit's
-  Older and Newer, the Conversation button (⇧\), the commit message toggle (⇧\), and
-  GitHub's file-tree toggle (\). Each shows its key as a keycap at rest unless the
-  reviewer turns keycap hints off in the settings view. Every other control keeps its key
-  in its tooltip.
+  Older and Newer, the Conversation button (⇧\), the commit message toggle (⇧\), GitHub's
+  file-tree toggle (\), and the commit guide's Reviewed and the button after its diffs (⇧R
+  both). Each shows its key as a keycap at rest unless the reviewer turns keycap hints off
+  in the settings view. Every other control keeps its key in its tooltip.
 - **Keys: no `?` help and no `/` search.** The default binds both. On this page, GitHub
   binds `?` to its shortcut list and `/` to search, and gh-prism takes no key GitHub
   binds.
