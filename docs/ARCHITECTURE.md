@@ -246,15 +246,16 @@ While a pull request's narrow layout has its "Files" overlay open, `land` also o
 the overlay's copy of the tree and lists from it, telling each view through `shownIn`
 before it re-lists. One visit reads each intent once: `index.ts` wraps the read in
 `shareIntent`, so every page of the visit joins the same read. A pull request's visit can
-land two, the commit guide's and the one without it (§ The commit guide). A header tab's
-visit reads intent the same way, and `showHeaderTab` mounts only the diffstat on each of
-its pages. A visit to a pull request's whole diff names that pull request to the diffstat,
-and the browser tab's `DiffstatChoice` holds the breakout last landed for it. A later
-visit to the same pull request shows that breakout while its own read runs, so moving
-between Files changed and a header tab never flashes GitHub's total, and its own breakout
-replaces it once the read lands. A commit and a commit filter save none. On the commit
-guide's open commit, the header still shows the breakout held for the whole pull request,
-or GitHub's total when none is held, while the file headers show the commit's own.
+land two: the one without the commit guide, and the guide's, which can start before the
+visit does (§ The commit guide). A header tab's visit reads intent the same way, and
+`showHeaderTab` mounts only the diffstat on each of its pages. A visit to a pull request's
+whole diff names that pull request to the diffstat, and the browser tab's `DiffstatChoice`
+holds the breakout last landed for it. A later visit to the same pull request shows that
+breakout while its own read runs, so moving between Files changed and a header tab never
+flashes GitHub's total, and its own breakout replaces it once the read lands. A commit and
+a commit filter save none. On the commit guide's open commit, the header still shows the
+breakout held for the whole pull request, or GitHub's total when none is held, while the
+file headers show the commit's own.
 
 ## Settings and the feature lifecycle
 
@@ -787,6 +788,7 @@ page. The rest of `guide/` splits the work:
 | `chapters.ts` | draws the commits as rows around the diffs |
 | `stack.ts` | draws the commits around the sidebar's sections, pinned to the window's edges |
 | `trip.ts` | moves between commits |
+| `commit-reader.ts` | reads a commit's intent, from when a trip sets out for it |
 | `review.ts` | holds one pull request's commits, sizes, and reviewed marks for the tab |
 | `marks.ts` | saves the reviewed marks |
 | `toolbar.ts` | draws the button, the progress, and the notice for why the guide can't show |
@@ -834,6 +836,13 @@ a trip too. While it is off, it leaves those moves alone. `trip.ts` follows a li
 `<body>`, outside GitHub's React app, because a link inside the app reloads the page. When
 GitHub's router isn't ready within 5 seconds, as in a tab opened in the background, or the
 trip hasn't arrived after 12, it loads the page outright.
+
+A trip the guide sets out on to a commit starts reading that commit's intent at once,
+because GitHub can take a second or more to bring the page. The visit there takes the read
+over, and a trip that ends anywhere else stops it. When GitHub renders another page first,
+the trip sets out once more and its read carries on. A trip back to the commit the visit
+already reads starts no second read. The guide reads only where the reader is going, never
+the commit after that.
 
 **Remembering.** Browser sync carries the choice and whether the reader has seen the
 introduction. While the sidebar's onboarding shows, the introduction's badge waits as a
