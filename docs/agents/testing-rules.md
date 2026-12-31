@@ -175,6 +175,11 @@ tests stand in for are in [`github-rules.md`](github-rules.md).
   then slides away, whose `pointerout` cancels the popup's open.
   [`e2e/smoke.e2e.ts`](../../e2e/smoke.e2e.ts)'s "a code owner reviewer's shield in the
   Conversation panel opens their files and details" awaits the panel's animations first.
+- **Wait for a scroll cue's arrow to be visible before a test tabs to it.** It stays
+  hidden, and so is no Tab stop, until its card's first drawn frame, so an earlier Tab
+  goes past it. [`e2e/smoke.e2e.ts`](../../e2e/smoke.e2e.ts)'s "Enter on a code owner
+  card's Scroll down pages its list to the end, then hands focus to the list" awaits the
+  arrow first.
 - **Let the sections land and their reveal finish before a test hovers in the diffs.**
   Their load lays the diff list out anew, and scroll anchoring slides what sits under the
   pointer, whose `pointerout` cancels a popup's open.
