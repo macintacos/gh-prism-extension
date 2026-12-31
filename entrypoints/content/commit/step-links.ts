@@ -7,8 +7,9 @@
 import type { NextCommit } from "@/utils/github/next-commit";
 import type { CommitHead } from "@/utils/github/pr-ref";
 import { type FilesPage, findCommitHeader } from "../files-page";
-import { el, icon, isEditable } from "../ui/dom";
+import { CHEVRON_RIGHT_ICON, el, icon } from "../ui/dom";
 import { keycap } from "../ui/keycap";
+import { shiftKeyOf } from "../ui/toggle-keys";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
 import css from "./step-links.css?inline";
 
@@ -25,10 +26,6 @@ export interface StepLinksOptions {
 /** Octicons 19.15.0 (MIT, GitHub Inc.): chevron-left. */
 const CHEVRON_LEFT =
   "M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z";
-
-/** Octicons 19.15.0 (MIT, GitHub Inc.): chevron-right. */
-const CHEVRON_RIGHT =
-  "M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z";
 
 /**
  * Adds Older and Newer after the copy button in `page`'s commit header row, with Shift+J and
@@ -62,7 +59,7 @@ export function showStepLinks(
     "K",
     "Newer",
     keycap(doc, "K", { shift: true }),
-    icon(doc, CHEVRON_RIGHT, { class: "tw:text-fg-muted" }),
+    icon(doc, CHEVRON_RIGHT_ICON, { class: "tw:text-fg-muted" }),
   );
   // Primer's ButtonGroup, but not isolated: isolation traps the tooltips under the content below.
   const steps = el(
@@ -130,10 +127,11 @@ function followStepKeys(
   links: readonly HTMLAnchorElement[],
 ): void {
   const onKey = (event: KeyboardEvent) => {
-    if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
-    const shortcut = `Shift+${event.key}`;
+    const key = shiftKeyOf(event);
+    if (!key) return;
+    const shortcut = `Shift+${key}`;
     const link = links.find((step) => step.getAttribute("aria-keyshortcuts") === shortcut);
-    if (!link?.hasAttribute("href") || isEditable(event.target)) return;
+    if (!link?.hasAttribute("href")) return;
     event.preventDefault();
     link.click();
   };
