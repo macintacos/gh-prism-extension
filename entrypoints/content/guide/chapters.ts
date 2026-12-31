@@ -13,6 +13,7 @@ import type { PrRef } from "@/utils/github/pr-ref";
 import { renderCommitMessage } from "../commit/message";
 import { parseConventionalTitle, titleBadge } from "../commit/title-badge";
 import { type FilesPage, findCommitFilterBox, findFilesToolbar } from "../files-page";
+import { DEFAULT_SMALL_BUTTON, SMALL_BUTTON_FRAME } from "../ui/button";
 import { diffLoadingView } from "../ui/diff-loading";
 import { CHECK_ICON, el, icon } from "../ui/dom";
 import { keycap } from "../ui/keycap";
@@ -60,8 +61,7 @@ export interface Chapters {
 const CHEVRON =
   "M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z";
 
-const BUTTON =
-  "tw:inline-flex tw:shrink-0 tw:items-center tw:gap-1.5 tw:h-[var(--control-small-size,28px)] tw:px-2.5 tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:rounded-medium tw:bg-[var(--button-default-bgColor-rest)] tw:[box-shadow:var(--button-default-shadow-resting)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-small tw:font-medium tw:whitespace-nowrap tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2";
+const BUTTON = `${DEFAULT_SMALL_BUTTON} tw:shrink-0 tw:gap-1.5 tw:px-2.5 tw:rounded-medium tw:whitespace-nowrap`;
 
 /**
  * Draws the commits on `page` until `signal` aborts. Placeholders alone stand in for its diffs
@@ -291,7 +291,7 @@ function reviewedButton(doc: Document, number: number): HTMLButtonElement {
   const button = el(
     doc,
     "button",
-    "gh-prism-guide-reviewed gh-prism-tipped tw:inline-flex tw:shrink-0 tw:items-center tw:gap-1.5 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:rounded-medium tw:text-body-small tw:font-medium tw:whitespace-nowrap tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-guide-reviewed gh-prism-tipped ${SMALL_BUTTON_FRAME}`,
     reviewBox(doc),
     el(doc, "span", "gh-prism-guide-reviewed-word", "Reviewed"),
     keycap(doc, "R", { shift: true }),

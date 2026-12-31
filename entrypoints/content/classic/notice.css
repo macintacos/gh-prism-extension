@@ -2,6 +2,7 @@
 @import "../ui/tailwind.css" prefix(tw);
 @import "../ui/mark.css";
 @source "./notice.ts";
+@source "../ui/button.ts";
 
 .gh-prism-classic-notice-footer > .gh-prism-mark {
   margin-inline-end: auto;

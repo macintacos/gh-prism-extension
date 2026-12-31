@@ -14,9 +14,13 @@ targets are in [`github-rules.md`](github-rules.md).
 
 - **Style new UI with Tailwind CSS v4 utilities carrying the `tw:` prefix.** The prefix
   keeps gh-prism's classes from colliding with GitHub's.
-- **Write each class string whole and literal, beside the element's `gh-prism-*` name.**
-  Tailwind finds classes by scanning source text, so a class built from pieces never gets
-  generated.
+- **Write each class name whole and literal, and the classes only one element uses beside
+  its `gh-prism-*` name.** Tailwind finds classes by scanning source text, so a class name
+  built from pieces never gets generated.
+- **Draw a Primer Button that [`ui/button.ts`](../../entrypoints/content/ui/button.ts)
+  holds from its class string.** Add what only that button needs after the shared string,
+  and `@source` `ui/button.ts` in the sheet that styles it. Move a variant there once a
+  second module draws it.
 - **Take colors, radii, and type from the Primer tokens in `ui/tailwind.css`, and space on
   the 4px scale.** The tokens follow GitHub's theme, so no element needs a `dark:`
   variant.
@@ -57,8 +61,8 @@ targets are in [`github-rules.md`](github-rules.md).
   brings its own, in this order:
 
   1. Primer's theme, typography, and size files from `@primer/primitives`.
-  2. `ui/tailwind.css` with `prefix(tw)`, then `ui/mark.css`, and an `@source` of
-     `settings-view.ts`.
+  2. `ui/tailwind.css` with `prefix(tw)`, then `ui/mark.css`, and an `@source` each of
+     `settings-view.ts` and `ui/button.ts`.
   3. A base of its own for `body`: the canvas, text colour, and type.
 
   Primer's theme files scope every colour to `data-color-mode`, `data-light-theme`, and

@@ -14,6 +14,7 @@ import {
 } from "@/utils/github/code-owners";
 import type { OwnerFilterLink } from "@/utils/github/files-route";
 import type { TeamRosterOf } from "@/utils/github/team-roster";
+import { INVISIBLE_ICON_BUTTON, INVISIBLE_SMALL_BUTTON } from "./button";
 import { el, FILTER_ICON, icon, X_ICON } from "./dom";
 import { prismMark } from "./mark";
 import {
@@ -159,7 +160,7 @@ export function ownerFilterAction(
   const link = el(
     doc,
     "a",
-    "gh-prism-owner-filter tw:shrink-0 tw:inline-flex tw:items-center tw:gap-1 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:rounded-medium tw:text-[color:var(--button-invisible-fgColor-rest)] tw:text-body-small tw:font-medium tw:no-underline tw:hover:no-underline tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2 tw:[&>svg]:text-[color:var(--button-invisible-iconColor-rest)]",
+    `gh-prism-owner-filter ${INVISIBLE_SMALL_BUTTON} tw:shrink-0 tw:gap-1 tw:text-[color:var(--button-invisible-fgColor-rest)] tw:no-underline tw:hover:no-underline tw:[&>svg]:text-[color:var(--button-invisible-iconColor-rest)]`,
     icon(doc, FILTER_ICON, {}),
     shown ? "Show all files" : "Show only their files",
   );
@@ -197,11 +198,10 @@ function ownersDialog(
   );
   heading.id = TITLE_ID;
 
-  // Primer's medium invisible IconButton.
   const closeButton = el(
     doc,
     "button",
-    "tw:shrink-0 tw:inline-grid tw:place-content-center tw:size-[var(--control-medium-size,32px)] tw:p-0 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-iconColor-rest)] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-[color:var(--button-invisible-iconColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `${INVISIBLE_ICON_BUTTON} tw:inline-grid tw:size-[var(--control-medium-size,32px)]`,
     icon(doc, X_ICON, {}),
   );
   closeButton.type = "button";

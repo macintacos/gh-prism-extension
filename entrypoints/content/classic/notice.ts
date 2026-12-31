@@ -5,6 +5,12 @@
  */
 
 import { type ClassicPage, isSignedIn } from "../files-page";
+import {
+  DEFAULT_BUTTON,
+  INVISIBLE_ICON_BUTTON,
+  INVISIBLE_SMALL_BUTTON,
+  PRIMARY_BUTTON,
+} from "../ui/button";
 import { el, icon, X_ICON } from "../ui/dom";
 import { prismGlyph, prismMark } from "../ui/mark";
 import { SECTION_SPECTRUM } from "../ui/section-catalog";
@@ -28,19 +34,13 @@ const DOCS =
 
 const TITLE_ID = "gh-prism-classic-notice-title";
 
-// Primer's medium Button, default and primary.
-const BUTTON =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-const PRIMARY =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:no-underline tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:hover:no-underline tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-
 const prism = (doc: Document) => prismGlyph(doc, { class: "tw:shrink-0" });
 
 const strong = (doc: Document, text: string) => el(doc, "strong", "tw:font-semibold", text);
 
 /** A footer button that closes the dialog it sits in. */
 function closer(doc: Document, label: string): HTMLButtonElement {
-  const button = el(doc, "button", BUTTON, label);
+  const button = el(doc, "button", DEFAULT_BUTTON, label);
   button.type = "button";
   button.addEventListener("click", () => button.closest("dialog")?.close());
   return button;
@@ -48,7 +48,7 @@ function closer(doc: Document, label: string): HTMLButtonElement {
 
 /** The title, the body, and the footer's actions, signed out: sign in, then come back here. */
 function signedOutCopy(doc: Document): [string, Node[], Node[]] {
-  const signIn = el(doc, "a", PRIMARY, "Sign in");
+  const signIn = el(doc, "a", `${PRIMARY_BUTTON} tw:no-underline tw:hover:no-underline`, "Sign in");
   signIn.href = `/login?return_to=${encodeURIComponent(doc.location.href)}`;
   return [
     "Sign in to GitHub to use gh-prism",
@@ -109,11 +109,10 @@ function noticeDialog(doc: Document, signedIn: boolean): HTMLDialogElement {
   );
   heading.id = TITLE_ID;
 
-  // Primer's medium invisible IconButton.
   const close = el(
     doc,
     "button",
-    "tw:shrink-0 tw:inline-grid tw:place-content-center tw:size-[var(--control-medium-size,32px)] tw:p-0 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-iconColor-rest)] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-[color:var(--button-invisible-iconColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `${INVISIBLE_ICON_BUTTON} tw:inline-grid tw:size-[var(--control-medium-size,32px)]`,
     icon(doc, X_ICON, {}),
   );
   close.type = "button";
@@ -151,7 +150,7 @@ function openButton(doc: Document): HTMLButtonElement {
   const button = el(
     doc,
     "button",
-    "gh-prism-classic-notice-button tw:inline-flex tw:items-center tw:gap-1.5 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-fg-muted tw:text-body-small tw:font-medium tw:whitespace-nowrap tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-fg-default tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-classic-notice-button ${INVISIBLE_SMALL_BUTTON} tw:gap-1.5 tw:text-fg-muted tw:whitespace-nowrap tw:hover:text-fg-default`,
     prism(doc),
     "Why is gh-prism off?",
   );

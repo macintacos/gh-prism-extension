@@ -741,14 +741,9 @@ the same hues one at a time instead.
 ## Primary button
 
 A call to act, such as "Sign in" or "Start reviewing", is Primer's medium primary Button.
-Four modules copy its classes by hand, `entrypoints/content/classic/notice.ts`
-(`PRIMARY`), `entrypoints/content/sidebar/onboarding.ts`,
-`entrypoints/content/guide/intro.ts` (`PRIMARY`), and `entrypoints/popup/settings-view.ts`
-(`PRIMARY`, with the default Button's `BUTTON`); a change to one is a change to all four.
-`notice.ts`'s copy is the `<a>` form, which already shows a pointer cursor and inherits
-the page font. The settings view's copy is the `<button>` form: the popup's stylesheet
-does not reset the browser's button styles, so it adds `cursor-pointer` and
-`[font-family:inherit]`.
+`PRIMARY_BUTTON` in `ui/button.ts` holds its classes, for a `<button>` or a link, beside
+those of the other Buttons more than one module draws. A variant only one module draws
+stays in that module until a second needs it.
 
 ## Menu items
 

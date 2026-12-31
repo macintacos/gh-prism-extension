@@ -11,6 +11,7 @@
 @import "../ui/keycap.css";
 @import "../ui/column-width.css";
 @source "./side.ts";
+@source "../ui/button.ts";
 @source "../ui/keycap.ts";
 
 /* GitHub's tree toggle drawn as Primer's small default Button, with room at its end for the key.

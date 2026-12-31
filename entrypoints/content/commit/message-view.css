@@ -10,6 +10,7 @@
 @import "../ui/keycap.css";
 @import "./title-badge.css";
 @source "./message-view.ts";
+@source "../ui/button.ts";
 @source "../ui/key-button.ts";
 @source "../ui/keycap.ts";
 

@@ -3,6 +3,7 @@
 @import "../ui/mark.css";
 @import "./review-box.css";
 @source "./intro.ts";
+@source "../ui/button.ts";
 
 .gh-prism-guide-about {
   position: relative;

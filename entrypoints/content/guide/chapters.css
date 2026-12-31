@@ -11,6 +11,7 @@
 @import "../commit/title-badge.css";
 @import "./review-box.css";
 @source "./chapters.ts";
+@source "../ui/button.ts";
 @source "./commit-text.ts";
 @source "../ui/keycap.ts";
 @source "../ui/line-counts.ts";
