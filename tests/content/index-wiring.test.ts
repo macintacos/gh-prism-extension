@@ -35,6 +35,7 @@ import { type LandedIntent, storedFileIntents, storedIntents } from "../../utils
 import { intentFor } from "../../utils/intent/read";
 import {
   type CommitMessageView,
+  commitGuideIntroSeen,
   type DiffstatView,
   onboarded,
   whatsNewSeen,
@@ -47,6 +48,7 @@ import {
   loadClassicCommentsFixture,
   loadClassicFixture,
   loadCommentsFixture,
+  loadCommitFilterFixture,
   loadCommitFixture,
   loadFixture,
   loadHeaderFixture,
@@ -149,6 +151,7 @@ const fakeClient = (): PrDataClient => ({
   fileContent: () => new Promise(() => {}),
   filePrefix: () => new Promise(() => {}),
   structural: () => new Promise(() => {}),
+  commitSizes: () => new Promise(() => {}),
   close: vi.fn(),
 });
 
@@ -701,6 +704,161 @@ describe("content script", () => {
 
       expect(showVisit).toHaveBeenCalledTimes(2);
       expect(structuralOf(-1)).toBeUndefined();
+    });
+  });
+
+  describe("Commit guide", () => {
+    const [FIRST, SECOND] = ["a".repeat(40), "b".repeat(40)] as [string, string];
+    const listed = JSON.stringify({
+      payload: {
+        pullRequestsCommitsRoute: {
+          commitGroups: [
+            { commits: [FIRST, SECOND].map((oid) => ({ oid, shortMessage: `step ${oid[0]}` })) },
+          ],
+          truncated: false,
+        },
+      },
+    });
+    const button = () => document.querySelector<HTMLButtonElement>(".gh-prism-guide-button");
+    const visited = () => vi.mocked(showVisit).mock.lastCall?.[2];
+    const openOn = (path: string, load: () => void) => {
+      history.replaceState(null, "", path);
+      load();
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.stubGlobal(
+        "fetch",
+        routedFetch({
+          "https://github.com/o/r/pull/1/commits": () => Promise.resolve(new Response(listed)),
+        }),
+      );
+    });
+
+    it("is off until asked for, reading no commits", async () => {
+      await run();
+
+      expect(button()?.getAttribute("aria-pressed")).toBe("false");
+      expect(document.querySelector(".gh-prism-guide-row")).toBeNull();
+      expect(vi.mocked(fetch).mock.calls.join()).not.toContain("/commits");
+    });
+
+    it.each([true, false])("turns on and off at a press, remembered (left on: %s)", async (on) => {
+      if (on) await fakeBrowser.storage.sync.set({ commitGuide: true });
+      openOn(`${PR}/${FIRST}`, loadCommitFilterFixture);
+      await run();
+      expect(button()?.getAttribute("aria-pressed")).toBe(String(on));
+
+      button()?.click();
+
+      await vi.waitFor(async () =>
+        expect(await fakeBrowser.storage.sync.get("commitGuide")).toEqual({ commitGuide: !on }),
+      );
+    });
+
+    it("introduces itself until opened, remembered in the user's other browsers", async () => {
+      const intro = () => document.querySelector<HTMLButtonElement>(".gh-prism-guide-about");
+      await run();
+      expect(intro()?.textContent).toBe("New");
+
+      intro()?.click();
+
+      await vi.waitFor(async () =>
+        expect(await fakeBrowser.storage.sync.get("commitGuideIntroSeen")).toEqual({
+          commitGuideIntroSeen: true,
+        }),
+      );
+    });
+
+    it.each([
+      {
+        stored: "opened before",
+        arrange: () => fakeBrowser.storage.sync.set({ commitGuideIntroSeen: true }),
+      },
+      {
+        stored: "unreadable",
+        arrange: () => {
+          vi.spyOn(console, "error").mockImplementation(() => {});
+          vi.spyOn(commitGuideIntroSeen, "getValue").mockRejectedValueOnce(new Error("no storage"));
+        },
+      },
+    ])("offers its introduction quietly when that is $stored", async ({ arrange }) => {
+      await arrange();
+
+      await run();
+
+      expect(document.querySelector(".gh-prism-guide-about")?.textContent).toBe("");
+    });
+
+    it("holds its badge back while a new reader is still meeting the sidebar", async () => {
+      await fakeBrowser.storage.sync.remove("onboarded");
+
+      await run();
+
+      expect(document.querySelector(".gh-prism-guide-about")?.textContent).toBe("");
+    });
+
+    it("stays off when what was saved won't read as on", async () => {
+      await fakeBrowser.storage.sync.set({ commitGuide: "yes" });
+
+      await run();
+
+      expect(button()?.getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("lands a commit's own diff, counted as part of its pull request, without Structural", async () => {
+      await fakeBrowser.storage.sync.set({ commitGuide: true, structuralMode: true });
+      openOn(`${PR}/${FIRST}`, loadCommitFilterFixture);
+
+      await run();
+
+      expect(vi.mocked(intentFor).mock.calls.map(([route]) => route)).toEqual([
+        {
+          diff: { kind: "commit", owner: "o", repo: "r", headSha: FIRST },
+          commitFiltered: false,
+        },
+      ]);
+      expect(visited()?.diffstat).toMatchObject({ partOf: "o/r#1" });
+      expect(visited()?.diffstat.pr).toBeUndefined();
+      expect(visited()?.structural).toBeUndefined();
+    });
+
+    it("lists the commits in the sidebar", async () => {
+      await fakeBrowser.storage.sync.set({ commitGuide: true });
+      openOn(`${PR}/${FIRST}`, loadCommitFilterFixture);
+      const showSidebar = vi.fn();
+      vi.mocked(showVisit).mockReturnValueOnce({
+        startStructural: () => {},
+        showSidebar,
+        showOwners: () => {},
+      });
+      await run();
+
+      const nav = document.createElement("nav");
+      showSidebar.mock.lastCall?.[1].commitsIn(nav, new AbortController().signal);
+
+      await vi.waitFor(() =>
+        expect(nav.querySelector('[aria-current="step"]')?.textContent).toBe("Step a"),
+      );
+    });
+
+    it("keeps the page it leaves out of the Viewed state of the commit it goes to", async () => {
+      await fakeBrowser.storage.sync.set({ commitGuide: true });
+      openOn(PR, loadViewedFixture);
+      await run();
+      history.replaceState(null, "", `${PR}/${FIRST}`);
+      document.dispatchEvent(new Event("soft-nav:end"));
+      await vi.waitFor(() => expect(showVisit).toHaveBeenCalledTimes(2));
+
+      loadCommitFilterFixture();
+      await vi.waitFor(() => expect(showVisit).toHaveBeenCalledTimes(3));
+
+      const [, leaving, arrived] = vi
+        .mocked(showVisit)
+        .mock.calls.map(([, , { viewed }]) => viewed);
+      expect(leaving).not.toBe(arrived);
+      expect(arrived?.offered).toBe(false);
     });
   });
 

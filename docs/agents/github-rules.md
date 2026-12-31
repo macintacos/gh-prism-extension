@@ -204,6 +204,51 @@ on a private one.
   `/cli/cli/compare/189706b...trunk` for the timeout. Signed in with the saved
   `storageState`, fetch the search for a private repository's commit from its page.
 
+## A pull request's commits
+
+- **Read a pull request's commits from `/<owner>/<repo>/pull/<n>/commits` with
+  `Accept: application/json`.** `payload.pullRequestsCommitsRoute` holds
+  `commitGroups[].commits[]`, oldest first. Each commit has `oid`, `shortMessage`,
+  `bodyMessageHtml`, `authoredDate`, and `authors`. It names no parents, so tell a merge
+  by its title. Beside `commitGroups`, `truncated` says whether GitHub left commits out,
+  because it lists only the first 250.
+- **Read each commit's size from `/pull/<n>.patch`,** which redirects to
+  patch-diff.githubusercontent.com, so only the background can fetch it. It holds one
+  `git format-patch` mail per commit, and leaves merges out. The mails carry the authors'
+  email addresses, so never commit a real one as a fixture.
+- **Move between commits with a link in `<body>`.** A clicked link appended there loads
+  `/pull/<n>/changes/<sha>` without a reload, while one inside GitHub's React app reloads
+  the page. GitHub's own `n` and `p` keys and commit picker move between commits too.
+- **Wait for GitHub's `<react-app>` element to have the class `loaded` before clicking
+  such a link.** Before that, a click reloads the page or goes nowhere. The class takes
+  about 2 seconds, and more than 9 in a tab opened in the background, because the browser
+  slows its timers.
+- **Don't read a changed URL as a changed diff.** The URL can change 0.3 to 0.9 seconds
+  before GitHub replaces `[data-testid="diff-content"]`, and GitHub can render the new
+  page twice. `[class*="PageLayout-PageLayoutContent"]` and what is above it stay.
+- **Expect a link back to the page still on screen to cancel a move only before the URL
+  changes.** Click a link to another commit, then one back to the page on screen. While
+  the URL hasn't changed yet, GitHub drops the first move and keeps the URL and the
+  `diff-content` element. Once it has, GitHub brings the first move's diffs, then the
+  second's, each in a new element.
+- **Expect a move to take the scroll and the focus.** Soon after the swap GitHub scrolls
+  to the top and focuses its page title, `[class*="inlineTitle__"]`.
+- **Expect a commit's page to lack Viewed, and its header to count the whole pull
+  request.** Its message box is `[class*="CommitAttributionContainer__"]`.
+- **Expect an unsent comment to survive a move.** GitHub keeps the draft, and shows it
+  again when the reader comes back to that commit.
+- **Re-check:** signed in, on a pull request of a few commits, fetch `/commits` with the
+  header from its page. Append a link to another commit to `<body>`, click it, and log the
+  URL, `diff-content`'s identity, `scrollY`, and `document.activeElement` on every frame.
+  Repeat with the link inside `<react-app>`, and with a second link back to the page on
+  screen, clicked before and after the URL changes. Time the `loaded` class in a front tab
+  and in one opened in the background. Leave a comment unsent, move to another commit and
+  back, and look for it, for Viewed, and for the header's line counts. Fetch
+  `/pull/<n>.patch` from the background for a pull request with a merge commit, and count
+  its mails. On one of more than 250 commits, count the list and read `truncated`.
+  Observed in Chromium on gh-prism-extension's PR #155 on 2026-12-30, except the list past
+  250 commits.
+
 ## Diff lists
 
 - **On a pull request's progressive list, expect one `diffEntry__<hash>` wrapper per
@@ -894,6 +939,24 @@ on a private one.
   collapse and expand the file, toggle Viewed, and toggle the rich diff on a Markdown
   file, reading after each whether the `<p>` and the table are still mounted. Compare the
   notice's text start with the path's left edge.
+
+## The Files changed toolbar and sidebar pane
+
+- **Expect the toolbar, `section[class*="toolbar__"]`, to be a query container** with
+  `container-type: inline-size` and no name, sticky 48px from the top. GitHub hides
+  controls as the toolbar narrows, so a button added there can push one out, such as
+  gh-prism's diff view control. Measure with and without it at 640px to 800px.
+- **Paint the toolbar's ground with `!important`.** GitHub keeps it transparent until it
+  sticks and fades it in over 200 ms, by a rule with a higher specificity than a two-class
+  selector.
+- **Fit a node in the sidebar to the window, not to its pane.** The pane,
+  `[class*="PageLayout-PaneWrapper"]`, is as tall as its content, up to the window's
+  height less 48px. At the top of the page a long one starts about 367px down and runs
+  past the window's bottom edge, and so does the narrow layout's overlay.
+- **Re-check:** signed in, read the toolbar's computed `container-type`, `position`, and
+  `background-color` before and after it sticks, and the pane's box at scroll 0 and
+  scrolled, on a pull request of more files than fit the window. Add a 100px button to the
+  toolbar, and compare which controls show from 640px to 800px.
 
 ## Sticky headers
 
@@ -1656,7 +1719,8 @@ overlay.
   depends on these rows staying below `--zIndex-dropdown`, and on GitHub's menus, drawers,
   and dialogs sitting in the portal root (1000) or the top layer.
 - **Expect GitHub's router to take a link appended to Files changed's `<body>` and clicked
-  as a soft navigation.** `panel.ts`'s `follow` relies on it, as the commit card does.
+  as a soft navigation.** `ui/follow-link.ts`'s `followLink` relies on it, for the
+  Conversation panel and the commit guide's trips. The commit card relies on it too.
 - **Override the framed page's container, `#diff-comparison-viewer-container`, with
   `!important`.** It carries Primer's `tmp-mt-4`, a `margin-top` that is `!important`, so
   `frame.css` loses without it.

@@ -34,11 +34,12 @@ hover and focus, so a reviewer who never looks for it never sees it.
 - **Keep controls quiet at rest, and show their detail on hover and focus.** A section's
   icon gives way to its chevron, and a control's tooltip names its action and key. Focus
   shows the same detail as hover, so a keyboard user gets it too. A commit's Older and
-  Newer, the Conversation button, the commit message toggle, and the file-tree toggle are
-  the exceptions: by default each shows its key as a keycap at rest, so a reader sees the
-  keys without hovering, because the maintainer asked for it. The keycap hints setting in
-  the settings view turns those keycaps off. Every key still works, and gh-prism's own
-  controls still name their keys in their tooltips.
+  Newer, the Conversation button, the commit message toggle, the file-tree toggle, and the
+  commit guide's Reviewed and the button after its diffs are the exceptions: by default
+  each shows its key as a keycap at rest, so a reader sees the keys without hovering,
+  because the maintainer asked for it. The keycap hints setting in the settings view turns
+  those keycaps off. Every key still works, and gh-prism's own controls still name their
+  keys in their tooltips.
 - **Move only to confirm an action or show a state change.** Keep motion brief, never
   block input on it, and let a frequent action such as stepping through files with `j`
   land without a flourish. The one exception: a truncated name in the sidebar scrolls back
@@ -47,9 +48,10 @@ hover and focus, so a reviewer who never looks for it never sees it.
 - **Show the key a control takes in its tooltip, and never take a key GitHub binds on the
   page.** GitHub binds `?` to its shortcut list and `/` to search. gh-prism binds `j` and
   `k` to step through files in the sidebar's order, Shift+J and Shift+K to follow a
-  commit's Older and Newer links, `\` to collapse and expand the file tree, and Shift+\ to
-  open and close the Conversation panel on a pull request, or to hide and show the message
-  on a commit's page.
+  commit's Older and Newer links or to open the commit guide's next and previous commit,
+  Shift+R to mark the guide's open commit reviewed and go on, `\` to collapse and expand
+  the file tree, and Shift+\ to open and close the Conversation panel on a pull request,
+  or to hide and show the message on a commit's page.
 - **Play no sound.** gh-prism runs inside github.com, where a sound would surprise the
   reviewer.
 - **Say an empty or degraded state in one plain sentence, with no illustration and no

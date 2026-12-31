@@ -55,6 +55,18 @@ export interface DiffstatOptions {
    * a commit or a commit filter.
    */
   readonly pr?: string;
+  /**
+   * The pull request, as `prKeyOf` names it, one of whose commits the page breaks out in its file
+   * headers alone: the page header, whose counts GitHub keeps on the whole pull request, shows the
+   * breakout held for that instead.
+   */
+  readonly partOf?: string;
+}
+
+/** What each kind of counter on a page breaks out; one without a landing stays GitHub's. */
+interface CountedLandings {
+  readonly header?: Landing;
+  readonly files?: Landing;
 }
 
 /**
@@ -357,13 +369,13 @@ function followTips(doc: Document, signal: AbortSignal): void {
 
 /**
  * Stands in for the header's lines-changed counter, and each of `files`' file headers' counts, until
- * `signal` aborts: a pill per section with the lines `landing` places there, or GitHub's total, as
+ * `signal` aborts: a pill per section with the lines its landing places there, or GitHub's total, as
  * `choice` says. A click on any of them switches them all, records the view in `choice`, and
  * `save`s it.
  */
 function showCounters(
   header: Header,
-  landing: Landing,
+  landings: CountedLandings,
   { choice, save, files, signal }: CountersOptions,
 ): void {
   const renders = new Set<() => void>();
@@ -375,44 +387,47 @@ function showCounters(
   const counters: Counters = { choice, toggle, renders, signal };
 
   const style = Object.assign(header.doc.createElement("style"), { textContent: css });
-  followHeader(header, totalsOf(landing), counters);
+  if (landings.header) followHeader(header, totalsOf(landings.header), counters);
   followTips(header.doc, signal);
   header.doc.head.append(style);
-  if (files) followFileHeaders(files, landing, counters);
+  if (files && landings.files) followFileHeaders(files, landings.files, counters);
   signal.addEventListener("abort", () => style.remove());
 }
 
 /**
  * Stands in for the header's lines-changed counter, and each of `files`' file headers' counts, as
  * `choice` says, until `signal` aborts: while intent is pending, with the breakout `choice` holds
- * for `pr`, if any; once it lands, with its own, which `choice` then holds for `pr`. A path-only
- * landing leaves GitHub's counters as they are. The stand-ins show only while `setting` is on; a
- * turn-on shows the latest landing again, in `choice`'s view.
+ * for `pr`, if any; once it lands, with its own, which `choice` then holds for `pr`. With `partOf`,
+ * the header shows only the breakout held for that pull request. A path-only landing leaves
+ * GitHub's counters as they are. The stand-ins show only while `setting` is on; a turn-on shows the
+ * latest landing again, in `choice`'s view.
  */
 export function showDiffstat(
   header: Header,
-  { choice, save, setting, pr, files, signal }: DiffstatOptions & CountersOptions,
+  { choice, save, setting, pr, partOf, files, signal }: DiffstatOptions & CountersOptions,
 ): Required<Pick<LandingView, "pending" | "landed">> {
   let shown = new AbortController();
-  const show = (landing: Landing | undefined) => {
+  const show = (landings: CountedLandings) => {
     shown.abort();
     shown = new AbortController();
-    if (!landing) return;
+    if (!landings.header && !landings.files) return;
     // Gated per landing, not around showDiffstat: land sends each step once, so only a landing's
     // own mount can replay it on a turn-on.
     mountWhileOn(setting, AbortSignal.any([signal, shown.signal]), (until) =>
-      showCounters(header, landing, { choice, save, files, signal: until }),
+      showCounters(header, landings, { choice, save, files, signal: until }),
     );
   };
+  const heldFor = (key: string | undefined) =>
+    key !== undefined && choice.held?.pr === key ? choice.held.landing : undefined;
 
   return {
     pending() {
-      if (pr !== undefined && choice.held?.pr === pr) show(choice.held.landing);
+      show({ header: heldFor(pr ?? partOf), files: heldFor(pr) });
     },
     landed(result) {
       const landing = result.ok ? landingOf(result) : undefined;
       if (pr !== undefined) choice.held = landing && { pr, landing };
-      show(landing);
+      show({ header: partOf === undefined ? landing : heldFor(partOf), files: landing });
     },
   };
 }

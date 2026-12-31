@@ -28,7 +28,8 @@ answers one file's structural changes, built in
 [`utils/structural/file-changes.ts`](../utils/structural/file-changes.ts) from the cached
 diff and head text, reading the diff once at a time and refusing a head past the engine's
 text limit before it reaches the engine, cached in memory up to a span bound, and
-cancelled when the port closes. Over a second port, defined in
+cancelled when the port closes. It also answers how much each of a pull request's commits
+changes (§ The commit guide). Over a second port, defined in
 [`utils/github/conversation-frame.ts`](../utils/github/conversation-frame.ts), it installs
 a per-tab session rule that lets only the Conversation panel's frame load the pull
 request's Conversation tab. In Firefox the rule can't require a github.com initiator,
@@ -243,14 +244,17 @@ file's section. Every view gets a step before any view gets the next. `land` own
 observer of the native tree, and it re-lists the sections after each change to the tree.
 While a pull request's narrow layout has its "Files" overlay open, `land` also observes
 the overlay's copy of the tree and lists from it, telling each view through `shownIn`
-before it re-lists. One visit reads intent once: `index.ts` wraps the read in
-`shareIntent`, so every page of the visit joins the same read. A header tab's visit reads
-intent the same way, and `showHeaderTab` mounts only the diffstat on each of its pages. A
-visit to a pull request's whole diff names that pull request to the diffstat, and the
-browser tab's `DiffstatChoice` holds the breakout last landed for it. A later visit to the
-same pull request shows that breakout while its own read runs, so moving between Files
-changed and a header tab never flashes GitHub's total, and its own breakout replaces it
-once the read lands. A commit and a commit filter hold none.
+before it re-lists. One visit reads each intent once: `index.ts` wraps the read in
+`shareIntent`, so every page of the visit joins the same read. A pull request's visit can
+land two, the commit guide's and the one without it (§ The commit guide). A header tab's
+visit reads intent the same way, and `showHeaderTab` mounts only the diffstat on each of
+its pages. A visit to a pull request's whole diff names that pull request to the diffstat,
+and the browser tab's `DiffstatChoice` holds the breakout last landed for it. A later
+visit to the same pull request shows that breakout while its own read runs, so moving
+between Files changed and a header tab never flashes GitHub's total, and its own breakout
+replaces it once the read lands. A commit and a commit filter save none. On the commit
+guide's open commit, the header still shows the breakout held for the whole pull request,
+or GitHub's total when none is held, while the file headers show the commit's own.
 
 ## Settings and the feature lifecycle
 
@@ -591,14 +595,17 @@ message shows as text. Each placeholder becomes a clone of GitHub's link, so `#1
 references, mentions, and SHAs keep GitHub's `href`s and hovercards. Any other link keeps
 its `href` only for an `https:`, `http:`, or `mailto:` URL, and an image renders as a
 link, so no image loads. The first line becomes an `h1`, and the rest reflows like a
-README. `message-view.css` steps `markdown-body`'s headings down, so the title reads one
-step above the text and no heading in the body outshouts it. A message over 50,000
-characters, or nested deeper than 32 levels, stays in GitHub's box. So does a message
-whose paragraphs would cost too much to parse: micromark's inline parse grows with a
-paragraph's length times its emphasis and bracket delimiters, and with its length squared
-after an unclosed `[`. `renderCommitMessage` estimates that cost per paragraph and refuses
-a message past a budget, because a crafted message well under 50,000 characters would
-otherwise freeze the page for seconds.
+README. Trailers that close the message, such as `Closes #12` and `Signed-off-by: Ada`,
+each keep a line of their own. They do so only when the last paragraph holds nothing else,
+so prose with a line that starts with `Note:` still reflows. `message-view.css` steps
+`markdown-body`'s headings down, so the title reads one step above the text and no heading
+in the body outshouts it. A message over 50,000 characters, or nested deeper than 32
+levels, stays in GitHub's box. So does a message whose paragraphs would cost too much to
+parse: micromark's inline parse grows with a paragraph's length times its emphasis and
+bracket delimiters, and with its length squared after an unclosed `[`.
+`renderCommitMessage` estimates that cost per paragraph and refuses a message past a
+budget, because a crafted message well under 50,000 characters would otherwise freeze the
+page for seconds.
 
 A conventional title leads with its type label. `parseConventionalTitle` in
 [`entrypoints/content/commit/title-badge.ts`](../entrypoints/content/commit/title-badge.ts)
@@ -732,14 +739,112 @@ as long as the tab's content script runs; a full reload clears the map.
 Shift+J follows Older and Shift+K follows Newer. Each link names its key in
 `aria-keyshortcuts` and shows it as a keycap that GitHub's own `kbd` rule draws. `keycap`
 in [`ui/keycap.ts`](../entrypoints/content/ui/keycap.ts) builds it, and the Conversation
-button and the tree toggle use it too. `showStepLinks` listens for `keydown` on the
-document, in the capture phase as the `j` and `k` file keys do, until the visit aborts. It
-clicks the link whose `aria-keyshortcuts` matches the key, so GitHub's router follows it
-as it follows a click. It ignores a key pressed in a text field, which `isEditable` in
-[`ui/dom.ts`](../entrypoints/content/ui/dom.ts) detects for both the step links and the
-file keys. It also ignores a key pressed with Alt, Ctrl, or Meta, a held key's repeats, a
-capital letter typed without Shift, and a held-off link. The file keys compare `event.key`
-to lowercase `j` and `k`, so the two bindings never take the same key.
+button, the tree toggle, and the commit guide's buttons use it too. `showStepLinks`
+listens for `keydown` on the document, in the capture phase as the `j` and `k` file keys
+do, until the visit aborts. It clicks the link whose `aria-keyshortcuts` matches the key,
+so GitHub's router follows it as it follows a click. It ignores a key pressed in a text
+field, which `isEditable` in [`ui/dom.ts`](../entrypoints/content/ui/dom.ts) detects for
+both the step links and the file keys. It also ignores a key pressed with Alt, Ctrl, or
+Meta, a held key's repeats, a capital letter typed without Shift, and a held-off link. The
+file keys compare `event.key` to lowercase `j` and `k`, so the two bindings never take the
+same key.
+
+## The commit guide
+
+The commit guide shows a pull request's Files changed one commit at a time, oldest first.
+GitHub already serves each commit's diffs at `/pull/<n>/changes/<sha>`, so the guide draws
+rows around that page and moves the reader between those pages. It never moves or copies
+GitHub's diffs, which is why comments, reviews, and drafts work as usual, and why the page
+holds one commit's diffs however many commits there are.
+
+[`guide/guide.ts`](../entrypoints/content/guide/guide.ts) decides on each visit whether
+the guide shows. It shows while it is on and the URL names either:
+
+- one commit, or
+- every change, with no hash and no owner filter. A hash or an owner filter means the
+  reader followed a link to a file, a comment, or an owner's files, so the guide stays out
+  of the way.
+
+On the every-change URL, the guide goes on to the next unreviewed commit, unless the
+reader came by Back or Forward: then it lists every commit closed. Three things keep it
+off a page while it is on:
+
+- The reader pressed "See all changes". It stays off that pull request until they press
+  the button again or reload the tab.
+- The commit list can't be read. The page stays as GitHub's, with a notice that offers to
+  try again.
+- The list lacks the commit the URL names. The page stays as GitHub's, with a notice that
+  says so.
+
+`index.ts` passes each page of a pull request to `guide.ts` and gets back the intent the
+page lands: the open commit's own, or, with no commit open or the guide off, the one the
+page lands without the guide. Structural mode stays unavailable, as on any commit-filtered
+page. The rest of `guide/` splits the work:
+
+| Module | What it does |
+| --- | --- |
+| `tour.ts` | follows the reader on one page: opens, closes, and marks commits by click or key, and holds the open commit's row in place while GitHub swaps the diffs |
+| `chapters.ts` | draws the commits as rows around the diffs |
+| `stack.ts` | draws the commits around the sidebar's sections, pinned to the window's edges |
+| `trip.ts` | moves between commits |
+| `review.ts` | holds one pull request's commits, sizes, and reviewed marks for the tab |
+| `marks.ts` | saves the reviewed marks |
+| `toolbar.ts` | draws the button, the progress, and the notice for why the guide can't show |
+| `intro.ts` | draws the "New" badge or question mark, and the dialog it opens |
+| `commit-text.ts`, `review-box.ts` | word a commit's title and size, and draw the Reviewed box, for the rows, the sidebar, and the dialog |
+
+**In the sidebar.** The sidebar's own modules don't name the guide. `stack.ts` marks the
+block that comes before the sections with `data-gh-prism-lead`, and `sections-view.ts`
+keeps its notices and sections after any block so marked. The commits to come follow the
+sections, in a second block pinned to the window's bottom edge. `stack.ts` also sets
+`--gh-prism-list-inset-top` and `--gh-prism-list-inset-bottom` on the nav, the heights it
+covers at the list's two ends, and `section-tree.ts` scrolls a file's row clear of them.
+
+**Reading.** The content script reads the commit list as JSON from the pull request's
+Commits tab, in one request
+([`utils/github/pr-commits.ts`](../utils/github/pr-commits.ts)). A read that takes longer
+than 10 seconds counts as failed, because the page hides its diffs while it waits. The
+JSON names no parents, so gh-prism tells a merge commit by the title git or GitHub gives
+it. The content script holds the list for the tab, and each later page shows it at once
+and reads it again behind the page, to pick up a push. A read that finds the same commits
+keeps the same array, because the rows are rebuilt for another one. Each commit's size
+comes from the pull request's `.patch`, which the background streams and counts without
+keeping it ([`utils/github/commit-sizes.ts`](../utils/github/commit-sizes.ts)). The tab
+asks for it only after the first commit has landed, and asks again only after a push or a
+failed read. A merge commit has no size, takes no Reviewed mark, and doesn't count toward
+the progress.
+
+**A trip.** A trip is the guide's move from the diffs on screen to a commit's, or to every
+change's. GitHub can change the URL well before it swaps the diffs, and it can render the
+page twice on the way. So a trip arrives only when the diffs it left are gone, and
+placeholders stand in for them meanwhile. Until it arrives, Shift+R and the open commit's
+Reviewed do nothing, because the reader hasn't seen the diffs yet. A trip ends early when
+the reader:
+
+- goes back to the commit whose diffs are still on screen, before the URL has changed. The
+  guide shows those diffs at once, and has GitHub drop the move.
+- leaves the pull request's Files changed, opens any page of it but the one the trip goes
+  to, or presses Back or Forward. Once the URL has changed, that includes going back to
+  the page the trip set out from with GitHub's own controls.
+- turns the guide off. When the page isn't already showing every change, a new trip goes
+  there.
+
+While the guide shows, it treats a move between commits made with GitHub's own controls as
+a trip too. While it is off, it leaves those moves alone. `trip.ts` follows a link in
+`<body>`, outside GitHub's React app, because a link inside the app reloads the page. When
+GitHub's router isn't ready within 5 seconds, as in a tab opened in the background, or the
+trip hasn't arrived after 12, it loads the page outright.
+
+**Remembering.** Browser sync carries the choice and whether the reader has seen the
+introduction. While the sidebar's onboarding shows, the introduction's badge waits as a
+question mark, so a new user meets one introduction at a time. The reviewed marks stay on
+this computer in `local:reviewedCommits`, as SHAs for the last 100 pull requests reviewed,
+because they outgrow what browser sync holds. A rebase gives commits new SHAs, so they
+come back unreviewed.
+
+**Cost.** gh-prism builds only the open commit's sections, and GitHub only its diffs. The
+sidebar builds a row only for a commit it shows, and the browser skips rendering the rows
+off screen (`content-visibility`), so a move costs as much with 250 commits as with 10.
 
 ## The owner section
 
@@ -813,7 +918,8 @@ cheapest first:
    but for a head too large to send. A read that found a head at another commit than its
    diff caches nothing, as below.
 
-A commit-filtered view skips all three and keeps path-only sections.
+A commit-filtered view skips all three and keeps path-only sections. The exception is the
+commit guide, which reads its open commit's own intent (§ The commit guide).
 
 ```mermaid
 flowchart TD
@@ -1439,9 +1545,10 @@ Structural mode is saved as `structuralMode` in [`utils/prefs.ts`](../utils/pref
 every visit. It does not watch the saved value live: another tab's change shows on its
 next full load. The choice holds `on`; `whileOn`, a signal that aborts when the mode next
 turns off and is already aborted while it is off; and `set(on)`, which records and saves
-the value. While it is off, or on a commit-filtered pull request page, a visit builds no
-`StructuralMode`. While it is on, a visit builds its `StructuralMode` on its first page,
-living until the visit or `whileOn` aborts: `structuralFiles` in
+the value. A page starts no `StructuralMode` while the mode is off, on a pull request
+filtered to one commit, or while the commit guide shows. Otherwise the visit builds one,
+on the first page that starts it, living until the visit or `whileOn` aborts:
+`structuralFiles` in
 [`diffs/structural-files.ts`](../entrypoints/content/diffs/structural-files.ts) opens the
 visit's own port on the first request, asks for each on-screen file once, keeps every
 answer until the visit ends, and closes the port when the visit aborts, so a soft
@@ -1482,24 +1589,24 @@ Hydration can re-mount the control between `pointerdown` and `pointerup`, so no 
 fires: `pressGuard` in [`ui/press-guard.ts`](../entrypoints/content/ui/press-guard.ts),
 built once per visit by `index.ts`, keeps the press and runs it on a release over the
 re-mounted segment of the same view once the original has left the page; a release or
-cancel anywhere else forgets it. A commit-filtered pull request page shows Structural
-disabled. Hovering or focusing the Structural segment opens the Structural popover, with
-the segment's `aria-description` and a link to the Structural diffs doc;
-[`diffs/structural-intro.ts`](../entrypoints/content/diffs/structural-intro.ts) builds it
-through `followHoverIntent` from
+cancel anywhere else forgets it. A commit-filtered pull request page, or one showing the
+commit guide, shows Structural disabled. Hovering or focusing the Structural segment opens
+the Structural popover, with the segment's `aria-description` and a link to the Structural
+diffs doc; [`diffs/structural-intro.ts`](../entrypoints/content/diffs/structural-intro.ts)
+builds it through `followHoverIntent` from
 [`ui/hover-intent.ts`](../entrypoints/content/ui/hover-intent.ts).
 
 Until the reviewer dismisses it, the Structural popup points at the Structural segment,
 saying Structural diffs are new and linking the same doc. `structuralIntro` in the same
 module builds it. The control moves it to the new segment when it re-mounts, and hides it
 while the control isn't drawn, while Structural is already on, and on a commit-filtered
-pull request page, where Structural is disabled. Its close button dismisses it, as do a
-press that turns Structural on or off and Escape pressed while focus is in the popup, on
-the segment, or on no control. A re-mount never does. At startup, `index.ts` reads the
-dismissal from `structuralIntroDismissed` in [`utils/prefs.ts`](../utils/prefs.ts),
-treating a failed read as dismissed. `index.ts` shares the dismissal across the tab's
-pages, keeps it current from other tabs, and saves it on dismissal. On
-`runtime.onInstalled` with reason `install`,
+pull request page or one showing the commit guide, where Structural is disabled. Its close
+button dismisses it, as do a press that turns Structural on or off and Escape pressed
+while focus is in the popup, on the segment, or on no control. A re-mount never does. At
+startup, `index.ts` reads the dismissal from `structuralIntroDismissed` in
+[`utils/prefs.ts`](../utils/prefs.ts), treating a failed read as dismissed. `index.ts`
+shares the dismissal across the tab's pages, keeps it current from other tabs, and saves
+it on dismissal. On `runtime.onInstalled` with reason `install`,
 [`entrypoints/background.ts`](../entrypoints/background.ts) saves it dismissed, so only an
 update shows the popup.
 
@@ -1657,13 +1764,14 @@ entrypoints/
     live-settings.ts     each setting's live value in the tab, and mountWhileOn, which mounts a feature while its setting is on
     files-page.ts        every GitHub Files view selector; page kinds; the classic page; the header tabs' counter slot; a file header's lines-changed counts; the filter-options menu; the Reviewers lists' rows and code-owner shields; Conversation and Files changed comments' authors; a commit's message box and the row its message column joins; the toolbar row the Conversation button or a commit's message toggle starts; a diff's changed cells, its layout, and the layout gear; the diff settings menu and its Compact line height item
     commit/              a commit's message rendered as Markdown in GitHub's box's place, or in a resizable column beside the diffs, with its switch back to GitHub's box and the toolbar toggle that hides it; a conventional title's type label
+    guide/               the commit guide: whether it shows, the commits around the diffs and around the sidebar's files, the moves between them, the reviewed marks, and its toolbar button and introduction
     classic/             dialog on a pull request's classic Files changed page
     visit/               visit and page lifecycle; landing intent on views
     sidebar/             section trees, sidebar side switch, code owners popover, what's-new block, onboarding, report link, owner section
     diffs/               diff order, reveal, j/k file keys, on-screen and Viewed tracking; structural.ts and structural.css, the structural painter and its sheet; structural-files.ts, a visit's structural answers; structural-mode.ts, Structural mode on a page; structural-notices.ts and structural-notices.css, its per-file notices and loading line; view-control.ts and view-control.css, the Unified, Split, and Structural control before the layout gear; structural-intro.ts, the Structural segment's popover and popup; prism-menu.ts and prism-menu.css, gh-prism's group in the diff settings menu; click-to-comment.ts and click-to-comment.css, click anywhere on a line to comment; mark-on-collapse.ts, marking files Viewed when collapsed; file-headers.ts and file-headers.css, the clickable file header bar; file-fold.ts, a file's diff folding into and out of its header; wrap-lines.ts and wrap-lines.css, the Wrap lines item and the unwrapped view; side-scroll.ts, each file's sideways scroll
     header/              diffstat breakout
     conversation/        a code owner's files popup and gh-prism's shield, in the Reviewers lists and beside Conversation and Files changed comment authors; the Conversation panel and its button, dressing its frame, and the messages the frame posts
-    ui/                  shared DOM helpers, file list, popup placer, hover intent, loading view, code owner details dialog, gh-prism's mark, Markdown subset, name reveal, column separator, block fold keyframes, view-transition glide, keycaps and the Shift+\ toolbar button, a visit's press guard for controls GitHub re-mounts mid-press, Tailwind tokens
+    ui/                  shared DOM helpers, file list, popup placer, hover intent, loading view, placeholder diffs, code owner details dialog, gh-prism's mark, Markdown subset, the link GitHub's router follows, name reveal, column separator, block fold keyframes, view-transition glide, keycaps and the Shift+\ toolbar button, a visit's press guard for controls GitHub re-mounts mid-press, Tailwind tokens
 utils/
   github/                routes, diff parsing, the PR data port and source, code owners and reviewers
     conversation-frame.ts  the per-tab session rule that lets only the Conversation panel frame a PR's Conversation tab, and the panel's request for it
@@ -1674,6 +1782,8 @@ utils/
   sections.ts            the five sections, and a changed file's path section
   settings.ts            the settings the settings view shows, each an on/off switch
   prefs.ts               saved preferences
+  commit-guide.ts        which commit to review next, the progress, and the reviewed commits storage keeps
+  once.ts                runs a function at its first call and answers with that result after
   whats-new.ts           when the what's-new block shows
 tests/                   Vitest unit tests, mirroring the source tree
 e2e/                     Playwright smoke tests against the built extension, and the structural painter's bundled harness and spec

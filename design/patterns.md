@@ -172,12 +172,14 @@ A tooltip copies Primer's. It is an `::after` on the control that shows the cont
 `aria-label`, on `--tooltip-bgColor`, at the small body size, and it fades in over 120 ms
 on hover and focus. It opens toward the inside of the sidebar or the page, so it never
 clips at an edge. `sidebar/side.css`, `sidebar/report.css`, `commit/step-links.css`,
-`commit/message-view.css`, `conversation/panel.css`, `ui/mark.css`, and `ui/pr-owners.css`
-hold the seven in use. The code owners button beside a Reviewers heading sits near the
-sidebar's inline end, so `conversation/reviewer-files.css` overrides `ui/pr-owners.css`'s
-tooltip for it to open leftward from the button's end. Only the mark's opens on hover
-alone, since the mark takes no focus. Inside the header counter's tooltips, and each file
-header's counter's, which take no pointer, the mark's own tooltip never opens.
+`commit/message-view.css`, `conversation/panel.css`, `ui/mark.css`, `ui/pr-owners.css`,
+and `ui/tooltip.css` hold the eight in use. `ui/tooltip.css` holds the commit guide's,
+which show the control's `data-tip` rather than its `aria-label`. The code owners button
+beside a Reviewers heading sits near the sidebar's inline end, so
+`conversation/reviewer-files.css` overrides `ui/pr-owners.css`'s tooltip for it to open
+leftward from the button's end. Only the mark's opens on hover alone, since the mark takes
+no focus. Inside the header counter's tooltips, and each file header's counter's, which
+take no pointer, the mark's own tooltip never opens.
 
 The header counter's tooltips and each file header's counter's sit in the top layer:
 GitHub's header rows paint over anything the header counter opens in flow, and each file's
@@ -207,7 +209,7 @@ which join the owner heading's accessible name, say the same as the tooltip, so 
 and screen-reader users lose nothing.
 
 A control that takes a key names it in its tooltip, after the action's name, and sets
-`aria-keyshortcuts`, so assistive technology announces the key. Four sets of controls take
+`aria-keyshortcuts`, so assistive technology announces the key. Five sets of controls take
 keys:
 
 - Older and Newer beside a commit's SHA take Shift+J and Shift+K. Their tooltips name the
@@ -219,6 +221,10 @@ keys:
   button. Its tooltip reads "Commit message (Shift+\)".
 - GitHub's file-tree toggle takes `\`. Its tooltip is GitHub's own, so only its
   `aria-keyshortcuts` and, while keycap hints are on, its keycap name the key.
+- The commit guide's Reviewed on the open commit, while it isn't reviewed, and the button
+  after its diffs take Shift+R. Their tooltips read "Mark as reviewed and go on (Shift+R)"
+  and the button's label with the key. Shift+J and Shift+K open the next and previous
+  commit. No control takes them, so only the guide's introduction names them.
 
 While the keycap hints setting is on, as it is by default, each also shows its key at rest
 as a keycap (`exceptions.md` says why):
@@ -241,6 +247,8 @@ as a keycap (`exceptions.md` says why):
   (`position-anchor`), in `--fgColor-muted` like the toggle's icon. It takes no pointer,
   so a click on it lands on the toggle. Wherever the keycap is hidden, the toggle keeps
   its icon-only width.
+- The commit guide's Reviewed on the open commit, while it isn't reviewed, and the button
+  after its diffs hold "⇧R" (§ The commit guide).
 
 The keycap is a `<kbd>` that GitHub's own `kbd` rule draws, the rule Markdown's `<kbd>`
 renders with: 11px monospace on `--bgColor-muted`, in a 1px `--borderColor-neutral-muted`
@@ -312,15 +320,16 @@ glyph (§ The mark), at 16px and hidden from assistive technology. The glyph is
 the segment, or giving it keyboard focus, runs the mark's pulse on the glyph, pressed or
 not. Under reduced motion the glyph swaps at once to the mark's still accent copy, and
 under forced colours it is `ButtonText` and still. On a pull request filtered to one
-commit, Structural is `aria-disabled`, in `--control-fgColor-disabled`, and its popover
-says why above the same link; its glyph takes that colour and stays still. The control
-gives up its room in two steps, because GitHub's toolbar never wraps: first the name goes,
-then the control hides. On a pull request each step happens when the toolbar would
-overflow. On a commit, fixed widths set both steps: the name goes below 1100px, before it
-would shrink GitHub's search box, and the control below 768px. While the control shows,
-GitHub's diff settings menu opens without its Layout group, which would only repeat the
-control; the menu stays whole whenever the control is hidden. `diffs/view-control.ts` and
-`diffs/view-control.css` build it.
+commit, or while the commit guide shows, Structural is `aria-disabled`, in
+`--control-fgColor-disabled`, and its popover says why above the same link; its glyph
+takes that colour and stays still. The control gives up its room in two steps, because
+GitHub's toolbar never wraps: first the name goes, then the control hides. On a pull
+request each step happens when the toolbar would overflow. On a commit, fixed widths set
+both steps: the name goes below 1100px, before it would shrink GitHub's search box, and
+the control below 768px. While the control shows, GitHub's diff settings menu opens
+without its Layout group, which would only repeat the control; the menu stays whole
+whenever the control is hidden. `diffs/view-control.ts` and `diffs/view-control.css` build
+it.
 
 A setting's switch in the settings view takes Primer's ToggleSwitch, as a `role="switch"`
 button with `aria-checked`, named by its setting's label and described by its description
@@ -373,7 +382,8 @@ It is muted text at the body-small size and medium weight inside a 1px
 neutral, because colour is spent elsewhere, and its text starts with a space so the name
 of the control or heading it sits in reads as words. The pill's edge is decoration below
 the 3:1 floor; the tag's text carries it. `sidebar/owners-popover.ts` builds "No
-reviewer", and `diffs/view-control.ts` builds "Beta" inside the Structural segment.
+reviewer", `diffs/view-control.ts` builds "Beta" inside the Structural segment, and
+`guide/toolbar.ts` builds it inside the Commit guide button.
 
 ## Conventional commit titles
 
@@ -388,15 +398,17 @@ label and a scope, then the description. `CONTEXT.md` defines both terms.
   colour.
 - **The scope** follows in `--fgColor-muted` at the title's weight, with its colon and
   without its parentheses.
-- **The description** keeps the title's own colour and weight.
+- **The description** keeps the title's own colour and weight. The commit guide
+  capitalises its first letter (§ The commit guide).
 
-Two titles take it. The rendered message's title, in the column and above the diffs, sets
-the label at the body size, which fits the title's 25px line, and raises it 2px to centre
-it on the text. GitHub's box, on a subject-only commit, sets it at GitHub's 12px label
-size. The plain-text view shows the message as written, with no label.
-`commit/title-badge.ts` reads the prefix and builds the label and scope,
-`commit/message.ts` and `commit/message-view.css` place them in the rendered title, and
-`commit/subject-badge.ts` and `commit/subject-badge.css` place them in GitHub's box.
+Three titles take it. The rendered message's title, in the column and above the diffs,
+sets the label at the body size, which fits the title's 25px line, and raises it 2px to
+centre it on the text. GitHub's box, on a subject-only commit, sets it at GitHub's 12px
+label size. A commit's row in the commit guide sets it at GitHub's size too. The
+plain-text view shows the message as written, with no label. `commit/title-badge.ts` reads
+the prefix and builds the label and scope, `commit/message.ts` and
+`commit/message-view.css` place them in the rendered title, and `commit/subject-badge.ts`
+and `commit/subject-badge.css` place them in GitHub's box.
 
 ## Floating surfaces
 
@@ -634,8 +646,8 @@ the bar stands still at partial strength.
 Skeleton rows pulse under the bar, in the sidebar and over the diffs, shaped like the rows
 and diff cards they stand in for. Once the sections land, they drop in one after another,
 50 ms apart, on the spatial row of the [motion scale](tokens.md#motion).
-`ui/loading-view.ts`, `ui/loading-view.css`, `sidebar/sections-view.css`, and
-`diffs/order.css` hold these.
+`ui/loading-view.ts`, `ui/loading-view.css`, `ui/diff-loading.css`,
+`sidebar/sections-view.css`, and `diffs/order.css` hold these.
 
 A view that waits on one load, with no count to show, holds its place with a skeleton
 alone: shaped like what it stands in for, held back 150 ms, then pulsing. Two use it: the
@@ -664,7 +676,7 @@ tones, so a reader can tell gh-prism's surfaces from GitHub's. The lit face and 
 are solid, and the shaded face is at 40% opacity. `ui/mark.ts` builds it as `prismMark`,
 and `ui/mark.css` styles it. It carries no setting to hide it.
 
-Each of these ten surfaces carries one mark:
+Each of these eleven surfaces carries one mark:
 
 - **Header counter's tooltips, and each file header's counter's:** each pill's tooltip, at
   the end of its label's row, with the description below at the tooltip's full width; and
@@ -688,6 +700,8 @@ Each of these ten surfaces carries one mark:
   GitHub's own message box inside GitHub's card.
 - **Conversation panel:** its header, beside the pin and close buttons.
 - **Structural popup:** the start of its title row, before "Structural diffs are new".
+- **Commit guide's introduction:** the footer's end corner, because the buttons keep the
+  text's start edge. Its tooltip opens inward, because the dialog clips it.
 - **Settings view:** the start of its pinned header, before the heading "gh-prism
   Settings".
 
@@ -696,12 +710,13 @@ control carry none. On a control that small, a mark would crowd the content it l
 repeat down the page. A future surface gets a mark only if it is a panel, dialog, popup,
 or tooltip of gh-prism's own, decided case by case against this entry.
 
-Three controls hold the mark's glyph as their icon, which is not a mark: it has no name
-and no tooltip, and says only that the control is gh-prism's. The classic page's "Why is
+Four controls hold the mark's glyph as their icon, which is not a mark: it has no name and
+no tooltip, and says only that the control is gh-prism's. The classic page's "Why is
 gh-prism off?" button holds the bare glyph in its text colour. The diff view control's
 Structural segment holds the glyph and the coloured copy that pulses, and hovering or
-keyboard-focusing the segment runs the pulse (§ Switches). The "gh-prism" group heading in
-the diff settings menu holds the bare glyph after its text (§ Menu items).
+keyboard-focusing the segment runs the pulse (§ Switches). The Commit guide button holds
+the bare glyph before its label. The "gh-prism" group heading in the diff settings menu
+holds the bare glyph after its text (§ Menu items).
 
 At rest the mark is `--fgColor-muted`. Hovering cross-fades it to a coloured copy of the
 glyph on `tokens.md`'s "State, opening" row. While the pointer stays, the copy pulses on
@@ -718,20 +733,22 @@ the same words on hover only.
 
 The spectrum is gh-prism's signature: every section's hue in one band, in section order.
 It appears only where gh-prism announces itself: the loading bar, the 3px top edge of the
-classic-page dialog, and the top of the onboarding veil. Anywhere else, it would compete
-with the section hues it is made of. A hovered mark cycles through the same hues one at a
-time instead.
+classic-page dialog, the top of the onboarding veil, and the edge and glow of the commit
+guide's "New" badge, which leaves out the muted hue as the mark's pulse does. Anywhere
+else, it would compete with the section hues it is made of. A hovered mark cycles through
+the same hues one at a time instead.
 
 ## Primary button
 
 A call to act, such as "Sign in" or "Start reviewing", is Primer's medium primary Button.
-Three modules copy its classes by hand, `entrypoints/content/classic/notice.ts`
-(`PRIMARY`), `entrypoints/content/sidebar/onboarding.ts`, and
-`entrypoints/popup/settings-view.ts` (`PRIMARY`, with the default Button's `BUTTON`); a
-change to one is a change to all three. `notice.ts`'s copy is the `<a>` form, which
-already shows a pointer cursor and inherits the page font. The settings view's copy is the
-`<button>` form: the popup's stylesheet does not reset the browser's button styles, so it
-adds `cursor-pointer` and `[font-family:inherit]`.
+Four modules copy its classes by hand, `entrypoints/content/classic/notice.ts`
+(`PRIMARY`), `entrypoints/content/sidebar/onboarding.ts`,
+`entrypoints/content/guide/intro.ts` (`PRIMARY`), and `entrypoints/popup/settings-view.ts`
+(`PRIMARY`, with the default Button's `BUTTON`); a change to one is a change to all four.
+`notice.ts`'s copy is the `<a>` form, which already shows a pointer cursor and inherits
+the page font. The settings view's copy is the `<button>` form: the popup's stylesheet
+does not reset the browser's button styles, so it adds `cursor-pointer` and
+`[font-family:inherit]`.
 
 ## Menu items
 
@@ -815,7 +832,81 @@ page the reader is on stays open. Three elements use it:
   leaves the view. It stands alone rather than in a sentence, so it is underlined only on
   hover. `popup/settings-view.ts` builds it.
 
+## The commit guide
+
+The guide lists a pull request's commits twice: as rows around the diffs, and around the
+sidebar's sections. Both draw a commit from the same parts, which `guide/commit-text.ts`
+and `guide/review-box.ts` build, and the sidebar shows fewer of them:
+
+- **Number:** the commit's place in the pull request, in tabular figures.
+- **Title:** the message's first line as § Conventional commit titles draws it, its
+  description starting with a capital unless its first word is a name. The sidebar leaves
+  out the type label and scope to keep the line short. A cut title shows whole in a
+  tooltip.
+- **Size:** files, then lines added and removed, once read. It shows on every row around
+  the diffs but a merge commit's, and on the open commit alone in the sidebar.
+- **Reviewed:** an unfilled box that fills with `--bgColor-accent-emphasis` and a check.
+  Around the diffs it is a labelled button, and the open commit's carries its ⇧R keycap
+  until it is reviewed. The open commit's is `aria-disabled`, looking the same, while
+  GitHub brings its diffs, so a second click can't mark the next commit. In the sidebar
+  the box takes the number's place on hover and focus, and a reviewed commit keeps its
+  check there. A merge commit has none.
+
+A row is a plain line on the page's ground, with a hairline between rows and no card,
+tint, or stripe. The open commit's title is semibold and its row sticks under GitHub's
+toolbar. A reviewed commit's title is muted, never hidden.
+
+The open commit's message sits above its diffs and runs wider than prose usually does,
+because it shares their wide column. Its line height is taller to match, so the eye finds
+the next line. `guide/chapters.css` holds both values. Hard-wrapped lines reflow to fill
+the width, and the trailers that close a message, such as `Closes #12`, each keep a line
+of their own. A heading in the message is the text's size, semibold, with no rule under
+it, so none outshouts the commit's title.
+
+After the open commit's diffs comes a default Button with its ⇧R keycap. It reads "Mark as
+reviewed and go on", "Mark as reviewed" on the last commit left, and "Next commit" once
+the open one is reviewed or is a merge commit. Muted text beside it names the commit it
+goes to, as in "Next: Click anywhere on a line to comment". Once every commit is reviewed,
+a line after the last row says so and offers "See all changes". On a pull request of
+merges alone, it says there is nothing to review commit by commit.
+
+The Commit guide button follows the Conversation button in the toolbar, after the
+file-tree toggle when the sidebar is docked left. While the guide shows, muted text beside
+the button counts the commits, as in "3 of 10 reviewed".
+
+In the sidebar, a run of more than three earlier commits folds to the nearest two, and a
+run of more than four later ones to the nearest three. A row reads "N earlier" or "N
+more", and "Show fewer" once unfolded. The later commits stay pinned to the window's
+bottom edge. When the open commit changes, each row slides from where it was, on the
+"State, opening" row of the [motion scale](tokens.md#motion).
+
+While GitHub brings a commit's diffs, placeholder diffs hold their place (§ Loading).
+`guide/chapters.ts`, `guide/stack.ts`, and their sheets hold the lists.
+
+**The introduction** starts as a badge beside the Commit guide button: "New", in a pill
+whose edge and glow take the spectrum. The glow breathes five times on a tab's first page,
+then holds. Once the reader opens the dialog or turns the guide on, the badge is a
+question mark in `--fgColor-muted`, in the same slot, with the tooltip "About Commit
+guide". The "New" pill has no tooltip, because its `::after` already draws its edge. The
+badge is a question mark too while the sidebar's onboarding shows. At the toolbar widths
+where either would push out the diff view control, it hides. `guide/intro.ts` and
+`guide/intro.css` hold it.
+
 ## Dialogs
+
+The commit guide's introduction is a native `<dialog>`, 640px wide, that grows from the
+badge and has no header. ✕, Escape, and a click outside close it, and focus returns to the
+control that opened it. From the top, it holds:
+
+- a small working example on `--bgColor-muted`
+- its heading, and a paragraph that says the guide is in beta
+- three tips in columns
+- a muted line naming the guide's keys in words, because the keycap hints setting can hide
+  keycaps: "Shift+R marks a commit reviewed. Shift+J and Shift+K go to the next and
+  previous one."
+- a footer with the buttons at its start, in line with the text above, the primary one
+  first: "Start the guide" and "Not now", or "Got it" alone while the guide shows. The
+  mark is at its end (§ The mark)
 
 The classic-page dialog is a native `<dialog>`. It enters with Primer's scale-and-fade,
 while the spectrum sweeps across its top edge, and its backdrop is Primer's

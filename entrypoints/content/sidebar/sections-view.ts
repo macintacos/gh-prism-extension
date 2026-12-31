@@ -93,6 +93,9 @@ interface BuildOptions {
   readonly active: string | undefined;
 }
 
+/** What's new, then any block that marks itself as leading the notices and sections. */
+const LEADING = ":is(.gh-prism-whats-new, [data-gh-prism-lead])";
+
 const FIXED_ORDER_COPY = "Diffs keep GitHub's order: gh-prism can't reorder this many files.";
 
 const PATH_ONLY_COPY: Record<PathOnlyReason, string> = {
@@ -362,7 +365,7 @@ function showCount(
 }
 
 /** Placeholder rows for the sidebar's file list. */
-const listSkeleton = (doc: Document) =>
+export const listSkeleton = (doc: Document) =>
   el(doc, "div", "gh-prism-skeleton", ...Array.from({ length: 5 }, () => el(doc, "span", "")));
 
 function isPlainLeftClick(event: MouseEvent): boolean {
@@ -453,11 +456,11 @@ function followViewport(view: HTMLElement, onMove: () => void, signal: AbortSign
  * Mounts the sidebar's sections view in `page` until `signal` aborts, and returns its hooks: a
  * progress bar while intent is pending; on landing, notices for path-only sections or diffs kept
  * in GitHub's order; then a tree per listing, each split file listed in every section its hunks
- * land in, with the lines each share adds and removes. All of it anchors below a leading
- * what's-new block when the nav holds one. A code owners shield's dialog lists teams' members
- * through `teamMembers` and reads a team's roster through `teamRoster`; its popover and dialog draw
- * teams' avatars through `teamAvatar`, and filter from each owner's name through `filter` when
- * given.
+ * land in, with the lines each share adds and removes. All of it anchors below the what's-new block
+ * and the guide's commits when the nav leads with them. A code owners shield's dialog lists teams'
+ * members through `teamMembers` and reads a team's roster through `teamRoster`; its popover and
+ * dialog draw teams' avatars through `teamAvatar`, and filter from each owner's name through
+ * `filter` when given.
  */
 export function showSections(
   page: FilesPage,
@@ -603,14 +606,15 @@ export function showSections(
     return toggle;
   };
 
+  /** The last of the blocks the nav leads with, above its notices and sections. */
+  const lead = () => [...view.querySelectorAll(`:scope > ${LEADING}`)].at(-1) ?? null;
+
   // The comment-lines sub-section comes last, so it never moves a section, and it is built after
   // the Docs & Comments tree it nests under.
   const render = (sections: readonly FileSection[]) => {
     const listings = [...sections, ...commentLinesListing(sections, commentLines)];
     dropAllBut(listings);
-    let previous =
-      [...view.querySelectorAll(".gh-prism-notice")].at(-1) ??
-      view.querySelector(".gh-prism-whats-new");
+    let previous: Element | null = [...view.querySelectorAll(".gh-prism-notice")].at(-1) ?? lead();
     for (const [order, listing] of listings.entries())
       previous = showListing(listing, order, previous);
     scrollToCurrent(listings);
@@ -908,8 +912,8 @@ export function showSections(
           text,
         ),
       );
-      const whatsNew = view.querySelector(".gh-prism-whats-new");
-      if (whatsNew) whatsNew.after(...notices);
+      const above = lead();
+      if (above) above.after(...notices);
       else view.prepend(...notices);
     },
     sections: render,

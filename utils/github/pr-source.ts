@@ -1,4 +1,5 @@
 import { PREFIX_BYTES } from "../hunk-rules/generated";
+import { type CommitSizes, commitSizeCounter } from "./commit-sizes";
 import { type PrFileDiff, parsePrDiff } from "./pr-diff";
 import {
   type DiffHead,
@@ -35,6 +36,8 @@ export interface HeadFile {
 export type PrHeadFileResult = ({ ok: true } & HeadFile) | PrFailure;
 /** A PR's head SHA and the files of its diff at that head, or why either couldn't be read. */
 export type PrHeadAndFilesResult = { ok: true; headSha: string; files: PrFileDiff[] } | PrFailure;
+/** What each of a PR's commits changes, or why it couldn't be read. */
+export type CommitSizesResult = { ok: true; sizes: CommitSizes } | PrFailure;
 
 /**
  * Whether the page shows the repository public. It only picks the route a head read takes, never
@@ -68,6 +71,8 @@ export interface PrDataSource {
     path: string,
     signal: AbortSignal,
   ): Promise<PrFileContentResult>;
+  /** What each of `pr`'s commits changes, counted as its `.patch` arrives; never cached. */
+  commitSizes(pr: PrRef, signal: AbortSignal): Promise<CommitSizesResult>;
 }
 
 interface PrCacheEntry {
@@ -145,6 +150,24 @@ function failedRead(url: string, why: unknown): PrFailure {
 function failureFor(url: string, response: Response): PrFailure {
   const problem = problemFor(response);
   return problem === "failed" ? failedRead(url, response.status) : { ok: false, problem };
+}
+
+/** Counts `response`'s `.patch` as it arrives; anything else but an empty body is a failure. */
+async function readCommitSizes(response: Response): Promise<{ ok: true; sizes: CommitSizes }> {
+  const counter = commitSizeCounter();
+  const decoder = new TextDecoder();
+  const reader = response.body?.getReader();
+  let received = 0;
+
+  for (let chunk = await reader?.read(); chunk?.value; chunk = await reader?.read()) {
+    received += chunk.value.byteLength;
+    counter.push(decoder.decode(chunk.value, { stream: true }));
+  }
+
+  const sizes = counter.sizes();
+  // A pull request of merges alone has an empty patch; an interstitial page has text but no commit.
+  if (received > 0 && Object.keys(sizes).length === 0) throw new Error("not a patch");
+  return { ok: true, sizes };
 }
 
 const readText = async (response: Response) => ({ ok: true as const, text: await response.text() });
@@ -307,6 +330,9 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
     },
 
     files,
+
+    commitSizes: (pr, signal) =>
+      fetchRead(viaGitHub(`${diffUrl(pr)}.patch`), signal, readCommitSizes),
 
     async content(pr, path, signal) {
       const entry = entryFor(pr);

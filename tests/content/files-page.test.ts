@@ -65,6 +65,7 @@ import {
   readViewed,
   reorderable,
   reviewerShieldOf,
+  routerReady,
   shieldOwner,
   showsViewed,
   stickyHeaderOf,
@@ -2199,5 +2200,42 @@ describe("emptySidesOf", () => {
     );
 
     expect(classes.size).toBe(1);
+  });
+});
+
+describe("routerReady", () => {
+  const app = (className = "") => {
+    document.body.innerHTML = `<react-app class="${className}"></react-app>`;
+    return document.querySelector("react-app") ?? expect.fail("no app");
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  it("is ready at once on a page whose app has loaded, or that has none", async () => {
+    expect(await routerReady(document)).toBe(true);
+    app("loaded");
+    expect(await routerReady(document)).toBe(true);
+  });
+
+  it("waits for the app to load", async () => {
+    const loading = app();
+    const ready = routerReady(document);
+
+    loading.classList.add("loaded");
+
+    expect(await ready).toBe(true);
+  });
+
+  it("gives up on an app that hasn't loaded after five seconds", async () => {
+    vi.useFakeTimers();
+    app();
+    const ready = routerReady(document);
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(await ready).toBe(false);
   });
 });

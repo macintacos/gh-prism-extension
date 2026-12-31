@@ -1,8 +1,8 @@
 /**
  * Renders a commit message out of GitHub's box as GitHub-flavored Markdown: its title as an `h1`,
- * led by its badge when it is a conventional commit's, its body reflowed like a README. Every
- * element is built with `el()`; no HTML string is ever parsed, so raw HTML in a message shows as
- * text. GitHub's own links in the box are copied in.
+ * led by its badge when it is a conventional commit's, its body reflowed like a README, except for
+ * the trailers that close it. Every element is built with `el()`; no HTML string is ever parsed, so
+ * raw HTML in a message shows as text. GitHub's own links in the box are copied in.
  */
 import type { Definition, List, ListItem, Nodes, Resource, Root, Table } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
@@ -40,7 +40,7 @@ export function renderCommitMessage(
 
   const conventional = parseConventionalTitle(source.title);
   const titleTree = parse(conventional?.rest ?? source.title);
-  const bodyTree = parse(source.body);
+  const bodyTree = parse(withTrailerBreaks(source.body));
   if (tooDeep(titleTree) || tooDeep(bodyTree)) return undefined;
 
   const { links } = source;
@@ -116,6 +116,20 @@ function parseCost(markdown: string): number {
     cost += chunk.length * (delimiters + (chunk.includes("[") ? chunk.length / 15 : 0));
   }
   return cost;
+}
+
+// `Signed-off-by: Ada`, or `Closes #12`, whose reference is GitHub's link and so a placeholder.
+const TRAILER = /^(?:BREAKING CHANGE|[\w-]+)(?:: +\S| \uE000.*\uE001[.,]?\s*$)/;
+
+/** `body` with a hard break between the lines of its last paragraph when all of them are trailers. */
+function withTrailerBreaks(body: string): string {
+  const lines = body.trimEnd().split("\n");
+  const start = lines.findLastIndex((line) => !line.trim()) + 1;
+  const closing = lines.slice(start);
+  if (!closing.every((line) => TRAILER.test(line))) return body;
+
+  // Two spaces: after a bare URL, GFM reads a backslash as part of the URL.
+  return [...lines.slice(0, start), closing.join("  \n")].join("\n");
 }
 
 function parse(markdown: string): Root {

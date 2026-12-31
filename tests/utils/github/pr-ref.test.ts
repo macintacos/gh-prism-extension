@@ -9,6 +9,7 @@ import {
   readGeneratedPaths,
   readPrPageHeadSha,
   readViewedSeed,
+  shaNames,
   viewedFromEmbeddedData,
 } from "../../../utils/github/pr-ref";
 import commitFilterFixture from "../../fixtures/viewed-commit-filter-page.html?raw";
@@ -34,6 +35,18 @@ const payload = (
       pullRequestsChangesRoute: { diffContents: [{ oldCommitOid: baseSha }] },
     },
   });
+
+describe("shaNames", () => {
+  it.each([
+    ["the full SHA itself", sha, sha, true],
+    ["an abbreviation, in any case", "AAAAAAA", sha, true],
+    ["another commit's abbreviation", "bbbbbbb", sha, false],
+    ["no SHA", undefined, sha, false],
+    ["no commit", "aaaaaaa", undefined, false],
+  ])("answers for %s", (_, short, full, named) => {
+    expect(shaNames(short, full)).toBe(named);
+  });
+});
 
 describe("prHeadShaFromEmbeddedData", () => {
   it.each([

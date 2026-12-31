@@ -2,6 +2,7 @@ import { findFilesPage, readChangedFiles } from "../../entrypoints/content/files
 // The `?raw` import is required: `readFileSync` throws under happy-dom.
 import classicFixture from "./classic-files-page.html?raw";
 import classicCommentsFixture from "./classic-files-page-comments.html?raw";
+import commitFilterFixture from "./commit-filter-page.html?raw";
 import commitMessageLinks from "./commit-message-links.html?raw";
 import commitMessageLists from "./commit-message-lists.html?raw";
 import commitMessageMention from "./commit-message-mention.html?raw";
@@ -32,6 +33,11 @@ export function loadViewedFixture(): void {
 /** Replaces `document.body` with the signed-in Files changed markup filtered to one commit. */
 export function loadViewedCommitFilterFixture(): void {
   document.body.innerHTML = viewedCommitFilterFixture;
+}
+
+/** Replaces `document.body` with a pull request's Files changed narrowed to one commit, whole. */
+export function loadCommitFilterFixture(): void {
+  document.body.innerHTML = commitFilterFixture;
 }
 
 /** The viewed fixture's diff anchor for `config/app.toml`, marked Viewed. */

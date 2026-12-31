@@ -19,6 +19,16 @@ export function toggleKeyOf(event: KeyboardEvent): ToggleKey | undefined {
   return undefined;
 }
 
+/**
+ * The key `event` presses with Shift, such as `J`, or `undefined` for a key pressed without it, one
+ * typed into a field, one pressed with Alt, Ctrl, or Meta too, and a held key's repeats.
+ */
+export function shiftKeyOf(event: KeyboardEvent): string | undefined {
+  if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
+    return undefined;
+  return isEditable(event.target) ? undefined : event.key;
+}
+
 /** Init for a keydown that `toggleKeyOf` reads as `key`. */
 export const toggleKeyInit = (key: ToggleKey): KeyboardEventInit =>
   key === "\\" ? { key: "\\" } : { key: "|", shiftKey: true };

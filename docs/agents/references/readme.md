@@ -42,6 +42,7 @@ chip takes the toolbar room the diff view control needs at this width. Compress 
 | `conversation` | Files changed of that pull request with the Conversation panel pinned, cropped from the window's top so the panel's header shows |
 | `code-owners` | pull request #1 in `excessive-dev/gh-prism-codeowners-sandbox` |
 | `structural` | Files changed of `macintacos/gh-prism-sandbox` pull request #4 with Structural pressed, cropped to the toolbar and the first painted file. Not #3: its Rust files get no structural paint |
+| `commit-guide` | Files changed of `macintacos/gh-prism-extension` pull request #155 with Commit guide on and its first commit open, because the sandbox's commits have one-line messages |
 | `settings` | the settings view, `popup.html` of the Chrome build at 400px wide in a viewport as tall as the view, so the pinned footer sits at the image's bottom edge, captured by emulating each colour scheme |
 | `commit` | this repository's commit `f98efef`: the sandbox's commits have one-line messages, and a message with no body renders no column |
 

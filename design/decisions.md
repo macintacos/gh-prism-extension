@@ -6,6 +6,90 @@ maintain its design direction.*
 Each entry records one design pick: what was compared, what won, and why. Add new entries
 at the top, dated.
 
+## 2026-12-30: The commit guide's message width
+
+- **Asked:** the maintainer found hard-wrapped commit bodies awkward to read in the guide,
+  and asked for them to be unwrapped at a relatively large default width, to be adjusted
+  later.
+- **Compared:** four widths, each on pull request #155's first commit and #182's twelfth,
+  in a 1440px and a 1920px window:
+  - (a) `76ch`, about 97 characters a line;
+  - (b) `96ch`, about 120;
+  - (c) `110ch`, about 140;
+  - (d) no limit, up to 215 in a 1920px window.
+- **Won:** (b), as the starting point the maintainer asked for.
+- **Why:**
+  - **It nearly fills the column at 1440px,** taking 847 of its 930px, so reflowed text no
+    longer looks hard-wrapped.
+  - **It stops short of the edge in a wide window.** With no limit, the eye loses its line
+    on the way back.
+
+## 2026-12-30: The commit guide's sidebar
+
+- **Asked:** the maintainer disliked the first sidebar, which put each commit in a grey
+  card, and asked for a better design. The collapsible commits in the main view were to
+  stay.
+- **Compared:** three variants from `/taste mockup`, each at rest, scrolled, and with 40
+  commits:
+  - (a) Stack: the commits so far above the open commit's sections, and the ones to come
+    pinned to the window's bottom edge, with long runs folded;
+  - (b) Contents: the whole commit list above the sections, as a table of contents;
+  - (c) Rail: a narrow ruler of blocks beside the sections, each as tall as its commit is
+    large.
+- **Won:** (a).
+- **Why:**
+  - **It mirrors the page.** The main view has the earlier commits above, the open one in
+    the middle, and the next ones below, and so does the sidebar.
+  - **The files keep the room.** Long runs fold to the two commits before the open one and
+    the three after it, so 250 commits take no more height than eight.
+  - **It adds no card or tint.** A commit is a line of text, so the sections stay the only
+    tinted surfaces.
+
+## 2026-12-30: The commit guide's introduction
+
+- **Asked:** the maintainer asked for a first-run introduction: a small glowing badge
+  beside the Commit guide button that opens a popup saying what the guide is and why
+  commits that each make one change read well in it. After that, a control that draws no
+  attention brings the popup back.
+- **Compared:** three variants from `/taste mockup`:
+  - (a) Card: a "New" badge, and a small card under the button with one tip;
+  - (b) Storyboard: a "See how it works" badge, and a centred dialog with a small working
+    example above three tips;
+  - (c) Side by side: a glowing dot, and a dialog comparing a hard-to-follow commit list
+    with an easy one.
+- **Won:** (b), with (a)'s "New" on the badge, in the maintainer's words, "just be 'New'
+  like the Card design does it".
+- **Why:**
+  - **The example shows what the tips describe.** It reviews two commits by itself once,
+    then the reader can use it.
+  - **No other tool is named.** The copy says what the commits already hold, and compares
+    the guide with no other product.
+  - **One introduction at a time.** While the sidebar's onboarding shows, the badge is a
+    question mark, as the what's-new block waits too.
+  - **It draws attention once.** The badge's glow pulses on a tab's first page only, and
+    becomes the question mark once the reader opens the dialog or turns the guide on.
+  - **It hides when the toolbar is narrow,** at the widths where the badge or question
+    mark would push out the diff view control.
+
+## 2026-12-30: The commit guide's main view
+
+- **Asked:** the maintainer asked for an optional beta mode that uses a pull request's
+  commit history as its guide: one section per commit, oldest first, with the message's
+  first line as the header, its body as the description, and the commit's diffs below.
+  Marking a commit reviewed collapses it and moves on.
+- **Compared:** two variants from `/taste mockup`:
+  - (a) Chapters: the commits as full-width rows above and below the open commit's diffs;
+  - (b) Margin: the commits and the open one's message in a column beside the diffs.
+- **Won:** (a), with each title's first letter capitalised, because the maintainer asked
+  for it: "group gh-prism's…" reads "Group gh-prism's…". A first word that is a name, such
+  as `readFile` or `iOS`, keeps its case.
+- **Why:**
+  - **The diffs keep the full width,** and the message reads above what it explains.
+  - **It holds at narrow widths.** At 1100px, (b) moves its column above the diffs and
+    pushes them down, which is (a) with an extra layout.
+  - **One commit is open at a time.** GitHub serves one commit's diffs to a page, and one
+    open commit is the point of the guide.
+
 ## 2026-12-05: The settings view's layout, with the master switch in a card of its own
 
 - **Asked:** the maintainer asked for six changes to the settings view:

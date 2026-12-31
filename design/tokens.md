@@ -104,7 +104,7 @@ sidebar's file-row decorations, such as the `Partial` pill, section counters, an
 scroll cue's arrow in `ui/scroll-cue.css` use `2em`, so they stay fully round. The Viewed
 box and the loading bar keep small fixed radii of their own, in `sidebar/section-tree.css`
 and `ui/loading-view.ts`, because they are too small for the medium radius. The skeleton
-lines in `diffs/order.css` and `sidebar/sections-view.css` take a fixed radius of half
+lines in `ui/diff-loading.css` and `sidebar/sections-view.css` take a fixed radius of half
 their height, so they stay round too. `exceptions.md` says why sections don't step up to a
 larger radius.
 
@@ -123,7 +123,7 @@ Motion has no token source yet, so this table is the source until the scale land
 | Row | Duration and curve | Use |
 | --- | --- | --- |
 | Feedback | 120–150 ms, `ease-out` | hover, tooltips, icon swaps, the Viewed box filling |
-| State, opening | 240 ms, `cubic-bezier(0.16, 1, 0.3, 1)` | a section or block expanding, its chevron turning open, a file's diff folding out of its header, a popover opening, the member rows Show all reveals |
+| State, opening | 240 ms, `cubic-bezier(0.16, 1, 0.3, 1)` | a section or block expanding, its chevron turning open, a file's diff folding out of its header, a popover opening, the member rows Show all reveals, the commit guide's sidebar rows moving to their new places, its introduction opening |
 | State, closing | 160 ms, `ease-out` | a section or block collapsing, its chevron turning closed, a file's diff folding into its header, a dismissal, the Conversation panel closing, a commit's message sliding or folding away |
 | Spatial | 280 ms, `cubic-bezier(0.2, 0.7, 0.2, 1)` | the sidebar's slide, sections dropping in after loading, the Conversation panel opening and pinning with the page moving beside it, a commit's message sliding or folding back |
 | Reveal | 500 ms wait, then the copy replaces the cut name in one frame; 1,000 ms holds at each end, legs at 60 px/s on `ease-in-out` | a truncated name on hover and focus (`ui/reveal.css`, `ui/reveal.ts`) |

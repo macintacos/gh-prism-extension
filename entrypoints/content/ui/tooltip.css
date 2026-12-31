@@ -1,0 +1,43 @@
+/* No GitHub hooks: every rule selects only gh-prism's own class.
+   Primer's tooltip, on a .gh-prism-tipped control while it has a data-tip, whose text it shows. It
+   opens below; the control's own sheet sets the inline side it opens from, and any other place. */
+
+.gh-prism-tipped {
+  position: relative;
+}
+
+.gh-prism-tipped[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 100;
+  padding: 4px 8px;
+  border-radius: var(--borderRadius-medium);
+  background: var(--tooltip-bgColor);
+  color: var(--tooltip-fgColor);
+  font-size: var(--text-body-size-small);
+  font-weight: var(--base-text-weight-normal);
+  line-height: var(--text-body-lineHeight-small);
+  /* Hidden, it still counts toward its scroller's overflow, so it must fit a phone. */
+  width: max-content;
+  max-width: 240px;
+  text-align: start;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease-out,
+    visibility 120ms;
+}
+
+.gh-prism-tipped[data-tip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-tipped[data-tip]::after {
+    transition: none;
+  }
+}

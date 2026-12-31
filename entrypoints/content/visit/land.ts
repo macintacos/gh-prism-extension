@@ -236,6 +236,8 @@ export interface SidebarOptions {
   readonly whatsNew?: WhatsNew;
   /** Covers the sidebar's sections and holds the j/k keys until it lifts. */
   readonly onboarding?: OnboardingOptions;
+  /** Stands Commit guide's commits around the sections in the sidebar's nav until a signal aborts. */
+  readonly commitsIn?: (nav: HTMLElement, until: AbortSignal) => void;
 }
 
 /** A page's sidebar group that mounts nothing until shown; see `showVisit`'s `showSidebar`. */
@@ -330,7 +332,7 @@ function startableSidebar(
       shown?.list.viewed(paths);
     },
     contains: (node) => latestNav?.contains(node) ?? false,
-    show(until, { whatsNew, onboarding } = {}) {
+    show(until, { whatsNew, onboarding, commitsIn } = {}) {
       if (shown) return;
 
       const live = AbortSignal.any([signal, until]);
@@ -338,6 +340,7 @@ function startableSidebar(
       latestNav = list.root;
       if (onboarding) showOnboarding(list.root, live, onboarding);
       if (whatsNew) list.root.prepend(whatsNewBlock(page.sidebar.ownerDocument, whatsNew));
+      commitsIn?.(list.root, live);
 
       const group: LandingView[] = [
         list,
@@ -400,7 +403,8 @@ function startableSidebar(
  * the Viewed tracker keeps recording on `signal` while no sidebar is shown; it is ignored while a
  * shown group is still live. A group shown after landing orders the diffs at once, with no cover.
  * `whatsNew`, when given, opens the sidebar with its block. `onboarding`, when given, covers the
- * sidebar's sections and holds the j/k keys until it lifts.
+ * sidebar's sections and holds the j/k keys until it lifts. `commitsIn`, when given, stands Commit
+ * guide's commits around the sections.
  *
  * `showOwners` shows `ownership`'s code owners on the sidebar group shown now and narrows the page
  * to `owner`'s files once the reads land, without going pending, until `until` or `signal` aborts;

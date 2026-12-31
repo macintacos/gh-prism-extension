@@ -151,12 +151,15 @@ tests stand in for are in [`github-rules.md`](github-rules.md).
   view. Which alignment the click lands on depends on the machine's speed, so the sidebar
   can stay put locally and move on CI. [`e2e/smoke.e2e.ts`](../../e2e/smoke.e2e.ts)'s
   "ticking a box doesn't scroll the sidebar" awaits the animations' `finished` first.
-- **Scroll a test's setup with `behavior: "instant"` when its fixture's `html` scrolls
-  smoothly.** A plain `scrollBy(x, y)` or `scrollTo` then animates. Firefox's `scrollY`
-  can hold still for two frames mid-animation, which passes Playwright's stability check,
-  so a hover rests the pointer on a line that scrolls away before the press.
-  [`e2e/click-to-comment.e2e.ts`](../../e2e/click-to-comment.e2e.ts)'s "holding a drag at
-  the window's bottom edge…" scrolls its start line into place this way.
+- **Give a fixture's `html` smooth scrolling only in the test that checks it, and only
+  once the page is where the test wants it.** Otherwise a glide that an earlier step
+  started, such as a menu that closes and focuses its button, moves lines under the
+  pointer. Even an instant scroll during the glide lands off by the glide's next frames,
+  so the test passes on a fast machine and fails on a slow one. Playwright's stability
+  check doesn't catch it, because Firefox's `scrollY` can hold still for two frames
+  mid-glide. [`e2e/click-to-comment.e2e.ts`](../../e2e/click-to-comment.e2e.ts)'s "holding
+  a drag at the window's bottom edge…" adds the style after it scrolls its start line into
+  place.
 - **Don't retry a `hover()` to wait for the content script.** A routed fixture's markup is
   hoverable before gh-prism starts, and a second `hover()` at the same point sends no
   `pointerover`, so a `toPass` around it never recovers. `followHoverIntent` opens a card
@@ -406,6 +409,12 @@ To check behavior live, build the extension and drive Playwright's bundled Chrom
   page's embedded data (`pageHeadSha` in
   [`utils/github/pr-port.ts`](../../utils/github/pr-port.ts)), which a full load of Files
   changed or a soft navigation from Conversation provides.
+- **Close the welcome tab Refined GitHub opens on a fresh profile before judging a page
+  beside it.** The tab puts yours in the background, where the browser slows timers and
+  GitHub's React app can take more than 9 seconds to load. Left open, it is a way to check
+  a pull request opened in a background tab.
+- **Time several loads before blaming a change for a slow one.** Alternate runs with and
+  without the change, because one run on a busy machine can double every timing.
 - **In Firefox, drive a stock headless Firefox over WebDriver BiDi.** The e2e fixture
   loads the build into Playwright's Firefox through playwright-webextext; for a live
   check, use a stock Firefox: Playwright's Firefox can't route or observe the background
@@ -413,12 +422,14 @@ To check behavior live, build the extension and drive Playwright's bundled Chrom
   Start Firefox with `--remote-debugging-port` on a fresh temporary profile, never your
   own or the dev profile, and drive it from a Node script on the global `WebSocket`:
   `session.new`, then `webExtension.install` with a copy of `.output/firefox-mv3`, since a
-  rebuild mid-check changes what Firefox reads. Set the GitHub cookies from the saved
-  `storageState` with `storage.setCookie`, then use `browsingContext.navigate`,
-  `script.evaluate`, `input.performActions`, and the `log.entryAdded` and `network.*`
-  events for evidence. By hand, load the build as a temporary add-on from
-  `about:debugging#/runtime/this-firefox`, and read session rules with
-  `await browser.declarativeNetRequest.getSessionRules()` in gh-prism's Inspect console.
+  rebuild mid-check changes what Firefox reads. Open a tab with `browsingContext.create`,
+  because the tab Firefox starts with is a privileged page that scripts can't run in. Set
+  the GitHub cookies from the saved `storageState` with `storage.setCookie`, then use
+  `browsingContext.navigate`, `script.evaluate`, `input.performActions`, and the
+  `log.entryAdded` and `network.*` events for evidence. By hand, load the build as a
+  temporary add-on from `about:debugging#/runtime/this-firefox`, and read session rules
+  with `await browser.declarativeNetRequest.getSessionRules()` in gh-prism's Inspect
+  console.
 - **Select a range of diff lines with a real Shift key, not a click modifier.** Under
   Playwright, a pointer drag across number cells, or a click and then a click with Shift
   held as real key state (`keyboard.down("Shift")`), selects a range; a click's

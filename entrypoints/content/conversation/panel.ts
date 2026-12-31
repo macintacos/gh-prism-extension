@@ -21,6 +21,7 @@ import {
   widestColumn,
 } from "../ui/column-width";
 import { el, icon, isEditable, PEOPLE_ICON, X_ICON } from "../ui/dom";
+import { followLink } from "../ui/follow-link";
 import { shiftBackslashButton } from "../ui/key-button";
 import { prismMark } from "../ui/mark";
 import { toggleKeyInit, toggleKeyOf } from "../ui/toggle-keys";
@@ -659,26 +660,10 @@ function followFrameMessages(
         doc.body.dispatchEvent(
           new KeyboardEvent("keydown", { bubbles: true, ...toggleKeyInit(event.data.key) }),
         );
-      else follow(doc, event.data.href);
+      else followLink(doc, event.data.href);
     },
     { signal },
   );
-}
-
-/** Loads `href` in the page through a link, so GitHub's router can take it without a reload. */
-function follow(doc: Document, href: string): void {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return;
-  const link = el(doc, "a", "");
-  link.href = url.href;
-  doc.body.append(link);
-  link.click();
-  link.remove();
 }
 
 /**

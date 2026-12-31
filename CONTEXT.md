@@ -113,9 +113,9 @@ sub-section entry. _Avoid_: share, in anything a reviewer reads
 **Landing**: Every file's resolved place in the sections, whole or as shares, with each
 section's line totals, built from intent or from paths alone.
 
-**Path-only**: The fallback when intent can't be read or the view is commit-filtered:
-every file keeps its path section. The sidebar says "Grouped by path". _Avoid_: degraded
-mode
+**Path-only**: The fallback when intent can't be read, or when the view is commit-filtered
+and the commit guide is off: every file keeps its path section. The sidebar says "Grouped
+by path". _Avoid_: degraded mode
 
 ### Code owners
 
@@ -200,6 +200,28 @@ A setting turns the stand-in off, leaving GitHub's counter.
 **Pill**: One section's label in the breakout: its icon and the lines it adds and removes.
 
 **Total**: The diffstat view that shows GitHub's own count.
+
+### The commit guide
+
+**Commit guide**: gh-prism's optional mode, in beta, that shows a pull request's changes
+one commit at a time, oldest first, each under its own message. It is a saved choice, off
+until the reviewer turns it on. _Avoid_: tour, walkthrough, commit mode
+
+**Open commit**: The one commit whose message and diffs the commit guide shows. Every
+other commit is a row. There is at most one.
+
+**Reviewed commit**: A commit the reviewer marked Reviewed in the commit guide. gh-prism
+stores the mark, and GitHub knows nothing of it. _Avoid_: viewed commit, because Viewed is
+GitHub's mark on a file
+
+**Trip**: The commit guide's move from the diffs on screen to a commit's, or to every
+change's. It ends when those diffs arrive, or early when the reader goes elsewhere.
+_Avoid_: navigation
+
+**Guide introduction**: The dialog that explains the commit guide, and the badge that
+opens it: "New" until the reviewer opens the dialog or turns the guide on, then a question
+mark. While the sidebar's onboarding shows, it is a question mark too. _Avoid_:
+onboarding, which is the introduction over the sidebar
 
 ### Structural diffs
 
@@ -292,6 +314,7 @@ such as the sidebar's side or Wrap lines. _Avoid_: setting
   intent is read from and cached. Keep it for the fetcher.
 - "Pin" also names a diff head's one commit and the Conversation panel's Pinned mode. Say
   diff pin for the base and head pair, and pinned for the Conversation panel's column.
+- "Reviewed" is the commit guide's mark on a commit. GitHub's mark on a file is Viewed.
 - "Reviewer" names the person reading a diff, and in `code-owners.ts` a PR reviewer.
   "Viewer" (`ownedByViewer`) is GitHub's word for the person reading the diff.
 - "Sidebar" is only gh-prism's sectioned file list, never the Conversation panel, though

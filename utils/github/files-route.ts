@@ -16,6 +16,8 @@ export interface FilesRoute {
    * `/commits/<sha>`, or `/changes/<base>..<head>`.
    */
   readonly commitFiltered: boolean;
+  /** The one commit, by a full or abbreviated SHA, a pull request's URL narrows it to. */
+  readonly commit?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export function readFilesRoute(pathname: string): FilesRoute | undefined {
     return {
       diff: { kind: "pr", owner, repo, number: Number(prNumber) },
       commitFiltered: Boolean(filter),
+      ...(isCommitSha(filter) && { commit: filter }),
     };
 
   const [, commitOwner, commitRepo, headSha] = COMMIT_PATH.exec(pathname) ?? [];
@@ -65,6 +68,10 @@ export function ownerOf(search: string): string | undefined {
 
 /** GitHub's own query parameter for "Only files owned by you", holding the viewer's login. */
 const OWNED_BY_PARAM = "owned-by[]";
+
+/** Whether `search` narrows Files changed to one owner's files, by gh-prism's filter or GitHub's. */
+export const filtersByOwner = (search: string): boolean =>
+  ownerOf(search) !== undefined || new URLSearchParams(search).has(OWNED_BY_PARAM);
 
 /**
  * `href` with the owner filter set to `owner`, a CODEOWNERS token, or cleared when `undefined`.

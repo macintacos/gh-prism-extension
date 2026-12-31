@@ -112,25 +112,33 @@ export function holdHashLine(doc: Document, { signal }: { signal: AbortSignal })
   const anchor = win?.location.hash.slice(1) ?? "";
   if (!win || !isLineAnchor(anchor) || signal.aborted) return;
 
-  const hold = new AbortController();
-  const release = () => hold.abort();
-  const timer = win.setTimeout(release, REVEAL_TIMEOUT_MS);
-  hold.signal.addEventListener("abort", () => win.clearTimeout(timer));
-  signal.addEventListener("abort", release, { signal: hold.signal });
-  // ponytail: a drag on the window's scrollbar fires none of these, so one during the hold is
-  // pulled back to the line; end the hold on it too if anyone notices.
-  for (const type of USER_INPUT)
-    win.addEventListener(type, release, { capture: true, passive: true, signal: hold.signal });
-
+  const held = untilUserActs(win, REVEAL_TIMEOUT_MS, signal);
   const land = () => {
     const page = findFilesPage(doc);
     const row = page && lineRowOfAnchor(page, anchor);
     if (page && row && !inView(page, row))
       row.scrollIntoView({ block: "center", behavior: "instant" });
   };
-  win.addEventListener("scroll", land, { passive: true, signal: hold.signal });
-  observeDiffs(doc.body, land, { signal: hold.signal });
+  win.addEventListener("scroll", land, { passive: true, signal: held });
+  observeDiffs(doc.body, land, { signal: held });
   land();
+}
+
+/**
+ * A signal that aborts once the user scrolls, clicks, or types in `win`, `ms` pass, or `signal`
+ * aborts: how long to hold the scroll position or focus against GitHub moving it.
+ */
+export function untilUserActs(win: Window, ms: number, signal: AbortSignal): AbortSignal {
+  const hold = new AbortController();
+  const release = () => hold.abort();
+  const timer = win.setTimeout(release, ms);
+  hold.signal.addEventListener("abort", () => win.clearTimeout(timer));
+  signal.addEventListener("abort", release, { signal: hold.signal });
+  // ponytail: a drag on the window's scrollbar fires none of these, so one during the hold is
+  // pulled back; end the hold on it too if anyone notices.
+  for (const type of USER_INPUT)
+    win.addEventListener(type, release, { capture: true, passive: true, signal: hold.signal });
+  return hold.signal;
 }
 
 /** Whether any of `row` shows between GitHub's sticky chrome and the viewport's bottom. */

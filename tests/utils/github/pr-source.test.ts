@@ -228,6 +228,52 @@ describe("files", () => {
 const mainBlob = "e71fdf55421d043f171eba8c32329338498cad17";
 const xBlob = "c1b0730e0133447badcfd47fd144e254807b06e1";
 
+describe("commitSizes", () => {
+  const patchUrl = "https://github.com/o/r/pull/7.patch";
+  const patch = `From ${shaA} Mon Sep 17 00:00:00 2001\nSubject: [PATCH] a\n\n${diff}-- \n2.51.0\n\n`;
+
+  it("counts each commit of the PR's .patch, read once with cookies", async () => {
+    const fetchFn = routedFetch({ [patchUrl]: async () => new Response(patch) });
+    const s = signal();
+
+    const result = await createPrDataSource(fetchFn).commitSizes(pr7, s);
+
+    expect(result).toEqual({ ok: true, sizes: { [shaA]: { files: 1, added: 1, removed: 1 } } });
+    expect(fetchFn.mock.calls).toEqual([[patchUrl, { credentials: "include", signal: s }]]);
+  });
+
+  it("reads a character cut between two chunks whole", async () => {
+    const bytes = new TextEncoder().encode(
+      patch.replace("+new", "+né\nw").replace("+1 @@", "+1,2 @@"),
+    );
+    const cutAt = bytes.indexOf(0xc3) + 1;
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, cutAt));
+        controller.enqueue(bytes.slice(cutAt));
+        controller.close();
+      },
+    });
+    const fetchFn = routedFetch({ [patchUrl]: async () => new Response(body) });
+
+    expect(await createPrDataSource(fetchFn).commitSizes(pr7, signal())).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("fails on a page that is no patch", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const fetchFn = routedFetch({ [patchUrl]: async () => new Response("<!DOCTYPE html>") });
+
+    expect(await createPrDataSource(fetchFn).commitSizes(pr7, signal())).toEqual({
+      ok: false,
+      problem: "failed",
+    });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("content", () => {
   const head: PrHead = { ...pr7, headSha: shaA };
 

@@ -9,6 +9,8 @@ export default defineConfig({
     css: {
       include: [
         /diffs\/order\.css/,
+        /guide\/chapters\.css/,
+        /guide\/stack\.css/,
         /diffs\/wrap-lines\.css/,
         /conversation\/frame\.css/,
         /conversation\/reviewer-files\.css/,
@@ -16,6 +18,7 @@ export default defineConfig({
         /message-view\.css/,
         /subject-badge\.css/,
         /loading-view\.css/,
+        /ui\/diff-loading\.css/,
         /notice\.css/,
         /owner-section\.css/,
         /ui\/pr-owners-toolbar\.css/,

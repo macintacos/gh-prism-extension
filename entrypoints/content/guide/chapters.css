@@ -1,0 +1,292 @@
+/* GitHub hooks: [data-testid="diff-content"]'s children, whose toolbar
+   (section[class*="toolbar__"]) and the 1px marker above it ([class*="stickyHeaderActivation"])
+   stay while a commit's diffs don't show; #changes-selector-button, GitHub's own commit picker;
+   --header-height, --header-height-mobile, --base-sticky-header-height, and --toolbar-offset,
+   from which GitHub sets where a file's header sticks and how far short of it a scroll to the file
+   stops; .markdown-body's line height and headings, which the message's rules outrank; and
+   title-badge.css's. */
+@import "../ui/tailwind.css" prefix(tw);
+@import "../ui/keycap.css";
+@import "../ui/tooltip.css";
+@import "../commit/title-badge.css";
+@import "./review-box.css";
+@source "./chapters.ts";
+@source "./commit-text.ts";
+@source "../ui/keycap.ts";
+@source "../ui/line-counts.ts";
+
+/* The open commit's row, which sticks between GitHub's toolbar and its file headers. */
+[data-gh-prism-guide] {
+  --gh-prism-guide-row: 48px;
+  --gh-prism-guide-top: calc(
+    var(--base-sticky-header-height, 0px) +
+    var(--header-height, 58px) +
+    var(--toolbar-offset, 0px)
+  );
+  /* Aliases, since a property can't add to its own inherited value. */
+  --gh-prism-header-height: var(--header-height, 58px);
+  --gh-prism-header-height-mobile: var(--header-height-mobile, var(--header-height, 58px));
+}
+
+/* GitHub's file headers stick, and its scrolls to a file stop, below that row. */
+[data-gh-prism-guide] > :not([class*="gh-prism-"], [class*="toolbar__"]) {
+  --header-height: calc(var(--gh-prism-header-height) + var(--gh-prism-guide-row));
+  --header-height-mobile: calc(var(--gh-prism-header-height-mobile) + var(--gh-prism-guide-row));
+}
+
+/* Whatever holds GitHub's diffs, its virtualized list included, until they are the open commit's. */
+[data-gh-prism-guide]:not([data-gh-prism-guide="shown"])
+> :not([class*="gh-prism-"], [class*="toolbar__"], [class*="stickyHeaderActivation"]),
+[data-gh-prism-guide-hidden],
+[data-gh-prism-guide] #changes-selector-button {
+  display: none !important;
+}
+
+/* GitHub fades its toolbar's background in once it sticks, so a jump would show the rows it lands
+   over through it. */
+[data-gh-prism-guide] > [class*="toolbar__"] {
+  background-color: var(--bgColor-default) !important;
+}
+
+/* The diff order covers the diffs with a loading view of its own; only one shows. */
+html[data-gh-prism-diffs="covered"] .gh-prism-guide-loading,
+[data-gh-prism-guide="shut"] > .gh-prism-diff-loading {
+  display: none;
+}
+
+/* The placeholders the reader already saw on the last page stay up. */
+html[data-gh-prism-guide-arrived] .gh-prism-loading {
+  animation: none;
+}
+
+.gh-prism-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: var(--gh-prism-guide-row);
+  border-bottom: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
+  background: var(--bgColor-default);
+}
+
+/* A pull request can have 250, whose styles GitHub's page swaps would otherwise work out anew. */
+.gh-prism-guide-row:not([data-open]) {
+  content-visibility: auto;
+}
+
+.gh-prism-guide-row[data-open] {
+  position: sticky;
+  top: var(--gh-prism-guide-top);
+  /* Over GitHub's file headers, at 5, and under its toolbar, at 100. */
+  z-index: 20;
+}
+
+/* While its tooltip shows, over the rows after the diffs too, which a short diff leaves close. */
+.gh-prism-guide-row[data-open]:has(> .gh-prism-tipped[data-tip]:is(:hover, :focus-visible)) {
+  z-index: 22;
+}
+
+/* Scrolls up over the open commit's stuck row, so the row leaves with its commit. */
+.gh-prism-guide-later {
+  position: relative;
+  z-index: 21;
+  /* Room for the last commit's row to reach the toolbar. */
+  padding-bottom: 40vh;
+  background: var(--bgColor-default);
+}
+
+.gh-prism-guide-heading {
+  outline: none;
+  font-size: var(--text-body-size-medium, 14px);
+  font-weight: var(--base-text-weight-medium, 500);
+  line-height: 1.5;
+}
+
+.gh-prism-guide-toggle {
+  height: 32px;
+  font: inherit;
+}
+
+.gh-prism-guide-row[data-open] .gh-prism-guide-heading {
+  font-size: var(--text-title-size-small, 16px);
+  font-weight: var(--base-text-weight-semibold, 600);
+}
+
+.gh-prism-guide-title {
+  white-space: nowrap;
+}
+
+.gh-prism-guide-size {
+  display: flex;
+}
+
+.gh-prism-guide-toggle:hover .gh-prism-guide-title {
+  color: var(--fgColor-accent);
+}
+
+.gh-prism-guide-row:is([data-reviewed], [data-merge]):not([data-open]) .gh-prism-guide-title {
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-guide-chevron {
+  flex-shrink: 0;
+  color: var(--fgColor-muted);
+  transition: rotate 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gh-prism-guide-toggle[aria-expanded="false"] > .gh-prism-guide-chevron {
+  rotate: -90deg;
+}
+
+.gh-prism-guide-title .gh-prism-commit-type {
+  margin-inline-end: 2px;
+}
+
+.gh-prism-guide-code {
+  padding: 0.15em 0.35em;
+  border-radius: var(--borderRadius-medium);
+  background: var(--bgColor-neutral-muted);
+  font-family: var(--fontStack-monospace);
+  font-size: 0.86em;
+}
+
+/* Quiet in a shut row; a button like GitHub's Viewed in the open one. */
+.gh-prism-guide-reviewed {
+  border: var(--borderWidth-thin, 1px) solid transparent;
+  background: none;
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-guide-reviewed:hover {
+  background: var(--control-transparent-bgColor-hover);
+  color: var(--fgColor-default);
+}
+
+.gh-prism-guide-row[data-open] > .gh-prism-guide-reviewed {
+  border-color: var(--button-default-borderColor-rest);
+  background: var(--button-default-bgColor-rest);
+  box-shadow: var(--button-default-shadow-resting);
+  color: var(--button-default-fgColor-rest);
+}
+
+.gh-prism-guide-row[data-open] > .gh-prism-guide-reviewed:hover {
+  background: var(--button-default-bgColor-hover);
+}
+
+.gh-prism-guide-reviewed:not([aria-keyshortcuts]) > .gh-prism-key {
+  display: none;
+}
+
+/* Opens leftward from the row's end, inside the page. */
+.gh-prism-guide-reviewed[data-tip]::after {
+  inset-inline-end: 0;
+}
+
+/* Starts under the title: past the chevron, the number, and their gaps. */
+.gh-prism-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0 16px 54px;
+}
+
+/* Under its parent, to outrank GitHub's .markdown-body, which sets a line height. */
+.gh-prism-guide-body > .gh-prism-guide-message {
+  max-width: 96ch;
+  font-size: var(--text-body-size-medium, 14px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* The text's size, set apart by weight alone, so none outshouts the commit's title above. */
+.gh-prism-guide-message.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 16px 8px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1em;
+}
+
+.gh-prism-guide-byline .avatar {
+  display: block;
+}
+
+.gh-prism-guide-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 20px;
+}
+
+.gh-prism-guide-end[hidden] {
+  display: none;
+}
+
+/* Opens upward, over the diffs rather than the row below. */
+.gh-prism-guide-end > .gh-prism-tipped[data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 4px);
+  inset-inline-start: 0;
+}
+
+/* The rows after the open commit's diffs start with a line of their own. */
+.gh-prism-guide-end:not([hidden]) + .gh-prism-guide-row {
+  border-top: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
+  height: calc(var(--gh-prism-guide-row) + 1px);
+}
+
+.gh-prism-guide-finished {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+}
+
+/* A phone: the title takes a second line, and the room of all it can do without. */
+@media (width < 768px) {
+  .gh-prism-guide-body {
+    padding-inline-start: 0;
+  }
+
+  .gh-prism-guide-row {
+    gap: 4px;
+  }
+
+  .gh-prism-guide-row[data-open] .gh-prism-guide-heading {
+    font-size: var(--text-body-size-medium, 14px);
+  }
+
+  .gh-prism-guide-toggle {
+    height: 44px;
+  }
+
+  .gh-prism-guide-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  .gh-prism-guide-size,
+  .gh-prism-guide-row .gh-prism-key,
+  .gh-prism-guide-reviewed-word {
+    display: none;
+  }
+
+  .gh-prism-guide-end {
+    flex-wrap: wrap;
+  }
+
+  .gh-prism-guide-finished {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-guide-chevron {
+    transition: none;
+  }
+}

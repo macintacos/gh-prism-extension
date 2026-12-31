@@ -190,6 +190,7 @@ describe("watchFilesPages", () => {
     expect(visits[1]?.route).toEqual({
       diff: { kind: "pr", owner: "o", repo: "r", number: 1 },
       commitFiltered: true,
+      commit: "04bb63f",
     });
   });
 

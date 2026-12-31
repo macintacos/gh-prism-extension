@@ -6,6 +6,7 @@
  */
 
 import { storage } from "wxt/utils/storage";
+import type { ReviewedCommits } from "./commit-guide";
 import type { WhatsNewState } from "./whats-new";
 
 /** The edge the sidebar docks on. */
@@ -97,6 +98,29 @@ export const commitMessageHidden = storage.defineItem<boolean>("sync:commitMessa
 export const structuralMode = storage.defineItem<boolean>("sync:structuralMode", {
   fallback: false,
 });
+
+/**
+ * Whether the user last left Commit guide on, which shows a pull request's changes one commit at a
+ * time; Chrome sync carries it to their other computers when on.
+ */
+export const commitGuide = storage.defineItem<boolean>("sync:commitGuide", { fallback: false });
+
+/**
+ * Whether the user has opened Commit guide's introduction or turned the guide on, after which its
+ * "New" badge is a question mark; browser sync carries it to their other browsers when on.
+ */
+export const commitGuideIntroSeen = storage.defineItem<boolean>("sync:commitGuideIntroSeen", {
+  fallback: false,
+});
+
+/**
+ * The commits the user marked reviewed in Commit guide, by pull request, the last reviewed first;
+ * kept on this computer only, since they outgrow what Chrome sync holds.
+ */
+export const reviewedCommits = storage.defineItem<readonly ReviewedCommits[]>(
+  "local:reviewedCommits",
+  { fallback: [] },
+);
 
 /**
  * Whether the user last left diffs wrapping long lines; Chrome sync carries it to their other
