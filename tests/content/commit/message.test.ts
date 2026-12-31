@@ -57,6 +57,46 @@ describe("renderCommitMessage", () => {
     expect(root.querySelector("br")).toBeNull();
   });
 
+  it("keeps each closing trailer on a line of its own", () => {
+    const root = render(
+      bodyOf(
+        "Why it changed.\n\nBREAKING CHANGE: the key moves\nCloses ",
+        issueLink(),
+        ", closes ",
+        issueLink(),
+        "\nRefs: https://example.com/a\nSigned-off-by: Ada <ada@example.com>\nCo-authored-by: Bo\n",
+      ),
+    );
+
+    const trailers = root.querySelector("p:last-child");
+    expect(trailers?.querySelector("a.issue-link")?.textContent).toBe("#14437");
+    expect(trailers?.querySelector('a[href="https://example.com/a"]')).not.toBeNull();
+    for (const br of trailers?.querySelectorAll("br") ?? []) br.replaceWith("|");
+    expect(trailers?.textContent).toBe(
+      "BREAKING CHANGE: the key moves|Closes #14437, closes #14437|Refs: https://example.com/a|Signed-off-by: Ada ada@example.com|Co-authored-by: Bo",
+    );
+  });
+
+  it.each([
+    [
+      "closing prose with a line that opens like a trailer",
+      () => ["It moves the check.\nNote: it stays."],
+    ],
+    [
+      "closing prose whose lines each open with a word and a reference",
+      () => ["See ", issueLink(), " for the reasons, and\nalso ", issueLink(), " for the rest."],
+    ],
+    [
+      "trailer-like lines before the last paragraph",
+      () => ["Before: slow\nAfter: fast\n\nThe end."],
+    ],
+  ])("reflows %s", (_, body) => {
+    const root = render(bodyOf(...body()));
+
+    expect(root.querySelector("p")).not.toBeNull();
+    expect(root.querySelector("br")).toBeNull();
+  });
+
   it("keeps each bullet's continuation lines in its own list item", () => {
     const root = render(cardOf("lists"));
 
