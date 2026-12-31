@@ -338,6 +338,7 @@ describe("openPrData", () => {
       }),
       content: vi.fn(),
       prefix: vi.fn(),
+      commitSizes: vi.fn(),
     };
 
     const connect = () => {
@@ -407,6 +408,30 @@ describe("openPrData", () => {
     expect((await listed).ok).toBe(true);
     expect(await client.files()).toMatchObject({ ok: true, headSha: sha });
     expect(urls(fetchFn)).toHaveLength(2);
+  });
+});
+
+describe("commit sizes over the port", () => {
+  const patch = `From ${sha} Mon Sep 17 00:00:00 2001\nSubject: [PATCH] a\n\n${diff}`;
+
+  it("reads a pull request's from its patch", async () => {
+    const fetchFn = routedFetch({ [`${base}/pull/7.patch`]: async () => new Response(patch) });
+    const client = openPrData(harness(fetchFn).connect, pr, sha);
+
+    expect(await client.commitSizes()).toEqual({
+      ok: true,
+      sizes: { [sha]: { files: 1, added: 1, removed: 1 } },
+    });
+  });
+
+  it("asks nothing for a single commit, which has no list of its own", async () => {
+    const { connect } = harness(routedFetch({}));
+
+    expect(await openPrData(connect, commit, undefined).commitSizes()).toEqual({
+      ok: false,
+      problem: "failed",
+    });
+    expect(connect).not.toHaveBeenCalled();
   });
 });
 

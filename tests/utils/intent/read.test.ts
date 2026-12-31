@@ -479,6 +479,7 @@ function fakeClient(
       ok: false as const,
       problem: "failed" as const,
     })),
+    commitSizes: vi.fn(),
     close: vi.fn(),
   };
 }

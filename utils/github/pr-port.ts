@@ -11,6 +11,7 @@ import {
   readPrPageHeadSha,
 } from "./pr-ref";
 import type {
+  CommitSizesResult,
   PrDataSource,
   PrFailure,
   PrFileContentResult,
@@ -30,7 +31,8 @@ export type PrDataRequest =
   | { kind: "files"; pr: DiffHead }
   | { kind: "content"; pr: DiffHead & PublicHint; path: string }
   | { kind: "prefix"; pr: DiffHead & PublicHint; path: string }
-  | { kind: "structural"; pr: DiffHead & PublicHint; path: string };
+  | { kind: "structural"; pr: DiffHead & PublicHint; path: string }
+  | { kind: "commitSizes"; pr: PrRef };
 
 type PrDataResultsByKind = {
   headAndFiles: PrHeadAndFilesResult;
@@ -38,6 +40,7 @@ type PrDataResultsByKind = {
   content: PrHeadFileResult;
   prefix: PrFileContentResult;
   structural: FileChangesResult;
+  commitSizes: CommitSizesResult;
 };
 type PrDataResult = PrDataResultsByKind[PrDataRequest["kind"]];
 
@@ -82,6 +85,11 @@ export interface PrDataClient {
    * nothing to compare answers `not-applicable` or `unsupported`. Only Structural mode calls it.
    */
   structural(path: string): Promise<FileChangesResult>;
+  /**
+   * What each of a pull request's commits changes; `failed` on a commit's client. Only Commit guide
+   * calls it.
+   */
+  commitSizes(): Promise<CommitSizesResult>;
   close(): void;
 }
 
@@ -139,9 +147,9 @@ function isSafePath(path: unknown): path is string {
 
 function asRequest(value: unknown): PrDataRequest | undefined {
   if (!isObject(value)) return undefined;
-  if (value.kind === "headAndFiles") {
+  if (value.kind === "headAndFiles" || value.kind === "commitSizes") {
     const pr = asPrRef(value.pr);
-    return pr && { kind: "headAndFiles", pr };
+    return pr && { kind: value.kind, pr };
   }
   if (value.kind === "files") {
     const pr = asDiffHead(value.pr);
@@ -178,6 +186,8 @@ function answer({ source, structural, request, signal }: Answering): Promise<PrD
       return source.prefix(request.pr, request.path, signal);
     case "structural":
       return structural(request.pr, request.path, signal);
+    case "commitSizes":
+      return source.commitSizes(request.pr, signal);
   }
 }
 
@@ -333,6 +343,7 @@ export function openPrData(
     fileContent: (path) => atHead((head) => send({ kind: "content", pr: head, path })),
     filePrefix: (path) => atHead((head) => send({ kind: "prefix", pr: head, path })),
     structural: (path) => atHead((head) => send({ kind: "structural", pr: head, path })),
+    commitSizes: async () => (pr.kind === "pr" ? send({ kind: "commitSizes", pr }) : FAILED),
     close() {
       closed = true;
       pending.clear();

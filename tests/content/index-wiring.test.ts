@@ -149,6 +149,7 @@ const fakeClient = (): PrDataClient => ({
   fileContent: () => new Promise(() => {}),
   filePrefix: () => new Promise(() => {}),
   structural: () => new Promise(() => {}),
+  commitSizes: () => new Promise(() => {}),
   close: vi.fn(),
 });
 
