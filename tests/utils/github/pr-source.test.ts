@@ -99,17 +99,46 @@ describe("files", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps one commit per repository, so another commit replaces it", async () => {
-    const fetchFn = okFetch();
-    const source = createPrDataSource(fetchFn);
-    const atA: CommitHead = { kind: "commit", owner: "o", repo: "r", headSha: shaA };
+  describe("over a repository's commits", () => {
+    const at = (digit: string): CommitHead => ({
+      kind: "commit",
+      owner: "o",
+      repo: "r",
+      headSha: digit.repeat(40),
+    });
+    /** Reads the commits `digits` name, in turn, and returns the digits of those fetched. */
+    async function fetchedFor(digits: string): Promise<string> {
+      const fetchFn = okFetch();
+      const source = createPrDataSource(fetchFn);
+      for (const digit of digits) await source.files(at(digit), signal());
+      return fetchFn.mock.calls
+        .map(([url]: unknown[]) => String(url).split("/commit/")[1]?.[0])
+        .join("");
+    }
 
-    await source.files(atA, signal());
-    await source.files(atA, signal());
-    await source.files({ ...atA, headSha: shaB }, signal());
-    await source.files(atA, signal());
+    it("fetches each once for a reader going back and forth", async () => {
+      expect(await fetchedFor("abab")).toBe("ab");
+    });
 
-    expect(fetchFn).toHaveBeenCalledTimes(3);
+    it("keeps the last four read, and fetches an older one again", async () => {
+      expect(await fetchedFor("abcd" + "a" + "e" + "a" + "b")).toBe("abcdeb");
+    });
+
+    it("keeps a diff that arrives after another commit's read started", async () => {
+      const { release, held } = heldResponses();
+      const fetchFn = okFetch()
+        .mockImplementationOnce(held(diff))
+        .mockImplementationOnce(held(diff));
+      const source = createPrDataSource(fetchFn);
+
+      const reads = [source.files(at("a"), signal()), source.files(at("b"), signal())];
+      for (const respond of release) respond();
+      await Promise.all(reads);
+      await source.files(at("a"), signal());
+      await source.files(at("b"), signal());
+
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("serves a repeat request for the same head from cache", async () => {

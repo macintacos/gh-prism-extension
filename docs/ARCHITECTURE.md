@@ -843,7 +843,11 @@ over, and a trip that ends anywhere else stops it. When GitHub renders another p
 the trip sets out once more and its read carries on. A trip back to the commit the visit
 already reads starts no second read. The guide reads only where the reader is going, never
 the commit after that. A finished read is kept in extension storage by the commit's SHA,
-so a return to that commit downloads nothing, however long the reader took.
+so a return to that commit downloads nothing, however long the reader took. While the
+background runs, it also keeps in memory the diffs of the last four commits asked for in
+each repository, for a read the reader left before it finished and for Structural mode on
+a commit's own page, which needs the diff itself. With Structural mode on, a return to
+that page after the background has stopped downloads the diff again.
 
 **A press on the button.** A press on a toolbar GitHub hasn't hydrated yet replaces the
 button before the release, so no click fires. `guide.ts` builds one `pressGuard` for each
