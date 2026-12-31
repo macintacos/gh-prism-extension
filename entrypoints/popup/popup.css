@@ -10,6 +10,7 @@
 @import "../content/ui/tailwind.css" prefix(tw);
 @import "../content/ui/mark.css";
 @source "./settings-view.ts";
+@source "../content/ui/button.ts";
 
 /* A fixed width, so the popup doesn't resize when the notice appears. */
 body {

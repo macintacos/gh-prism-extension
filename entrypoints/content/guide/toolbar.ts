@@ -1,6 +1,7 @@
 /** The Commit guide's button in GitHub's Files changed toolbar, and how far the review has got. */
 
 import { type FilesPage, findFilesToolbar, findTreeToggle } from "../files-page";
+import { SMALL_BUTTON_FRAME } from "../ui/button";
 import { el } from "../ui/dom";
 import { prismGlyph } from "../ui/mark";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
@@ -77,7 +78,7 @@ export function showGuideToolbar(
   const button = el(
     doc,
     "button",
-    "gh-prism-guide-button gh-prism-tipped tw:inline-flex tw:shrink-0 tw:items-center tw:gap-1.5 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:rounded-medium tw:text-body-small tw:font-medium tw:whitespace-nowrap tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-guide-button gh-prism-tipped ${SMALL_BUTTON_FRAME}`,
     prismGlyph(doc, { class: "tw:text-fg-muted" }),
     el(doc, "span", "gh-prism-guide-label", "Commit guide"),
     el(

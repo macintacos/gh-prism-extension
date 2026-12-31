@@ -7,6 +7,7 @@
 @import "../ui/scroll-cue.css";
 @import "../ui/owner-identity.css";
 @source "./sections-view.ts";
+@source "../ui/button.ts";
 @source "../ui/line-counts.ts";
 @source "./whats-new.ts";
 @source "./onboarding.ts";

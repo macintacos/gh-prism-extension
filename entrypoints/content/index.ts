@@ -99,6 +99,7 @@ import {
   isPublicRepo,
   routerReady,
 } from "./files-page";
+import type { ReadIntent } from "./guide/commit-reader";
 import { commitGuide } from "./guide/guide";
 import { savedMarks } from "./guide/marks";
 import type { DiffstatChoice, DiffstatOptions } from "./header/diffstat-view";
@@ -231,6 +232,8 @@ export default defineContentScript({
       { pinned: savedPinned, open: savedOpen, width: savedConversationWidth },
       fitsPinned(window),
     );
+    const readIntentOf: ReadIntent = (route, until) =>
+      shareIntent((onProgress) => intentFor(route, until, sources, onProgress));
     // One for the tab: GitHub loads each commit's diffs as a page of its own, and the review
     // carries across them.
     const guide = commitGuide(window, {
@@ -250,6 +253,7 @@ export default defineContentScript({
         },
         marks: savedMarks(),
       },
+      read: readIntentOf,
       afterLanding: (intent, task) => afterLanding(intent)(task),
       routerReady,
       signal: ctx.signal,
@@ -265,10 +269,8 @@ export default defineContentScript({
       window,
       {
         onVisit: (route, visit) => {
-          const read = (asked: FilesRoute) =>
-            shareIntent((onProgress) => intentFor(asked, visit, sources, onProgress));
-          const unguided = once(() => read(route));
-          const guided = guide.visit(route, visit, { read, unguided });
+          const unguided = once(() => readIntentOf(route, visit));
+          const guided = guide.visit(route, visit, unguided);
           const teamMembers = teamMembersReader(fetch, visit);
           const teamAvatar = teamAvatarReader(fetch, visit);
           const teamRoster = teamRosterReader(fetch, visit);

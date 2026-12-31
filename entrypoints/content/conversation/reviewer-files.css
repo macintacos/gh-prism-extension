@@ -13,6 +13,7 @@
 @import "../ui/pr-owners.css";
 @source "./reviewer-files.ts";
 @source "../ui/owners-dialog.ts";
+@source "../ui/button.ts";
 @source "../ui/file-list.ts";
 
 /* Primer opens these tooltips as the pointer enters, before the popup's hover delay ends. */

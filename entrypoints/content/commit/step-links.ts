@@ -7,6 +7,7 @@
 import type { NextCommit } from "@/utils/github/next-commit";
 import type { CommitHead } from "@/utils/github/pr-ref";
 import { type FilesPage, findCommitHeader } from "../files-page";
+import { DEFAULT_SMALL_BUTTON } from "../ui/button";
 import { CHEVRON_RIGHT_ICON, el, icon } from "../ui/dom";
 import { keycap } from "../ui/keycap";
 import { shiftKeyOf } from "../ui/toggle-keys";
@@ -108,7 +109,7 @@ function stepLink(
   const link = el(
     doc,
     "a",
-    "gh-prism-commit-step tw:relative tw:inline-flex tw:items-center tw:gap-1 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:not-first:-ms-px tw:first:rounded-s-medium tw:last:rounded-e-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:[box-shadow:var(--button-default-shadow-resting)] tw:text-[color:var(--button-default-fgColor-rest)] tw:[font-family:var(--fontStack-sansSerif)] tw:text-body-small tw:font-medium tw:no-underline tw:hover:z-1 tw:hover:no-underline tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:z-1 tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:z-1 tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-commit-step gh-prism-name-tipped ${DEFAULT_SMALL_BUTTON} tw:gap-1 tw:px-2 tw:not-first:-ms-px tw:first:rounded-s-medium tw:last:rounded-e-medium tw:[font-family:var(--fontStack-sansSerif)] tw:no-underline tw:hover:z-1 tw:hover:no-underline tw:active:z-1 tw:focus-visible:z-1`,
     ...content,
   );
   link.classList.add(name);

@@ -246,15 +246,16 @@ While a pull request's narrow layout has its "Files" overlay open, `land` also o
 the overlay's copy of the tree and lists from it, telling each view through `shownIn`
 before it re-lists. One visit reads each intent once: `index.ts` wraps the read in
 `shareIntent`, so every page of the visit joins the same read. A pull request's visit can
-land two, the commit guide's and the one without it (§ The commit guide). A header tab's
-visit reads intent the same way, and `showHeaderTab` mounts only the diffstat on each of
-its pages. A visit to a pull request's whole diff names that pull request to the diffstat,
-and the browser tab's `DiffstatChoice` holds the breakout last landed for it. A later
-visit to the same pull request shows that breakout while its own read runs, so moving
-between Files changed and a header tab never flashes GitHub's total, and its own breakout
-replaces it once the read lands. A commit and a commit filter save none. On the commit
-guide's open commit, the header still shows the breakout held for the whole pull request,
-or GitHub's total when none is held, while the file headers show the commit's own.
+land two: the one without the commit guide, and the guide's, which can start before the
+visit does (§ The commit guide). A header tab's visit reads intent the same way, and
+`showHeaderTab` mounts only the diffstat on each of its pages. A visit to a pull request's
+whole diff names that pull request to the diffstat, and the browser tab's `DiffstatChoice`
+holds the breakout last landed for it. A later visit to the same pull request shows that
+breakout while its own read runs, so moving between Files changed and a header tab never
+flashes GitHub's total, and its own breakout replaces it once the read lands. A commit and
+a commit filter save none. On the commit guide's open commit, the header still shows the
+breakout held for the whole pull request, or GitHub's total when none is held, while the
+file headers show the commit's own.
 
 ## Settings and the feature lifecycle
 
@@ -787,6 +788,7 @@ page. The rest of `guide/` splits the work:
 | `chapters.ts` | draws the commits as rows around the diffs |
 | `stack.ts` | draws the commits around the sidebar's sections, pinned to the window's edges |
 | `trip.ts` | moves between commits |
+| `commit-reader.ts` | reads a commit's intent, from when a trip sets out for it |
 | `review.ts` | holds one pull request's commits, sizes, and reviewed marks for the tab |
 | `marks.ts` | saves the reviewed marks |
 | `toolbar.ts` | draws the button, the progress, and the notice for why the guide can't show |
@@ -834,6 +836,13 @@ a trip too. While it is off, it leaves those moves alone. `trip.ts` follows a li
 `<body>`, outside GitHub's React app, because a link inside the app reloads the page. When
 GitHub's router isn't ready within 5 seconds, as in a tab opened in the background, or the
 trip hasn't arrived after 12, it loads the page outright.
+
+A trip the guide sets out on to a commit starts reading that commit's intent at once,
+because GitHub can take a second or more to bring the page. The visit there takes the read
+over, and a trip that ends anywhere else stops it. When GitHub renders another page first,
+the trip sets out once more and its read carries on. A trip back to the commit the visit
+already reads starts no second read. The guide reads only where the reader is going, never
+the commit after that.
 
 **Remembering.** Browser sync carries the choice and whether the reader has seen the
 introduction. While the sidebar's onboarding shows, the introduction's badge waits as a
@@ -1157,13 +1166,13 @@ roster read waits for Show all or a member search. `showPrOwnersButton` in
 [`ui/pr-owners-toolbar.ts`](../entrypoints/content/ui/pr-owners-toolbar.ts) mounts the
 button on its own: once the reads settle, it finds the toolbar row with `findFilesToolbar`
 and places the button right after the Conversation button when one is in the row, else
-first. Its stylesheet, `ui/pr-owners.css`, is plain CSS holding the button's base look and
-tooltip, and each host sizes and places it with its own rules. On Files changed those
-rules live in `ui/pr-owners-toolbar.css`, which imports `ui/pr-owners.css` and mounts as a
-head `<style>` while the button shows. On the Conversation tab,
-`conversation/reviewer-files.ts` puts the same button just before each Reviewers heading
-that `findReviewersHeadings` in `files-page.ts` finds, at the heading's inline end. That
-button opens the dialog from the ownership the tab has already read.
+first. Its stylesheet, `ui/pr-owners.css`, is plain CSS that holds the button's base look
+and imports `ui/tooltip.css` for its tooltip, and each host sizes and places it with its
+own rules. On Files changed those rules live in `ui/pr-owners-toolbar.css`, which imports
+`ui/pr-owners.css` and mounts as a head `<style>` while the button shows. On the
+Conversation tab, `conversation/reviewer-files.ts` puts the same button just before each
+Reviewers heading that `findReviewersHeadings` in `files-page.ts` finds, at the heading's
+inline end. That button opens the dialog from the ownership the tab has already read.
 `conversation/reviewer-files.css` imports `ui/pr-owners.css` too.
 
 On the Conversation tab, a code-owner shield beside a PR reviewer in a Reviewers list
@@ -1771,7 +1780,7 @@ entrypoints/
     diffs/               diff order, reveal, j/k file keys, on-screen and Viewed tracking; structural.ts and structural.css, the structural painter and its sheet; structural-files.ts, a visit's structural answers; structural-mode.ts, Structural mode on a page; structural-notices.ts and structural-notices.css, its per-file notices and loading line; view-control.ts and view-control.css, the Unified, Split, and Structural control before the layout gear; structural-intro.ts, the Structural segment's popover and popup; prism-menu.ts and prism-menu.css, gh-prism's group in the diff settings menu; click-to-comment.ts and click-to-comment.css, click anywhere on a line to comment; mark-on-collapse.ts, marking files Viewed when collapsed; file-headers.ts and file-headers.css, the clickable file header bar; file-fold.ts, a file's diff folding into and out of its header; wrap-lines.ts and wrap-lines.css, the Wrap lines item and the unwrapped view; side-scroll.ts, each file's sideways scroll
     header/              diffstat breakout
     conversation/        a code owner's files popup and gh-prism's shield, in the Reviewers lists and beside Conversation and Files changed comment authors; the Conversation panel and its button, dressing its frame, and the messages the frame posts
-    ui/                  shared DOM helpers, file list, popup placer, hover intent, loading view, placeholder diffs, code owner details dialog, gh-prism's mark, Markdown subset, the link GitHub's router follows, name reveal, column separator, block fold keyframes, view-transition glide, keycaps and the Shift+\ toolbar button, a visit's press guard for controls GitHub re-mounts mid-press, Tailwind tokens
+    ui/                  shared DOM helpers, file list, popup placer, hover intent, loading view, placeholder diffs, code owner details dialog, gh-prism's mark, Markdown subset, the link GitHub's router follows, name reveal, column separator, block fold keyframes, view-transition glide, keycaps and the Shift+\ toolbar button, Primer's Buttons and tooltip, a visit's press guard for controls GitHub re-mounts mid-press, Tailwind tokens
 utils/
   github/                routes, diff parsing, the PR data port and source, code owners and reviewers
     conversation-frame.ts  the per-tab session rule that lets only the Conversation panel frame a PR's Conversation tab, and the panel's request for it

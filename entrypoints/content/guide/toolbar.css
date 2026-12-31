@@ -3,6 +3,7 @@
 @import "../ui/tailwind.css" prefix(tw);
 @import "../ui/tooltip.css";
 @source "./toolbar.ts";
+@source "../ui/button.ts";
 
 .gh-prism-guide-tools {
   display: flex;

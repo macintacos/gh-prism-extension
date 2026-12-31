@@ -6,6 +6,7 @@
  */
 
 import { readSetting, type SwitchSetting } from "../../utils/settings";
+import { DEFAULT_BUTTON, PRIMARY_BUTTON } from "../content/ui/button";
 import { el, icon } from "../content/ui/dom";
 import { prismMark } from "../content/ui/mark";
 
@@ -164,13 +165,6 @@ const OFFER = "Open GitHub tabs keep what they show until they reload.";
 const RELOAD = "Reload GitHub tabs";
 const NOT_NOW = "Not now";
 
-// Primer's medium Button, default and primary, as <button>s; classic/notice.ts's PRIMARY is the <a>
-// form.
-const BUTTON =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-[color:var(--button-default-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-const PRIMARY =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-
 /**
  * The offer to reload GitHub's open tabs: an announced sentence over two Buttons, empty until `show`.
  */
@@ -180,8 +174,8 @@ function reloadOffer(
 ): { root: HTMLElement; show: (masterToggle: HTMLButtonElement) => Promise<void> } {
   const sentence = el(doc, "p", `gh-prism-settings-offer ${SENTENCE}`);
   sentence.setAttribute("role", "status");
-  const reload = el(doc, "button", PRIMARY, RELOAD);
-  const notNow = el(doc, "button", BUTTON, NOT_NOW);
+  const reload = el(doc, "button", PRIMARY_BUTTON, RELOAD);
+  const notNow = el(doc, "button", DEFAULT_BUTTON, NOT_NOW);
   reload.type = "button";
   notNow.type = "button";
   // `hidden` goes on a bare wrapper: the inner row's `tw:flex` would override it.

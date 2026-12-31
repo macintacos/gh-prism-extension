@@ -7,7 +7,8 @@
  * This module decides whether the guide shows on a visit, and what the page lands while it does.
  * `tour.ts` follows the reader through the commits on a page, `chapters.ts` draws them around the
  * diffs and `stack.ts` around the sidebar's files, `trip.ts` moves between them through GitHub's
- * router, and `review.ts` keeps what is reviewed above any one page.
+ * router, `commit-reader.ts` reads the intent of the one it moves to, and `review.ts` keeps what is
+ * reviewed above any one page.
  */
 
 import { type FilesRoute, filtersByOwner, readFilesRoute } from "@/utils/github/files-route";
@@ -17,6 +18,7 @@ import { once } from "@/utils/once";
 import { untilUserActs } from "../diffs/reveal";
 import type { FilesPage } from "../files-page";
 import { showDiffsComing } from "./chapters";
+import { type CommitReader, commitReader, type ReadIntent } from "./commit-reader";
 import { type GuideIntroOptions, guideIntro, settleIntro } from "./intro";
 import { type CommitReview, commitReview, type ReviewSources } from "./review";
 import {
@@ -40,6 +42,7 @@ export interface GuideOptions {
   readonly save: (on: boolean) => void;
   readonly intro: GuideIntroOptions;
   readonly sources: ReviewSources;
+  readonly read: ReadIntent;
   /** Runs a task once an intent's sections have drawn and the browser is idle. */
   readonly afterLanding: (intent: PendingIntent, task: () => void) => void;
   /** Whether GitHub's router takes link clicks, once it does or has had its time to. */
@@ -50,15 +53,15 @@ export interface GuideOptions {
 
 /** The tab's guide, with one review per pull request. */
 export interface CommitGuide {
-  /** The guide on one visit to `route`; `undefined` outside a pull request. */
-  visit(route: FilesRoute, visit: AbortSignal, reads: GuideReads): GuideVisit | undefined;
-}
-
-export interface GuideReads {
-  /** Starts reading a route's intent. */
-  read(route: FilesRoute): PendingIntent;
-  /** The visit's intent without the guide, read at the first call and shared after. */
-  unguided(): PendingIntent;
+  /**
+   * The guide on one visit to `route`; `undefined` outside a pull request. `unguided` is the
+   * visit's intent without the guide, read at the first call and shared after.
+   */
+  visit(
+    route: FilesRoute,
+    visit: AbortSignal,
+    unguided: () => PendingIntent,
+  ): GuideVisit | undefined;
 }
 
 export interface GuideVisit {
@@ -86,6 +89,7 @@ const NEVER: PendingIntent = () => new Promise(() => {});
 export function commitGuide(win: Window, options: GuideOptions): CommitGuide {
   const reviews = new Map<string, CommitReview>();
   const travel = trips(win, options);
+  const commitReads = commitReader(options.read);
   const shownFor = new WeakMap<Element, FilesRoute>();
   const toolbarFocus: ToolbarFocus = { on: undefined };
   let wentBackTo: string | undefined;
@@ -101,17 +105,18 @@ export function commitGuide(win: Window, options: GuideOptions): CommitGuide {
   };
 
   return {
-    visit(route, visit, reads) {
+    visit(route, visit, unguided) {
       if (route.diff.kind !== "pr") return undefined;
       const pr = route.diff;
       const wentBack = wentBackTo === win.location.href;
       wentBackTo = undefined;
       return visitGuide(win, visit, {
         ...options,
-        ...reads,
+        unguided,
         route,
         pr,
         travel,
+        commitReads,
         shownFor,
         toolbarFocus,
         wentBack,
@@ -129,10 +134,12 @@ interface ToolbarFocus {
   on: ToolbarPart | undefined;
 }
 
-interface VisitOptions extends GuideOptions, GuideReads {
+interface VisitOptions extends GuideOptions {
+  readonly unguided: () => PendingIntent;
   readonly route: FilesRoute;
   readonly pr: PrRef;
   readonly travel: Trips;
+  readonly commitReads: CommitReader;
   readonly review: CommitReview;
   /** What the URL named when each page's diffs were first shown, by their element. */
   readonly shownFor: WeakMap<Element, FilesRoute>;
@@ -142,7 +149,7 @@ interface VisitOptions extends GuideOptions, GuideReads {
 }
 
 function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): GuideVisit {
-  const { route, pr, travel, review, shownFor, toolbarFocus, wentBack } = options;
+  const { route, pr, travel, commitReads, review, shownFor, toolbarFocus, wentBack } = options;
   const { choice, save, afterLanding, intro } = options;
   const { commit } = route;
   // A link to a file, a comment, or one owner's files asks for that, not for a tour.
@@ -162,8 +169,9 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
   const hrefOf = (sha: string | undefined) =>
     `${win.location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/changes` +
     `${sha ? `/${sha}` : ""}${win.location.search}`;
-  const intents = visitIntents(options);
-  // Read ahead of the visit's first page, which GitHub can take a while to render.
+  const intents = visitIntents(visit, options);
+  // Read ahead of the visit's first page, which GitHub can take a while to render, and before
+  // `arrive` ends the trip, which stops a read not yet taken over.
   if (!showing) options.unguided();
   else (intents.commit ?? intents.changes)();
 
@@ -180,7 +188,15 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
     if (isHere && hasDiffsOf(page, to)) return travel.turnBack();
 
     const awaitsVisit = win.location.pathname !== visitPathname;
-    travel.setOut({ to, href: hrefOf(to), from: page.diffs, lands, awaitsVisit });
+    const { over } = travel.setOut({
+      to,
+      href: hrefOf(to),
+      from: page.diffs,
+      lands,
+      awaitsVisit,
+    });
+    // The visit already reads its own commit.
+    if (to && !isAt(route, to)) commitReads.startAhead(pr, to, over);
   };
   /** While the guide shows, joins a trip under way when `page` still shows another URL's diffs. */
   const joinTrip = (page: FilesPage) => {
@@ -200,7 +216,7 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
     if (trip.from === page.diffs && !(isDestination && hasDiffsOf(page, trip.to))) return undefined;
 
     if (!isDestination && !trip.retried && win.location.pathname === trip.at) {
-      travel.setOut({ ...trip, from: page.diffs, retried: true });
+      travel.retry(page.diffs);
       return undefined;
     }
     travel.end();
@@ -299,7 +315,10 @@ interface VisitIntents {
   readonly commit: (() => PendingIntent) | undefined;
 }
 
-function visitIntents({ route, pr, review, wentBack, read, unguided }: VisitOptions): VisitIntents {
+function visitIntents(
+  visit: AbortSignal,
+  { route, pr, review, wentBack, commitReads, unguided }: VisitOptions,
+): VisitIntents {
   const { commit } = route;
   return {
     changes: once(() => {
@@ -307,15 +326,7 @@ function visitIntents({ route, pr, review, wentBack, read, unguided }: VisitOpti
       const leaves = review.read().then((known) => known && review.next() !== undefined);
       return async (onProgress) => ((await leaves) ? NEVER : unguided())(onProgress);
     }),
-    commit:
-      commit === undefined
-        ? undefined
-        : once(() =>
-            read({
-              diff: { kind: "commit", owner: pr.owner, repo: pr.repo, headSha: commit },
-              commitFiltered: false,
-            }),
-          ),
+    commit: commit === undefined ? undefined : once(() => commitReads.read(pr, commit, visit)),
   };
 }
 

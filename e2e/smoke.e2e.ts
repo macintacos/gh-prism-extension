@@ -4339,6 +4339,8 @@ test("Enter on a code owner card's Scroll down pages its list to the end, then h
   const card = page.locator(".gh-prism-reviewer-files");
   const arrow = card.getByRole("button", { name: "Scroll down" });
 
+  // Hidden until the card's first frame, the arrow is no Tab stop yet.
+  await expect(arrow).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(arrow).toBeFocused();
 

@@ -17,6 +17,7 @@ import {
   startPaneOf,
   treeToggleButtonOf,
 } from "../files-page";
+import { INVISIBLE_ICON_BUTTON } from "../ui/button";
 import { type ColumnWidthChoice, columnSeparator } from "../ui/column-width";
 import { el, icon } from "../ui/dom";
 import { glide, glides } from "../ui/glide";
@@ -241,7 +242,7 @@ export function dockSidebar(
   const button = el(
     doc,
     "button",
-    "gh-prism-side-switch tw:relative tw:shrink-0 tw:place-content-center tw:size-[var(--control-small-size,28px)] tw:p-0 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-iconColor-rest)] tw:[font:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-[color:var(--button-invisible-iconColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-side-switch gh-prism-name-tipped ${INVISIBLE_ICON_BUTTON} tw:size-[var(--control-small-size,28px)] tw:[font:inherit]`,
     icon(doc, ARROW_SWITCH, {}),
   );
   button.type = "button";

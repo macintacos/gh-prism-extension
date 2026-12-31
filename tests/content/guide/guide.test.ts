@@ -47,8 +47,9 @@ let introSeen: Mock<() => void>;
 let guide: CommitGuide;
 /** Every link the guide had GitHub's router follow. */
 let followed: string[];
-/** What each page's intent read, by the route it was asked for. */
+/** What the guide read, by the route it was asked for, and until when. */
 let readFor: string[];
+let readUntil: Map<string, AbortSignal>;
 let page = new AbortController();
 let visit = new AbortController();
 
@@ -82,12 +83,20 @@ function goToConversation(): void {
   document.dispatchEvent(new Event("soft-nav:end"));
 }
 
+function read(asked: FilesRoute, until: AbortSignal): PendingIntent {
+  const name = asked.diff.kind === "commit" ? asked.diff.headSha : "whole";
+  readFor.push(name);
+  readUntil.set(name, until);
+  return () => landed;
+}
+
 function visitTo(route: FilesRoute): ReturnType<CommitGuide["visit"]> {
-  const read = (asked: FilesRoute): PendingIntent => {
-    readFor.push(asked.diff.kind === "commit" ? asked.diff.headSha : "whole");
-    return () => landed;
-  };
-  return guide.visit(route, visit.signal, { read, unguided: once(() => read(route)) });
+  const { signal } = visit;
+  return guide.visit(
+    route,
+    signal,
+    once(() => read(route, signal)),
+  );
 }
 
 function mount(visited: ReturnType<CommitGuide["visit"]>): ShownGuide {
@@ -126,6 +135,7 @@ beforeEach(() => {
   introSeen = vi.fn();
   followed = [];
   readFor = [];
+  readUntil = new Map();
   const sources: ReviewSources = {
     commits: async () => commits,
     sizes: async () => undefined,
@@ -139,6 +149,7 @@ beforeEach(() => {
     save: (on) => saved.push(on),
     intro: { choice: { seen: false }, save: introSeen },
     sources,
+    read,
     afterLanding: (_intent, task) => task(),
     routerReady: async () => routerIsReady,
     signal: tab.signal,
@@ -253,15 +264,15 @@ describe("opening a pull request's changes", () => {
     marks.add(A);
 
     const { intent } = arrive(WHOLE);
-    const read = vi.fn();
-    void Promise.resolve(intent(() => {})).then(read);
+    const landing = vi.fn();
+    void Promise.resolve(intent(() => {})).then(landing);
     await settle();
 
     expect(followed).toEqual([at(B)]);
     expect(openSha()).toBe(B);
     expect(showsDiffs()).toBe("coming");
-    expect(readFor).toEqual([]);
-    expect(read).not.toHaveBeenCalled();
+    expect(readFor).toEqual([B]);
+    expect(landing).not.toHaveBeenCalled();
   });
 
   it("stays, with every commit shut, once all are reviewed", async () => {
@@ -359,12 +370,12 @@ describe("a commit's page", () => {
     await settle();
 
     const { intent } = arrive(at(B), { sameDiffs: true });
-    const read = vi.fn();
-    void Promise.resolve(intent(() => {})).then(read);
+    const landing = vi.fn();
+    void Promise.resolve(intent(() => {})).then(landing);
     await settle();
 
     expect(showsDiffs()).toBe("coming");
-    expect(read).not.toHaveBeenCalled();
+    expect(landing).not.toHaveBeenCalled();
   });
 
   it("keeps focus on the open commit when GitHub takes it to its own title", async () => {
@@ -636,10 +647,13 @@ describe("on the way to a commit", () => {
       expect(openSha()).toBe(C);
       expect(showsDiffs()).toBe("coming");
       expect(followed).toEqual([at(B), at(C), at(C)]);
+      expect(readFor).toEqual([A, B, C, B]);
+      expect(readUntil.get(C)?.aborted).toBe(false);
 
       arrive(at(C));
       await settle();
 
+      expect(readFor).toEqual([A, B, C, B]);
       expect(openSha()).toBe(C);
       expect(showsDiffs()).toBe("shown");
       expect(document.activeElement).toBe(
@@ -694,8 +708,12 @@ describe("on the way to a commit", () => {
     await settle();
 
     await render();
+    expect(readFor).toEqual([A, B]);
+    expect(readUntil.get(B)?.aborted).toBe(false);
     await render();
 
+    expect(readFor).toEqual([A, B]);
+    expect(readUntil.get(B)?.aborted).toBe(true);
     expect(followed).toEqual([at(B), at(B)]);
     expect(openSha()).toBe(A);
     expect(showsDiffs()).toBe("shown");
@@ -831,6 +849,55 @@ describe("on the way to a commit", () => {
     expect(openSha()).toBe(B);
     expect(showsDiffs()).toBe("shown");
     expect(followed).toEqual([WHOLE, at(B)]);
+  });
+});
+
+describe("the files of a commit the reader goes to", () => {
+  beforeEach(async () => {
+    arrive(at(A));
+    await settle();
+    press("J");
+  });
+
+  it("are read from the moment they set out, once, until they leave its page", async () => {
+    expect(readFor).toEqual([A, B]);
+    await settle();
+
+    const { intent } = arrive(at(B));
+    await settle();
+
+    expect(await intent(() => {})).toEqual(landed);
+    expect(readFor).toEqual([A, B]);
+    expect(readUntil.get(B)?.aborted).toBe(false);
+
+    arrive(at(C));
+    expect(readUntil.get(B)?.aborted).toBe(true);
+  });
+
+  it("are read once when the reader goes on and comes back while its page waits for them", async () => {
+    await settle();
+    arrive(at(B), { sameDiffs: true });
+    await settle();
+
+    press("J");
+    press("K");
+    await settle();
+
+    expect(readFor).toEqual([A, B, C]);
+    expect(readUntil.get(B)?.aborted).toBe(false);
+  });
+
+  it.each([
+    ["turns back", () => press("K")],
+    ["goes on to another", () => press("J")],
+    ["opens another with GitHub's own controls", () => arrive(at(C))],
+    ["leaves for another tab", goToConversation],
+  ])("are read no further once the reader %s", async (_, leave) => {
+    await settle();
+
+    leave();
+
+    expect(readUntil.get(B)?.aborted).toBe(true);
   });
 });
 

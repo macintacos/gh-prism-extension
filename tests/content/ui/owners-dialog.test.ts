@@ -248,9 +248,8 @@ describe("the owner filter in the dialog", () => {
 
     expect(actions()).toEqual([]);
     expect(dialog()?.querySelector("a.gh-prism-owner-filter-icon")).toBeNull();
-    expect([...(footer()?.children ?? [])].map((child) => child.className)).toEqual([
-      "gh-prism-mark",
-    ]);
+    expect(footer()?.childElementCount).toBe(1);
+    expect(footer()?.firstElementChild?.matches(".gh-prism-mark")).toBe(true);
   });
 
   it.each([

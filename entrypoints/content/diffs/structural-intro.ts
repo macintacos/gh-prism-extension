@@ -3,6 +3,7 @@
  * points at it until dismissed, both linking the doc.
  */
 
+import { INVISIBLE_ICON_BUTTON } from "../ui/button";
 import { el, icon, X_ICON } from "../ui/dom";
 import { type Card, followHoverIntent } from "../ui/hover-intent";
 import { prismMark } from "../ui/mark";
@@ -115,7 +116,7 @@ function popupOf(doc: Document, close: () => void): HTMLElement {
   const closeButton = el(
     doc,
     "button",
-    "tw:shrink-0 tw:inline-grid tw:place-content-center tw:size-6 tw:-my-1 tw:-me-1 tw:p-0 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-iconColor-rest)] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-[color:var(--button-invisible-iconColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `${INVISIBLE_ICON_BUTTON} tw:inline-grid tw:size-6 tw:-my-1 tw:-me-1`,
     icon(doc, X_ICON, {}),
   );
   closeButton.type = "button";

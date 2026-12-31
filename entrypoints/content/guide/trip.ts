@@ -18,8 +18,6 @@ export interface TripPlan {
   readonly from: Element;
   /** Whether arriving brings the open commit's row to the top. */
   readonly lands?: boolean;
-  /** Whether it set out again after GitHub brought another page. */
-  readonly retried?: boolean;
   /** Whether the visit to the URL it sets out at has yet to start; no longer once any visit does. */
   awaitsVisit?: boolean;
 }
@@ -28,6 +26,10 @@ export interface TripPlan {
 export interface Trip extends TripPlan {
   /** The pathname it set out at; for one it joined, the one it goes to. */
   readonly at: string;
+  /** Whether it set out again after GitHub brought another page. */
+  readonly retried?: boolean;
+  /** Aborts once it ends, wherever that is. */
+  readonly over: AbortSignal;
 }
 
 /** Whether `route` is the page of the commit `to`, a full SHA, or of every change without one. */
@@ -63,7 +65,9 @@ function prOf(pathname: string): string | undefined {
 export interface Trips {
   readonly current: Trip | undefined;
   /** Sets out, in place of any trip under way. */
-  setOut(plan: TripPlan): void;
+  setOut(plan: TripPlan): Trip;
+  /** Sets the trip under way out again, from the diffs `from`, without ending it. */
+  retry(from: Element): void;
   /** Waits out a trip GitHub's own controls, or the browser's, have already set out on. */
   join(plan: TripPlan): void;
   /** Ends the trip under way where the URL already is, having GitHub drop its move elsewhere. */
@@ -86,6 +90,7 @@ export function trips(
   }: { routerReady: (doc: Document) => Promise<boolean>; signal: AbortSignal },
 ): Trips {
   let current: Trip | undefined;
+  let ending = new AbortController();
   let linkFollowed = false;
   let timer: number | undefined;
 
@@ -93,23 +98,38 @@ export function trips(
     win.clearTimeout(timer);
     current = undefined;
     linkFollowed = false;
+    ending.abort();
   };
   const endIfLeft = () => {
     if (current && !isInPr(current, win.location.pathname)) end();
   };
-  /** Whether `trip` is still under way, for work that waited. */
+  /** Whether `trip` is still under way, and not since retried, for work that waited. */
   const isUnderWay = (trip: Trip) => {
     endIfLeft();
     return current === trip;
   };
-  const join = (plan: TripPlan): Trip => {
-    end();
-    const trip = { ...plan, at: win.location.pathname };
+  const waitOut = (trip: Trip) => {
+    win.clearTimeout(timer);
     current = trip;
     timer = win.setTimeout(() => {
       if (isUnderWay(trip)) win.location.assign(trip.href);
     }, ARRIVAL_LIMIT_MS);
+  };
+  const join = (plan: TripPlan): Trip => {
+    end();
+    ending = new AbortController();
+    const trip = { ...plan, at: win.location.pathname, over: ending.signal };
+    waitOut(trip);
     return trip;
+  };
+  const follow = (trip: Trip) => {
+    linkFollowed = false;
+    void routerReady(win.document).then((ready) => {
+      if (!isUnderWay(trip)) return;
+      linkFollowed = ready;
+      if (ready) followLink(win.document, trip.href);
+      else win.location.assign(trip.href);
+    });
   };
 
   win.document.addEventListener("soft-nav:end", endIfLeft, { signal });
@@ -122,12 +142,14 @@ export function trips(
     },
     setOut(plan) {
       const trip = join(plan);
-      void routerReady(win.document).then((ready) => {
-        if (!isUnderWay(trip)) return;
-        linkFollowed = ready;
-        if (ready) followLink(win.document, trip.href);
-        else win.location.assign(trip.href);
-      });
+      follow(trip);
+      return trip;
+    },
+    retry(from) {
+      if (!current) return;
+      const trip = { ...current, from, at: win.location.pathname, retried: true };
+      waitOut(trip);
+      follow(trip);
     },
     join,
     turnBack() {

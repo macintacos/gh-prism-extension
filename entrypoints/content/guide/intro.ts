@@ -4,6 +4,7 @@
  * small example, and what makes a pull request read well in it.
  */
 
+import { PRIMARY_BUTTON } from "../ui/button";
 import { el, icon, X_ICON } from "../ui/dom";
 import { prismMark } from "../ui/mark";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
@@ -102,11 +103,9 @@ const TIPS = [
   ["Fold in the fixes", 'Squash "address review" into the commit it corrects.'],
 ] as const;
 
-// Primer's medium Button, primary and invisible.
-const BUTTON =
-  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
-const PRIMARY = `${BUTTON} tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:active:bg-[var(--button-primary-bgColor-active)]`;
-const INVISIBLE = `${BUTTON} tw:[border:0] tw:[background:none] tw:text-fg-default tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)]`;
+// Primer's medium invisible Button.
+const INVISIBLE_BUTTON =
+  "tw:inline-flex tw:items-center tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:0] tw:[background:none] tw:text-fg-default tw:text-body-medium tw:font-medium tw:[font-family:inherit] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2";
 
 function introDialog(
   doc: Document,
@@ -125,7 +124,7 @@ function introDialog(
     button.addEventListener("click", () => dialog.close());
     return button;
   };
-  const primary = closingButton(PRIMARY, start ? "Start the guide" : "Got it");
+  const primary = closingButton(PRIMARY_BUTTON, start ? "Start the guide" : "Got it");
   primary.autofocus = true;
   if (start) primary.addEventListener("click", start);
   const close = closingButton(
@@ -182,7 +181,7 @@ function introDialog(
       "div",
       "gh-prism-guide-intro-footer tw:flex tw:items-center tw:gap-2 tw:px-6 tw:py-5",
       primary,
-      ...(start ? [closingButton(INVISIBLE, "Not now")] : []),
+      ...(start ? [closingButton(INVISIBLE_BUTTON, "Not now")] : []),
       prismMark(doc),
     ),
     close,

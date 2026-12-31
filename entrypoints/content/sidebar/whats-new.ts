@@ -6,6 +6,7 @@
  * only inside the sections view.
  */
 
+import { INVISIBLE_ICON_BUTTON } from "../ui/button";
 import { el, icon, X_ICON } from "../ui/dom";
 import { markdownNodes } from "../ui/markdown";
 import { chevron } from "./sections-view";
@@ -59,7 +60,7 @@ export function whatsNewBlock(doc: Document, { version, notes, dismiss }: WhatsN
   const close = el(
     doc,
     "button",
-    "tw:shrink-0 tw:inline-grid tw:place-content-center tw:size-9 tw:p-0 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-iconColor-rest)] tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:hover:text-[color:var(--button-invisible-iconColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `${INVISIBLE_ICON_BUTTON} tw:inline-grid tw:size-9`,
     icon(doc, X_ICON, {}),
   );
   close.type = "button";

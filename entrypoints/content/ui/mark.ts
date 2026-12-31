@@ -27,7 +27,7 @@ export function prismMark(doc: Document): HTMLElement {
   const mark = el(
     doc,
     "span",
-    "gh-prism-mark",
+    "gh-prism-mark gh-prism-name-tipped",
     prismGlyph(doc, {}),
     el(doc, "span", "gh-prism-mark-pulse", prismGlyph(doc, {})),
   );

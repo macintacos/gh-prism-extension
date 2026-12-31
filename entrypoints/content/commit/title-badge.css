@@ -5,11 +5,10 @@
   color: var(--fgColor-muted);
 }
 
-/* GitHub's box sets its title in monospace, and a label is never monospace. */
-/* GitHub's box sets its title in monospace, and a label is never monospace. */
 /* The colours of GitHub's default labels, as Refined GitHub gives each type on a commits list:
    enhancement, bug, documentation, and so on. A type with none of its own stays neutral. */
 .gh-prism-commit-type {
+  /* GitHub's box sets its title in monospace, and a label is never monospace. */
   font-family: var(--fontStack-sansSerif);
   --label-r: 255;
   --label-g: 255;

@@ -1,5 +1,8 @@
 /* No GitHub hooks: every rule selects only gh-prism's own classes. */
+@import "./tooltip.css";
+
 .gh-prism-mark {
+  /* For the pulse: the Structural segment's mark has no tooltip class to position it. */
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -74,40 +77,17 @@
   }
 }
 
-/* Primer's tooltip, above the mark with its start edge at the mark's start. A host whose mark sits
-   at an inline-end corner flips the alignment in its own sheet, with a more specific selector.
-   Hover only: the mark takes no focus. */
+/* Its tooltip opens above it, with its start edge at the mark's start. A host whose mark sits at an
+   inline-end corner flips the alignment in its own sheet, with a more specific selector. */
 .gh-prism-mark::after {
-  content: attr(aria-label);
-  position: absolute;
+  top: auto;
   bottom: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
-  padding: 4px 8px;
-  border-radius: var(--borderRadius-medium);
-  background: var(--tooltip-bgColor);
-  color: var(--tooltip-fgColor);
-  font-size: var(--text-body-size-small);
-  font-weight: var(--base-text-weight-normal);
-  line-height: var(--text-body-lineHeight-small);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 120ms ease-out,
-    visibility 120ms;
-}
-
-.gh-prism-mark:hover::after {
-  opacity: 1;
-  visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gh-prism-mark > svg,
-  .gh-prism-mark-pulse,
-  .gh-prism-mark::after {
+  .gh-prism-mark-pulse {
     transition: none;
   }
 

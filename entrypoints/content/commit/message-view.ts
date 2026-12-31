@@ -15,6 +15,7 @@ import {
   findCommitColumnRow,
   findCommitMessage,
 } from "../files-page";
+import { INVISIBLE_SMALL_BUTTON } from "../ui/button";
 import { type ColumnWidthChoice, columnSeparator, fitsColumn } from "../ui/column-width";
 import { el, icon } from "../ui/dom";
 import { foldFrames } from "../ui/fold";
@@ -447,7 +448,7 @@ function textButton(doc: Document, name: string): HTMLButtonElement {
   const button = el(
     doc,
     "button",
-    "gh-prism-commit-button tw:inline-flex tw:items-center tw:gap-1 tw:h-[var(--control-small-size,28px)] tw:px-2 tw:[border:0] tw:rounded-medium tw:[background:none] tw:text-[color:var(--button-invisible-fgColor-rest)] tw:[font-family:inherit] tw:text-body-small tw:font-medium tw:cursor-pointer tw:hover:bg-[var(--button-invisible-bgColor-hover)] tw:active:bg-[var(--button-invisible-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:-outline-offset-2",
+    `gh-prism-commit-button ${INVISIBLE_SMALL_BUTTON} tw:gap-1 tw:text-[color:var(--button-invisible-fgColor-rest)]`,
   );
   button.classList.add(name);
   button.type = "button";

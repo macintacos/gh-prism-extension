@@ -5,6 +5,7 @@
  * children while it carries `data-gh-prism-onboarding`.
  */
 
+import { PRIMARY_BUTTON } from "../ui/button";
 import { el } from "../ui/dom";
 import { prismMark } from "../ui/mark";
 import { SECTION_SPECTRUM } from "../ui/section-catalog";
@@ -39,11 +40,10 @@ function veil(doc: Document): { cover: HTMLElement; button: HTMLButtonElement } 
   );
   heading.id = "gh-prism-heading-onboarding";
 
-  // Primer's medium primary Button, full width.
   const button = el(
     doc,
     "button",
-    "tw:w-full tw:h-[var(--control-medium-size,32px)] tw:px-3 tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-primary-borderColor-rest)] tw:bg-[var(--button-primary-bgColor-rest)] tw:text-[color:var(--button-primary-fgColor-rest)] tw:text-body-medium tw:font-medium tw:cursor-pointer tw:hover:bg-[var(--button-primary-bgColor-hover)] tw:active:bg-[var(--button-primary-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2",
+    `${PRIMARY_BUTTON} tw:w-full tw:justify-center`,
     "Start reviewing",
   );
   button.type = "button";
