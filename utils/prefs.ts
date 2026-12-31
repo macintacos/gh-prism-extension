@@ -106,6 +106,14 @@ export const structuralMode = storage.defineItem<boolean>("sync:structuralMode",
 export const commitGuide = storage.defineItem<boolean>("sync:commitGuide", { fallback: false });
 
 /**
+ * Whether the user has opened Commit guide's introduction or turned the guide on, after which its
+ * "New" badge is a question mark; browser sync carries it to their other browsers when on.
+ */
+export const commitGuideIntroSeen = storage.defineItem<boolean>("sync:commitGuideIntroSeen", {
+  fallback: false,
+});
+
+/**
  * The commits the user marked reviewed in Commit guide, by pull request, the last reviewed first;
  * kept on this computer only, since they outgrow what Chrome sync holds.
  */

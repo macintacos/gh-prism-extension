@@ -82,6 +82,20 @@
   }
 }
 
+/* The badge or question mark steps aside where its width would cost the diff view control its own,
+   and where the toolbar has none left. */
+@container (720px < width < 785px) or (width < 480px) {
+  .gh-prism-guide-button[aria-pressed="false"] + .gh-prism-guide-about {
+    display: none;
+  }
+}
+
+@container (648px < width < 710px) {
+  .gh-prism-guide-button[aria-pressed="true"] + .gh-prism-guide-about {
+    display: none;
+  }
+}
+
 /* A phone, whose rows show what's reviewed. */
 @container (width < 440px) {
   .gh-prism-guide-progress {

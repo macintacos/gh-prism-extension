@@ -6091,17 +6091,24 @@ const serveGuide = async (context: BrowserContext) => {
   );
 };
 
-test("the commit guide takes a reviewer through the commits", async ({ context, page }) => {
+test("the commit guide introduces itself once, then takes a reviewer through the commits", async ({
+  context,
+  page,
+}) => {
   await serveGuide(context);
   await page.goto(PR_URL);
+  const introduction = page.getByRole("dialog", { name: "The commits already tell the story" });
   const reviewed = (n: number) =>
     page.locator(".gh-prism-guide-row").getByRole("button", { name: `Reviewed, commit ${n}` });
 
-  await page.getByRole("button", { name: /^Commit guide/ }).click();
+  await page.getByRole("button", { name: "New: about Commit guide" }).click();
+  await introduction.getByRole("button", { name: "Start the guide" }).click();
 
+  await expect(introduction).toBeHidden();
   await expect(page).toHaveURL(`${PR_URL}/${FIRST_COMMIT.oid}`);
   await expect(page.getByRole("heading", { name: "Add a reset" })).toBeVisible();
   await expect(page.locator(".gh-prism-guide-body")).toContainText("So a run can start over.");
+  await expect(page.getByRole("button", { name: "About Commit guide", exact: true })).toBeVisible();
 
   await reviewed(1).click();
 

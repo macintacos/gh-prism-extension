@@ -154,6 +154,8 @@ function followKeys(
     (event) => {
       const keyAction = keyActions.get(shiftKeyOf(event) ?? "");
       if (!keyAction) return;
+      // A dialog covers the commits.
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
       event.preventDefault();
       event.stopPropagation();
       keyAction();

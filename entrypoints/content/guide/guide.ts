@@ -17,6 +17,7 @@ import { once } from "@/utils/once";
 import { untilUserActs } from "../diffs/reveal";
 import type { FilesPage } from "../files-page";
 import { showDiffsComing } from "./chapters";
+import { type GuideIntroOptions, guideIntro, settleIntro } from "./intro";
 import { type CommitReview, commitReview, type ReviewSources } from "./review";
 import {
   type GuideFailure,
@@ -37,6 +38,7 @@ export interface GuideOptions {
   readonly choice: GuideChoice;
   /** Remembers a press of the guide's button. */
   readonly save: (on: boolean) => void;
+  readonly intro: GuideIntroOptions;
   readonly sources: ReviewSources;
   /** Runs a task once an intent's sections have drawn and the browser is idle. */
   readonly afterLanding: (intent: PendingIntent, task: () => void) => void;
@@ -141,7 +143,7 @@ interface VisitOptions extends GuideOptions, GuideReads {
 
 function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): GuideVisit {
   const { route, pr, travel, review, shownFor, toolbarFocus, wentBack } = options;
-  const { choice, save, afterLanding } = options;
+  const { choice, save, afterLanding, intro } = options;
   const { commit } = route;
   // A link to a file, a comment, or one owner's files asks for that, not for a tour.
   const opensAll =
@@ -219,6 +221,7 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
       };
       const enter = (focus = toolbar.focused()) => {
         turn(true);
+        settleIntro(intro);
         review.resume();
         showing = true;
         failure = undefined;
@@ -238,8 +241,14 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
         turn(false);
         leave();
       };
+      const about = guideIntro(win.document, signal, {
+        ...intro,
+        guiding: on,
+        start: () => enter(),
+      });
       const toolbar = showGuideToolbar(page, signal, {
         press: () => (on ? turnOff() : enter()),
+        about,
       });
       toolbar.update({ on });
       keepToolbarFocus(win, toolbar, signal, { focus: toolbarFocus, arrived });

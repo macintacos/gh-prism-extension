@@ -1,5 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockInstance,
+  vi,
+} from "vitest";
 import { findFilesPage } from "../../../entrypoints/content/files-page";
 import {
   type CommitGuide,
@@ -34,6 +43,7 @@ let marks: Set<string>;
 let commits: PrCommits | undefined;
 /** Whether GitHub's router takes link clicks, or its answer still to come. */
 let routerIsReady: boolean | Promise<boolean>;
+let introSeen: Mock<() => void>;
 let guide: CommitGuide;
 /** Every link the guide had GitHub's router follow. */
 let followed: string[];
@@ -113,6 +123,7 @@ beforeEach(() => {
   marks = new Set();
   commits = { commits: [A, B, C].map(commit), truncated: false };
   routerIsReady = true;
+  introSeen = vi.fn();
   followed = [];
   readFor = [];
   const sources: ReviewSources = {
@@ -126,6 +137,7 @@ beforeEach(() => {
   guide = commitGuide(window, {
     choice,
     save: (on) => saved.push(on),
+    intro: { choice: { seen: false }, save: introSeen },
     sources,
     afterLanding: (_intent, task) => task(),
     routerReady: async () => routerIsReady,
@@ -962,6 +974,68 @@ describe("keyboard focus", () => {
     await settle();
 
     expect(document.activeElement).not.toBe(button());
+  });
+
+  it("stays on the question mark after the introduction starts the guide", async () => {
+    const about = () =>
+      document.querySelector<HTMLButtonElement>(".gh-prism-guide-about") ?? expect.fail("no intro");
+    choice.on = false;
+    arrive(at(B));
+
+    about().focus();
+    about().click();
+    // As a browser's dialog gives focus back while it closes.
+    document.querySelector("dialog")?.addEventListener("close", () => about().focus());
+    [...document.querySelectorAll("button")]
+      .find(({ textContent }) => textContent === "Start the guide")
+      ?.click();
+    await settle();
+
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(about());
+  });
+});
+
+describe("its introduction", () => {
+  const intro = () =>
+    document.querySelector<HTMLButtonElement>(".gh-prism-guide-about") ?? expect.fail("no intro");
+
+  it("sits beside the button, and starts the guide", async () => {
+    choice.on = false;
+    arrive(at(B));
+    expect(button().nextElementSibling).toBe(intro());
+
+    intro().click();
+    [...document.querySelectorAll("button")]
+      .find(({ textContent }) => textContent === "Start the guide")
+      ?.click();
+    await settle();
+
+    expect(saved).toEqual([true]);
+    expect(openSha()).toBe(B);
+  });
+
+  it("is no longer news to a reader who turns the guide on without it", () => {
+    choice.on = false;
+    arrive(at(B));
+
+    button().click();
+
+    expect(introSeen).toHaveBeenCalledOnce();
+    expect(intro().textContent).toBe("");
+  });
+
+  it("keeps the guide's keys from the page under its dialog", async () => {
+    arrive(at(A));
+    await settle();
+    intro().click();
+
+    document
+      .querySelector("dialog button")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "R", shiftKey: true, bubbles: true }));
+
+    expect(marks.size).toBe(0);
+    expect(openSha()).toBe(A);
   });
 });
 

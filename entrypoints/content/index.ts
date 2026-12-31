@@ -35,6 +35,7 @@ import {
   classicNoticeDismissed,
   clickToComment,
   commitColumnWidth,
+  commitGuideIntroSeen,
   commitGuide as commitGuidePref,
   commitMessageHidden,
   commitMessageView,
@@ -174,6 +175,7 @@ export default defineContentScript({
       savedClickComment,
       savedMarkOnCollapse,
       savedCommitGuide,
+      guideIntroSeen,
       whatsNewForPage,
       introChoice,
       onboarding,
@@ -194,6 +196,7 @@ export default defineContentScript({
       readSavedClickToComment(),
       readSavedMarkViewedOnCollapse(),
       readSavedCommitGuide(),
+      readGuideIntroSeen(),
       release && followWhatsNew(release, ctx),
       followIntro(ctx),
       followOnboarding(ctx),
@@ -233,6 +236,10 @@ export default defineContentScript({
     const guide = commitGuide(window, {
       choice: { on: savedCommitGuide === true },
       save: saveCommitGuide,
+      intro: {
+        choice: { seen: guideIntroSeen, waits: !onboarding.whileVeiled.aborted },
+        save: saveGuideIntroSeen,
+      },
       sources: {
         commits: (pr) => readPrCommits(pr, fetch, ctx.signal),
         async sizes(pr) {
@@ -810,6 +817,26 @@ const saveCommitGuide = (on: boolean) =>
     .setValue(on)
     .catch((error: unknown) =>
       console.error("gh-prism: saving whether Commit guide is on failed", error),
+    );
+
+/**
+ * Whether Commit guide is no longer news to the user; seen, when storage won't read: better to miss
+ * the badge than to show it again to someone who opened it.
+ */
+const readGuideIntroSeen = (): Promise<boolean> =>
+  commitGuideIntroSeen
+    .getValue()
+    .then((saved: unknown) => saved === true)
+    .catch((error: unknown) => {
+      console.error("gh-prism: reading whether Commit guide was introduced failed", error);
+      return true;
+    });
+
+const saveGuideIntroSeen = () =>
+  commitGuideIntroSeen
+    .setValue(true)
+    .catch((error: unknown) =>
+      console.error("gh-prism: saving whether Commit guide was introduced failed", error),
     );
 
 /** Whether diffs were left wrapping long lines, unchecked, or wrapping when storage won't read. */

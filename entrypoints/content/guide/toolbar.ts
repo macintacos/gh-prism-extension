@@ -9,14 +9,14 @@ import css from "./toolbar.css?inline";
 export interface GuideToolbar {
   /** Shows the button pressed while the guide shows, and the progress when there is one. */
   update(state: { on: boolean; progress?: { reviewed: number; total: number } }): void;
-  /** The control that has focus, if one does. */
+  /** The control that has focus, if either does. */
   focused(): ToolbarPart | undefined;
   /** Moves focus to `part`, unless it has it. */
   focus(part: ToolbarPart): void;
 }
 
-/** A control of the guide's toolbar that can have focus. */
-export type ToolbarPart = "button";
+/** The guide's button, or the badge or question mark beside it. */
+export type ToolbarPart = "button" | "about";
 
 /** Why the guide can't show: the commits couldn't be read, or don't include the URL's. */
 export type GuideFailure = "unread" | "unlisted";
@@ -63,11 +63,14 @@ function retryButton(doc: Document, retry: () => void): HTMLButtonElement {
 
 const TIP = "Read this pull request one commit at a time, oldest first";
 
-/** Puts the guide's button, which calls `press`, in `page`'s toolbar until `signal` aborts. */
+/**
+ * Puts the guide's button, which calls `press`, and `about` beside it in `page`'s toolbar, until
+ * `signal` aborts.
+ */
 export function showGuideToolbar(
   page: FilesPage,
   signal: AbortSignal,
-  { press }: { press: () => void },
+  { press, about }: { press: () => void; about: HTMLElement },
 ): GuideToolbar {
   const doc = page.diffs.ownerDocument;
   const style = Object.assign(doc.createElement("style"), { textContent: css });
@@ -96,7 +99,7 @@ export function showGuideToolbar(
     "gh-prism-guide-progress tw:shrink-0 tw:text-body-small tw:text-fg-muted tw:tabular-nums tw:whitespace-nowrap",
   );
   progress.setAttribute("role", "status");
-  const root = el(doc, "div", "gh-prism-guide-tools", button, progress);
+  const root = el(doc, "div", "gh-prism-guide-tools", button, about, progress);
 
   // A DOM clone of the toolbar, such as a restored snapshot, can carry an earlier button.
   for (const stale of doc.querySelectorAll(".gh-prism-guide-tools")) stale.remove();
@@ -121,10 +124,12 @@ export function showGuideToolbar(
 
   return {
     focused() {
-      return doc.activeElement === button ? "button" : undefined;
+      if (doc.activeElement === button) return "button";
+      return doc.activeElement === about ? "about" : undefined;
     },
-    focus() {
-      if (doc.activeElement !== button) button.focus({ preventScroll: true });
+    focus(part) {
+      const control = part === "button" ? button : about;
+      if (doc.activeElement !== control) control.focus({ preventScroll: true });
     },
     update({ on, progress: counted }) {
       button.setAttribute("aria-pressed", String(on));

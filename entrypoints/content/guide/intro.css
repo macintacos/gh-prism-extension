@@ -1,0 +1,242 @@
+/* No GitHub hooks: every rule selects only gh-prism's own classes. */
+@import "../ui/tailwind.css" prefix(tw);
+@import "../ui/mark.css";
+@import "./review-box.css";
+@source "./intro.ts";
+
+.gh-prism-guide-about {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-content: center;
+  width: var(--control-small-size, 28px);
+  height: var(--control-small-size, 28px);
+  /* Closer to the button it explains than the toolbar's gap. */
+  margin-inline-start: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--borderRadius-medium);
+  background: none;
+  color: var(--fgColor-muted);
+  cursor: pointer;
+}
+
+.gh-prism-guide-about:hover {
+  background: var(--control-transparent-bgColor-hover);
+  color: var(--fgColor-default);
+}
+
+.gh-prism-guide-about:focus-visible {
+  outline: 2px solid var(--focus-outlineColor);
+  outline-offset: 1px;
+}
+
+/* Until it is first opened: the sections' hues around "New", and glowing behind it. */
+.gh-prism-guide-about[data-new] {
+  /* Follows section-catalog.ts's hues in SECTIONS order, less the muted one. */
+  --gh-prism-guide-hues: linear-gradient(
+    100deg,
+    var(--fgColor-accent),
+    var(--fgColor-done),
+    var(--fgColor-attention),
+    var(--fgColor-sponsors)
+  );
+
+  width: auto;
+  height: 24px;
+  margin-inline: 0 2px;
+  padding-inline: 10px;
+  border-radius: 2em;
+  background: none;
+  color: var(--fgColor-default);
+  font-family: inherit;
+  font-size: var(--text-body-size-small, 12px);
+  font-weight: var(--base-text-weight-semibold, 600);
+  line-height: 1;
+  /* Holds the glow, and the face over it, between the toolbar's background and the word. */
+  isolation: isolate;
+}
+
+.gh-prism-guide-about[data-new]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background:
+    linear-gradient(var(--bgColor-default), var(--bgColor-default)) padding-box,
+    var(--gh-prism-guide-hues) border-box;
+}
+
+.gh-prism-guide-about[data-new]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gh-prism-guide-hues);
+  filter: blur(7px);
+  opacity: 0.5;
+  animation: gh-prism-guide-breathe 1.2s ease-in-out 5 alternate;
+}
+
+.gh-prism-guide-about[data-new][data-steady]::before {
+  animation: none;
+}
+
+.gh-prism-guide-about[data-new]:is(:hover, :focus-visible)::before {
+  opacity: 0.8;
+}
+
+@keyframes gh-prism-guide-breathe {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 0.75;
+  }
+}
+
+.gh-prism-guide-intro {
+  box-shadow: var(--shadow-floating-large, var(--shadow-floating-small));
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity 160ms ease-out,
+    scale 160ms ease-out,
+    overlay 160ms allow-discrete,
+    display 160ms allow-discrete;
+}
+
+.gh-prism-guide-intro[open] {
+  opacity: 1;
+  scale: 1;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gh-prism-guide-intro::backdrop {
+  background-color: var(--overlay-backdrop-bgColor);
+  opacity: 0;
+  transition:
+    opacity 160ms ease-out,
+    overlay 160ms allow-discrete,
+    display 160ms allow-discrete;
+}
+
+.gh-prism-guide-intro[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .gh-prism-guide-intro[open] {
+    opacity: 0;
+    scale: 0.9;
+  }
+
+  .gh-prism-guide-intro[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.gh-prism-guide-tips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 20px;
+}
+
+.gh-prism-guide-intro-footer > .gh-prism-mark {
+  margin-inline-start: auto;
+}
+
+/* The dialog clips a tooltip that opens outward from its end corner. */
+.gh-prism-guide-intro-footer > .gh-prism-mark::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+/* As tall as its tallest step, so nothing below it moves as the steps change. */
+.gh-prism-guide-example {
+  box-sizing: border-box;
+  min-height: 236px;
+  /* Clear of the dialog's close button. */
+  padding: 20px 56px 18px 24px;
+  border-bottom: var(--borderWidth-thin, 1px) solid var(--borderColor-muted);
+  background: var(--bgColor-muted);
+}
+
+.gh-prism-guide-step + .gh-prism-guide-step {
+  border-top: var(--borderWidth-thin, 1px) solid var(--borderColor-muted);
+}
+
+.gh-prism-guide-step-title {
+  font-weight: var(--base-text-weight-medium, 500);
+}
+
+.gh-prism-guide-step[data-open] .gh-prism-guide-step-title {
+  font-weight: var(--base-text-weight-semibold, 600);
+}
+
+.gh-prism-guide-step[data-reviewed]:not([data-open]) .gh-prism-guide-step-title {
+  color: var(--fgColor-muted);
+}
+
+.gh-prism-guide-step-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 160ms ease-out,
+    visibility 160ms;
+}
+
+.gh-prism-guide-step[data-open] > .gh-prism-guide-step-body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gh-prism-guide-step-line {
+  display: block;
+  padding-inline: 8px;
+  overflow: hidden;
+  font: 12px / 20px var(--fontStack-monospace, monospace);
+  white-space: pre;
+}
+
+.gh-prism-guide-step-line:last-child {
+  margin-bottom: 12px;
+}
+
+.gh-prism-guide-added {
+  background: var(--diffBlob-additionLine-bgColor);
+}
+
+.gh-prism-guide-removed {
+  background: var(--diffBlob-deletionLine-bgColor);
+}
+
+@media (width < 640px) {
+  .gh-prism-guide-tips {
+    grid-template-columns: 1fr;
+  }
+
+  .gh-prism-guide-example {
+    padding-inline: 16px;
+    padding-top: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-prism-guide-about[data-new]::before {
+    animation: none;
+  }
+
+  .gh-prism-guide-intro,
+  .gh-prism-guide-intro::backdrop,
+  .gh-prism-guide-step-body {
+    transition: none;
+  }
+}

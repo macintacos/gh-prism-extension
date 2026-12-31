@@ -35,6 +35,7 @@ import { type LandedIntent, storedFileIntents, storedIntents } from "../../utils
 import { intentFor } from "../../utils/intent/read";
 import {
   type CommitMessageView,
+  commitGuideIntroSeen,
   type DiffstatView,
   onboarded,
   whatsNewSeen,
@@ -754,6 +755,48 @@ describe("content script", () => {
       await vi.waitFor(async () =>
         expect(await fakeBrowser.storage.sync.get("commitGuide")).toEqual({ commitGuide: !on }),
       );
+    });
+
+    it("introduces itself until opened, remembered in the user's other browsers", async () => {
+      const intro = () => document.querySelector<HTMLButtonElement>(".gh-prism-guide-about");
+      await run();
+      expect(intro()?.textContent).toBe("New");
+
+      intro()?.click();
+
+      await vi.waitFor(async () =>
+        expect(await fakeBrowser.storage.sync.get("commitGuideIntroSeen")).toEqual({
+          commitGuideIntroSeen: true,
+        }),
+      );
+    });
+
+    it.each([
+      {
+        stored: "opened before",
+        arrange: () => fakeBrowser.storage.sync.set({ commitGuideIntroSeen: true }),
+      },
+      {
+        stored: "unreadable",
+        arrange: () => {
+          vi.spyOn(console, "error").mockImplementation(() => {});
+          vi.spyOn(commitGuideIntroSeen, "getValue").mockRejectedValueOnce(new Error("no storage"));
+        },
+      },
+    ])("offers its introduction quietly when that is $stored", async ({ arrange }) => {
+      await arrange();
+
+      await run();
+
+      expect(document.querySelector(".gh-prism-guide-about")?.textContent).toBe("");
+    });
+
+    it("holds its badge back while a new reader is still meeting the sidebar", async () => {
+      await fakeBrowser.storage.sync.remove("onboarded");
+
+      await run();
+
+      expect(document.querySelector(".gh-prism-guide-about")?.textContent).toBe("");
     });
 
     it("stays off when what was saved won't read as on", async () => {
