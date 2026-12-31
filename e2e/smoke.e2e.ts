@@ -6124,6 +6124,43 @@ test("the commit guide introduces itself once, then takes a reviewer through the
   await expect(page).toHaveURL(`${PR_URL}/${LAST_COMMIT.oid}`);
 });
 
+test("the commit guide takes a press GitHub rebuilds the toolbar under", async ({
+  context,
+  page,
+}) => {
+  await serveGuide(context);
+  await page.goto(PR_URL);
+  const introduction = page.getByRole("dialog", { name: "The commits already tell the story" });
+  // The sections landing push the toolbar down, out from under the pointer.
+  const sectionsLanded = () =>
+    expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-diffs", "covered");
+  const pressAcrossRebuild = async (control: Locator) => {
+    await expect(control).toBeVisible();
+    await sectionsLanded();
+    const pressed = await control.elementHandle();
+    await control.hover();
+    await page.mouse.down();
+
+    // Stands in for the hydration a press brings on: a new tree list mounts the page again.
+    await page.evaluate(() => {
+      const list = document.querySelector('#pr-file-tree ul[role="tree"]');
+      list?.replaceWith(list.cloneNode(true));
+    });
+    await expect.poll(() => pressed?.evaluate((node) => node.isConnected)).toBe(false);
+
+    await sectionsLanded();
+    await control.hover();
+    await page.mouse.up();
+  };
+
+  await pressAcrossRebuild(page.getByRole("button", { name: "New: about Commit guide" }));
+  await introduction.getByRole("button", { name: "Not now" }).click();
+  await expect(introduction).toBeHidden();
+
+  await pressAcrossRebuild(page.getByRole("button", { name: /^Commit guide/ }));
+  await expect(page).toHaveURL(`${PR_URL}/${FIRST_COMMIT.oid}`);
+});
+
 test("a pull request reads as it always has until the commit guide is turned on", async ({
   context,
   page,

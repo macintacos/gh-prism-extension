@@ -57,11 +57,11 @@ export interface PrDataPort {
  *
  * @remarks
  * Open one client per view and `close()` it when the view goes away: that cancels in-flight
- * fetches, and calls pending at or made after `close()` never settle. The worker keeps one head's
- * diff and file contents per PR, so reconnecting for the same head is cheap. When the service
- * worker stops, calls in flight settle `failed`; the next call reconnects. The client pins its
- * head SHA, and the page's embedded SHA is the last full page load's, so a push is reliably
- * picked up only after a reload.
+ * fetches, and calls pending at or made after `close()` never settle. The worker keeps the diff and
+ * file contents of one head per PR and of the last few commits asked for in each repository, so
+ * reconnecting for the same head is cheap. When the service worker stops, calls in flight settle
+ * `failed`; the next call reconnects. The client pins its head SHA, and the page's embedded SHA is
+ * the last full page load's, so a push is reliably picked up only after a reload.
  */
 export interface PrDataClient {
   /**

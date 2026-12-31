@@ -10,7 +10,7 @@ import {
   parsePrHunks,
 } from "../github/pr-diff";
 import type { PrDataClient } from "../github/pr-port";
-import type { DiffPin, DiffRef, PrRef } from "../github/pr-ref";
+import { type DiffPin, type DiffRef, isPrHeadSha, type PrRef } from "../github/pr-ref";
 import type { PrDataProblem, PrFileContentResult, PrFilesResult } from "../github/pr-source";
 import { commentLineCounts, type DocVerdict, docHunkVerdicts } from "../hunk-rules/doc-intent";
 import { markerVerdict, patchMarkerVerdict } from "../hunk-rules/generated";
@@ -433,6 +433,20 @@ function diffKey(
   return hashOf(reading ? [...parts, reading] : parts);
 }
 
+/** The commit `diff` names by its full SHA; an abbreviated one may come to name another commit. */
+const fullCommitSha = (diff: DiffRef): string | undefined =>
+  diff.kind === "commit" && isPrHeadSha(diff.headSha) ? diff.headSha : undefined;
+
+/**
+ * A key for the commit `sha`, a full SHA, read with the page's `generated` flags and `reading`. The
+ * flags go in because a commit's own page flags files that a pull request's page doesn't.
+ */
+const commitKey = (
+  sha: string,
+  generated: ReadonlySet<string>,
+  reading: HeadReading,
+): Promise<string> => hashOf([sha, [...generated].sort(), reading]);
+
 /**
  * A key for `file`'s intent under `reading`. Its path, previous path, status, kind, patch, and
  * head blob all go in: the same patch can sit in another head once the merge base moves, and the
@@ -449,7 +463,7 @@ interface StoreSlice {
   readonly keep: (result: LandedIntent, keeps: (file: PrFileDiff) => boolean) => Promise<void>;
 }
 
-/** A commit's part: its diff never changes under its URL, so its diff key alone covers it. */
+/** A commit's part: its diff never changes, so its whole read's one cache entry covers it. */
 const UNSTORED: StoreSlice = { known: new Map(), keep: () => Promise.resolve() };
 
 const intentOf = (result: LandedIntent, path: string): FileIntent => ({
@@ -500,10 +514,11 @@ async function keepUnder(
 
 /**
  * Where a diff's files land: from `cache` when it holds this very diff, else read and cached.
- * The diff key covers the page's generated flags, so a change in them reads the diff again; every
- * key marks a read made with `headOutline`, so outlined and line-scanned reads never answer each
- * other. The cache is checked by the page's pin first, and a pinned hit connects nothing. A read
- * that a file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
+ * The diff and commit keys cover the page's generated flags, so a change in them reads the diff
+ * again; every key marks a read made with `headOutline`, so outlined and line-scanned reads never
+ * answer each other. The cache is checked first by the page's pin, or by a commit's full SHA, and a
+ * hit there connects nothing. Such a commit's read is cached under that key alone. A read that a
+ * file's passing problem cut short isn't cached whole. On a pull request, a read reuses each
  * file `files` holds and then stores every file the page doesn't flag generated whose diff names
  * its head blob, or that changes no line, and whose reads all succeeded but for a head too large
  * to send. A read that found a head whose blob id isn't the diff's caches nothing. A
@@ -523,19 +538,27 @@ export async function intentFor(
   // No flags in the pin key: the pin and the flags come from the same route data, so a pinned
   // page always carries its flags.
   const pinned = pin && pinKey(pin, reading);
-  const early = pinned ? await cache.get(pinned) : undefined;
+
+  // A pull request's flags wait for its pin to miss: parsing a large one's page data is slow.
+  const flagsOf = () => generatedOf?.(route.diff) ?? new Set<string>();
+  const sha = fullCommitSha(route.diff);
+  const commitFlags = sha === undefined ? undefined : flagsOf();
+  const fullShaKey = sha && commitFlags && (await commitKey(sha, commitFlags, reading));
+
+  const earlyKey = fullShaKey ?? pinned;
+  const early = earlyKey ? await cache.get(earlyKey) : undefined;
   if (early) return early;
-  const generated = generatedOf?.(route.diff) ?? new Set<string>();
+  const generated = commitFlags ?? flagsOf();
 
   const client = connect(route.diff);
-  // An already-aborted signal never fires "abort": the pinned lookup outlasted the visit.
+  // An already-aborted signal never fires "abort": the early lookup outlasted the visit.
   if (signal.aborted) client.close();
   else signal.addEventListener("abort", () => client.close(), { once: true });
 
   const listed = await client.files();
   if (!listed.ok) return listed;
 
-  const key = await diffKey(listed.headSha, listed.files, generated, reading);
+  const key = fullShaKey ?? (await diffKey(listed.headSha, listed.files, generated, reading));
   // Only a pin naming the head these files were read at may file them.
   // ponytail: the worker keeps a PR's diff by head alone, so a retarget read while it is alive
   // files the old base's diff under the new pin; key the worker's diff by base too if that bites.

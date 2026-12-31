@@ -785,9 +785,14 @@ on a private one.
   scrolling, with no React error (Chromium 155 and Firefox 156, 2026-11-10). Hydration
   still re-mounts such a node once as the page first settles, which can land between a
   `pointerdown` and its `pointerup`, so the press's `click` never fires (Chromium 157,
-  signed in, 2026-11-10). At 500px wide on a pull request the wrapper hides the gear and
-  such a node with it (`offsetParent === null`), and "More options" shows instead
-  (Chromium 157, signed in, 2026-11-10).
+  signed in, 2026-11-10). Wire every control added to the toolbar to a `pressGuard`
+  ([`ui/press-guard.ts`](../../entrypoints/content/ui/press-guard.ts)), because an early
+  press brings that hydration on itself: on a pull request, every press in the first 0.9 s
+  after the control mounted had it replaced 50 to 110 ms later, even with `<react-app>`
+  already `loaded`. Left alone, GitHub hydrated the toolbar about 1.3 s after the control
+  mounted (Chromium 159, signed in, 2026-12-31). At 500px wide on a pull request the
+  wrapper hides the gear and such a node with it (`offsetParent === null`), and "More
+  options" shows instead (Chromium 157, signed in, 2026-11-10).
 - **Expect the toolbar never to wrap.** An extra child that doesn't fit overflows the page
   sideways rather than starting a second row, so a node added to it must hide itself when
   the row has no room (Chromium 157, signed in, 2026-11-10).
@@ -901,7 +906,9 @@ on a private one.
   7. Add a wide child before the gear and see the row overflow rather than wrap.
   8. On a pull request, narrow the window to 500px and read the gear's `offsetParent`.
   9. Insert a node before the gear as the page loads, and watch it with a
-     `MutationObserver` until the page settles.
+     `MutationObserver` until the page settles. On a pull request, load again, press the
+     node within 0.9 s of its mounting, hold, and time its replacement against the load
+     with no press.
   10. With GitHub's scripts delayed 3 s, click the gear before the page hydrates, then
       read its `aria-expanded` and look for a Layout menu a second later.
   11. On the commit, read the gear's `getBoundingClientRect().x` every frame across

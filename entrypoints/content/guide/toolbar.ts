@@ -4,6 +4,7 @@ import { type FilesPage, findFilesToolbar, findTreeToggle } from "../files-page"
 import { SMALL_BUTTON_FRAME } from "../ui/button";
 import { el } from "../ui/dom";
 import { prismGlyph } from "../ui/mark";
+import type { PressGuard } from "../ui/press-guard";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
 import css from "./toolbar.css?inline";
 
@@ -16,8 +17,10 @@ export interface GuideToolbar {
   focus(part: ToolbarPart): void;
 }
 
+const TOOLBAR_PARTS = ["button", "about"] as const;
+
 /** The guide's button, or the badge or question mark beside it. */
-export type ToolbarPart = "button" | "about";
+export type ToolbarPart = (typeof TOOLBAR_PARTS)[number];
 
 /** Why the guide can't show: the commits couldn't be read, or don't include the URL's. */
 export type GuideFailure = "unread" | "unlisted";
@@ -66,12 +69,12 @@ const TIP = "Read this pull request one commit at a time, oldest first";
 
 /**
  * Puts the guide's button, which calls `press`, and `about` beside it in `page`'s toolbar, until
- * `signal` aborts.
+ * `signal` aborts. `guard` is the visit's, so a press outlives the page that started it.
  */
 export function showGuideToolbar(
   page: FilesPage,
   signal: AbortSignal,
-  { press, about }: { press: () => void; about: HTMLElement },
+  { press, about, guard }: { press: () => void; about: HTMLElement; guard: PressGuard },
 ): GuideToolbar {
   const doc = page.diffs.ownerDocument;
   const style = Object.assign(doc.createElement("style"), { textContent: css });
@@ -123,15 +126,26 @@ export function showGuideToolbar(
     style.remove();
   });
 
+  const controls: Record<ToolbarPart, HTMLElement> = { button, about };
+  const focus = (part: ToolbarPart) => {
+    if (doc.activeElement !== controls[part]) controls[part].focus({ preventScroll: true });
+  };
+
+  // An early press makes GitHub hydrate the toolbar at once, swapping the control out before the
+  // release, so no click fires.
+  for (const part of TOOLBAR_PARTS) {
+    guard(controls[part], part, () => {
+      // click() alone moves no focus, and the guide keeps focus on the control that has it.
+      focus(part);
+      controls[part].click();
+    });
+  }
+
   return {
     focused() {
-      if (doc.activeElement === button) return "button";
-      return doc.activeElement === about ? "about" : undefined;
+      return TOOLBAR_PARTS.find((part) => doc.activeElement === controls[part]);
     },
-    focus(part) {
-      const control = part === "button" ? button : about;
-      if (doc.activeElement !== control) control.focus({ preventScroll: true });
-    },
+    focus,
     update({ on, progress: counted }) {
       button.setAttribute("aria-pressed", String(on));
       const text = counted ? `${counted.reviewed} of ${counted.total} reviewed` : "";

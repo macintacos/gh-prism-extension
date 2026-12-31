@@ -13,7 +13,10 @@ export function pressGuard(doc: Document, visit: AbortSignal): PressGuard {
   doc.addEventListener("pointerup", forget, { signal: visit });
   doc.addEventListener("pointercancel", forget, { signal: visit });
   return (node, key, onPress) => {
-    node.addEventListener("pointerdown", () => (pressed = { key, node }));
+    node.addEventListener("pointerdown", (event) => {
+      // Only the primary button's press ends in a click.
+      if (event.button === 0) pressed = { key, node };
+    });
     node.addEventListener("pointerup", () => {
       if (pressed?.key === key && !pressed.node.isConnected) onPress();
     });

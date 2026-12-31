@@ -190,16 +190,21 @@ async function readHeadFile(response: Response): Promise<{ ok: true } & HeadFile
   return { ok: true, text: new TextDecoder().decode(bytes), blob: await blobIdOf(bytes) };
 }
 
+// Two for each of two tabs: the commit it leaves and the one it goes to.
+const COMMITS_KEPT = 4;
+
 /**
  * A {@link PrDataSource} over `fetchFn` that caches successful `files` and `content` results in
- * memory, one head per PR and one commit per repository: a request naming another head replaces
- * that entry, and problems are never cached. Create one per service worker.
+ * memory: one head per PR, which a request naming another head replaces, and the last
+ * `COMMITS_KEPT` commits asked for in each repository. Problems are never cached. Create one per
+ * service worker.
  */
 export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
   // ponytail: unbounded across PRs and repositories, bounded by the worker's idle shutdown — add
-  // LRU if memory shows up. Two clients on different heads of one PR, or on different commits of
-  // one repository, evict each other's entry every request.
-  const cache = new Map<string, PrCacheEntry>();
+  // LRU if memory shows up. Two clients on different heads of one PR evict each other's entry every
+  // request.
+  /** Each key's entries, the last used first. */
+  const cache = new Map<string, readonly PrCacheEntry[]>();
 
   const repoUrl = (pr: DiffRef) => `https://github.com/${pr.owner}/${pr.repo}`;
   const diffUrl = (pr: DiffRef): string => {
@@ -218,11 +223,15 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   function entryFor(pr: DiffHead): PrCacheEntry {
     const key = keyOf(pr);
-    let entry = cache.get(key);
-    if (entry?.headSha !== pr.headSha) {
-      entry = { headSha: pr.headSha, contents: new Map(), prefixes: new Map() };
-      cache.set(key, entry);
-    }
+    const held = cache.get(key) ?? [];
+    const entry = held.find(({ headSha }) => headSha === pr.headSha) ?? {
+      headSha: pr.headSha,
+      contents: new Map(),
+      prefixes: new Map(),
+    };
+
+    const others = held.filter((other) => other !== entry);
+    cache.set(key, [entry, ...others].slice(0, pr.kind === "commit" ? COMMITS_KEPT : 1));
     return entry;
   }
 
@@ -311,8 +320,9 @@ export function createPrDataSource(fetchFn: typeof fetch): PrDataSource {
 
   return {
     async headAndFiles(pr, signal) {
-      // A cached diff waits for the head, which says whether it still holds.
-      if (cache.get(keyOf(pr))?.files) {
+      // A cached diff waits for the head, which says whether it still holds. A PR keeps one entry,
+      // its last head's.
+      if (cache.get(keyOf(pr))?.[0]?.files) {
         const head = await lookUpHead(pr, signal);
         if (!head.ok) return head;
         const listed = await files({ ...pr, headSha: head.headSha }, signal);

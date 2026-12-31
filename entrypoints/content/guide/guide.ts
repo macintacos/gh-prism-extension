@@ -17,6 +17,7 @@ import type { PendingIntent } from "@/utils/intent/read";
 import { once } from "@/utils/once";
 import { untilUserActs } from "../diffs/reveal";
 import type { FilesPage } from "../files-page";
+import { pressGuard } from "../ui/press-guard";
 import { showDiffsComing } from "./chapters";
 import { type CommitReader, commitReader, type ReadIntent } from "./commit-reader";
 import { type GuideIntroOptions, guideIntro, settleIntro } from "./intro";
@@ -169,6 +170,7 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
   const hrefOf = (sha: string | undefined) =>
     `${win.location.origin}/${pr.owner}/${pr.repo}/pull/${pr.number}/changes` +
     `${sha ? `/${sha}` : ""}${win.location.search}`;
+  const guard = pressGuard(win.document, visit);
   const intents = visitIntents(visit, options);
   // Read ahead of the visit's first page, which GitHub can take a while to render, and before
   // `arrive` ends the trip, which stops a read not yet taken over.
@@ -265,6 +267,7 @@ function visitGuide(win: Window, visit: AbortSignal, options: VisitOptions): Gui
       const toolbar = showGuideToolbar(page, signal, {
         press: () => (on ? turnOff() : enter()),
         about,
+        guard,
       });
       toolbar.update({ on });
       keepToolbarFocus(win, toolbar, signal, { focus: toolbarFocus, arrived });

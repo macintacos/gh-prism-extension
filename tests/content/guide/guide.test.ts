@@ -1106,6 +1106,45 @@ describe("its introduction", () => {
   });
 });
 
+describe("a press GitHub replaces the toolbar under", () => {
+  const about = () =>
+    document.querySelector<HTMLButtonElement>(".gh-prism-guide-about") ?? expect.fail("no intro");
+
+  /** Presses `control()`, with the visit's page drawn anew before the pointer is released. */
+  function pressAcrossSwap(control: () => HTMLElement): void {
+    choice.on = false;
+    history.replaceState(null, "", at(B));
+    visit = new AbortController();
+    const visited = visitTo(readFilesRoute(at(B)) ?? expect.fail("no route"));
+    const draw = () => {
+      page.abort();
+      page = new AbortController();
+      loadCommitFilterFixture();
+      mount(visited);
+    };
+
+    draw();
+    control().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    draw();
+    control().dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  }
+
+  it("turns the guide on, keeping focus on its button as a click does", async () => {
+    pressAcrossSwap(button);
+    await settle();
+
+    expect(saved).toEqual([true]);
+    expect(openSha()).toBe(B);
+    expect(document.activeElement).toBe(button());
+  });
+
+  it("opens the introduction", () => {
+    pressAcrossSwap(about);
+
+    expect(document.querySelector("dialog")?.open).toBe(true);
+  });
+});
+
 describe("in the sidebar", () => {
   let nav: HTMLElement;
   const showIn = (shown: ShownGuide) => {
