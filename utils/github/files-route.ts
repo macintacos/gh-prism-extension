@@ -16,6 +16,8 @@ export interface FilesRoute {
    * `/commits/<sha>`, or `/changes/<base>..<head>`.
    */
   readonly commitFiltered: boolean;
+  /** The one commit, by a full or abbreviated SHA, a pull request's URL narrows it to. */
+  readonly commit?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export function readFilesRoute(pathname: string): FilesRoute | undefined {
     return {
       diff: { kind: "pr", owner, repo, number: Number(prNumber) },
       commitFiltered: Boolean(filter),
+      ...(isCommitSha(filter) && { commit: filter }),
     };
 
   const [, commitOwner, commitRepo, headSha] = COMMIT_PATH.exec(pathname) ?? [];

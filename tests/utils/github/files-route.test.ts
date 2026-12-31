@@ -49,12 +49,17 @@ describe("readFilesRoute", () => {
   );
 
   it.each([
-    "/o/r/pull/3/changes/04bb63f",
-    "/o/r/pull/3/changes/aaa..bbb",
-    `/o/r/pull/3/commits/${"a".repeat(40)}`,
-  ])("reads a commit filter from %s", (path) =>
-    expect(readFilesRoute(path)).toEqual({ diff: pr, commitFiltered: true }),
+    ["/o/r/pull/3/changes/04bb63f", "04bb63f"],
+    [`/o/r/pull/3/commits/${"a".repeat(40)}`, "a".repeat(40)],
+  ])("reads the one commit a filter names from %s", (path, commit) =>
+    expect(readFilesRoute(path)).toEqual({ diff: pr, commitFiltered: true, commit }),
   );
+
+  it("reads a range as a filter that names no one commit", () =>
+    expect(readFilesRoute("/o/r/pull/3/changes/aaa..bbb")).toEqual({
+      diff: pr,
+      commitFiltered: true,
+    }));
 
   it.each(["/o/r/pull/3", "/o/r/issues/3"])("is undefined off the Files changed tab: %s", (path) =>
     expect(readFilesRoute(path)).toBeUndefined(),

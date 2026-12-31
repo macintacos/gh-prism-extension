@@ -45,6 +45,10 @@ export function isCommitSha(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{7,40}$/.test(value);
 }
 
+/** Whether `short`, a full or abbreviated SHA, names the commit `full` does; not without either. */
+export const shaNames = (short: string | undefined, full: string | undefined): boolean =>
+  short !== undefined && (full?.startsWith(short.toLowerCase()) ?? false);
+
 /** The value at `keys` inside untrusted JSON; `undefined` past any non-object. */
 export function at(value: unknown, ...keys: string[]): unknown {
   let current = value;
