@@ -487,13 +487,13 @@ describe("each file header's lines-changed counter", () => {
   });
   afterEach(() => controller.abort());
 
-  type Shown = Partial<Pick<DiffstatOptions, "pr" | "setting">> & {
+  type Shown = Partial<Pick<DiffstatOptions, "pr" | "partOf" | "setting">> & {
     readonly choice?: DiffstatChoice;
     save?: () => void;
   };
   function show(
     load: () => void,
-    { choice = { view: "breakout" }, save = () => {}, pr, setting = alwaysOn }: Shown = {},
+    { choice = { view: "breakout" }, save = () => {}, pr, partOf, setting = alwaysOn }: Shown = {},
   ) {
     load();
     const page = foundPage();
@@ -502,6 +502,7 @@ describe("each file header's lines-changed counter", () => {
       save,
       setting,
       pr,
+      partOf,
       files: page,
       signal: controller.signal,
     });
@@ -666,6 +667,34 @@ describe("each file header's lines-changed counter", () => {
 
     view.landed(libLines(9));
     expect(pillsOf(standIns()[0])).toEqual([["implementation", ["+9", "−4"]]]);
+  });
+
+  describe("on one commit of a pull request", () => {
+    const launcher = (added: number) =>
+      landedWith(new Map(), new Map([[LAUNCHER, { added, removed: 8 }]]));
+
+    it("counts the commit's lines, under the pull request's own breakout in the header", () => {
+      const choice: DiffstatChoice = { view: "breakout" };
+      show(loadCommitFixture, { choice, pr: "o/r#1" }).landed(launcher(36));
+      controller.abort();
+      controller = new AbortController();
+
+      const view = show(loadCommitFixture, { choice, partOf: "o/r#1" });
+      view.pending();
+      expect(standIns()).toEqual([]);
+      view.landed(launcher(3));
+
+      expect(pillsOf(standIns()[0])).toEqual([["implementation", ["+3", "−8"]]]);
+      expect(pillsOf(pageCounter() ?? undefined)).toEqual([["implementation", ["+36", "−8"]]]);
+      expect(choice.held?.landing).toEqual(landingOf(launcher(36)));
+    });
+
+    it("keeps GitHub's total in the header when no breakout of the pull request is held", () => {
+      show(loadCommitFixture, { partOf: "o/r#1" }).landed(launcher(3));
+
+      expect(standIns()).toHaveLength(1);
+      expect(pageCounter()).toBeNull();
+    });
   });
 
   it("leaves every file header's counts alone when intent fails", () => {
