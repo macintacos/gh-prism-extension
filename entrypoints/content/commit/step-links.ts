@@ -109,7 +109,7 @@ function stepLink(
   const link = el(
     doc,
     "a",
-    `gh-prism-commit-step tw:relative ${DEFAULT_SMALL_BUTTON} tw:gap-1 tw:px-2 tw:not-first:-ms-px tw:first:rounded-s-medium tw:last:rounded-e-medium tw:[font-family:var(--fontStack-sansSerif)] tw:no-underline tw:hover:z-1 tw:hover:no-underline tw:active:z-1 tw:focus-visible:z-1`,
+    `gh-prism-commit-step gh-prism-name-tipped ${DEFAULT_SMALL_BUTTON} tw:gap-1 tw:px-2 tw:not-first:-ms-px tw:first:rounded-s-medium tw:last:rounded-e-medium tw:[font-family:var(--fontStack-sansSerif)] tw:no-underline tw:hover:z-1 tw:hover:no-underline tw:active:z-1 tw:focus-visible:z-1`,
     ...content,
   );
   link.classList.add(name);

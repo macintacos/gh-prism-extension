@@ -1,16 +1,16 @@
-/* No GitHub hooks: every rule selects only gh-prism's own class.
-   Primer's tooltip, on a .gh-prism-tipped control while it has a data-tip, whose text it shows. It
-   opens below; the control's own sheet sets the inline side it opens from, and any other place. */
+/* No GitHub hooks: every rule selects only gh-prism's own classes.
+   Primer's tooltip, opening below its control. A .gh-prism-name-tipped control shows its
+   aria-label, and the keys that press it unless it is held off. A .gh-prism-tipped control shows
+   its data-tip, while it has one. The control's own sheet sets the inline side it opens from.
+   .gh-prism-tooltip, the top layer's, takes only its box from here.
+   :where() keeps every rule weaker than that sheet's, whichever sheet mounts last. */
 
-.gh-prism-tipped {
+:where(.gh-prism-name-tipped, .gh-prism-tipped) {
   position: relative;
 }
 
-.gh-prism-tipped[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 4px);
-  z-index: 100;
+:where(.gh-prism-name-tipped, .gh-prism-tipped[data-tip])::after,
+:where(.gh-prism-tooltip) {
   padding: 4px 8px;
   border-radius: var(--borderRadius-medium);
   background: var(--tooltip-bgColor);
@@ -18,12 +18,13 @@
   font-size: var(--text-body-size-small);
   font-weight: var(--base-text-weight-normal);
   line-height: var(--text-body-lineHeight-small);
-  /* Hidden, it still counts toward its scroller's overflow, so it must fit a phone. */
-  width: max-content;
-  max-width: 240px;
-  text-align: start;
-  white-space: normal;
   pointer-events: none;
+}
+
+:where(.gh-prism-name-tipped, .gh-prism-tipped[data-tip])::after {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 100;
   opacity: 0;
   visibility: hidden;
   transition:
@@ -31,13 +32,31 @@
     visibility 120ms;
 }
 
-.gh-prism-tipped[data-tip]:is(:hover, :focus-visible)::after {
+:where(.gh-prism-name-tipped)::after {
+  content: attr(aria-label);
+  white-space: nowrap;
+}
+
+:where(.gh-prism-name-tipped[aria-keyshortcuts]:not([aria-disabled="true"]))::after {
+  content: attr(aria-label) " (" attr(aria-keyshortcuts) ")";
+}
+
+:where(.gh-prism-tipped[data-tip])::after {
+  content: attr(data-tip);
+  /* Hidden, it still counts toward its scroller's overflow, so it must fit a phone. */
+  width: max-content;
+  max-width: 240px;
+  text-align: start;
+  white-space: normal;
+}
+
+:where(.gh-prism-name-tipped, .gh-prism-tipped[data-tip]):where(:hover, :focus-visible)::after {
   opacity: 1;
   visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gh-prism-tipped[data-tip]::after {
+  :where(.gh-prism-name-tipped, .gh-prism-tipped[data-tip])::after {
     transition: none;
   }
 }

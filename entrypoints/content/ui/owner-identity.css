@@ -1,6 +1,7 @@
 /* No GitHub hooks: every rule selects only gh-prism's own classes. The a-qualified rules outrank
    GitHub's a:hover and :focus-visible rules. An identity is inline content, so a line of them
    copies as one line of text. */
+@import "./tooltip.css";
 
 /* No line break between the avatar, the name, and its filter icon. */
 .gh-prism-identity {
@@ -182,21 +183,13 @@ a.gh-prism-owner-filter-icon:focus-visible {
   border-radius: 4px;
 }
 
-/* Primer's tooltip, in the top layer: placed by script, so the popover's own inset and margin go. */
+/* tooltip.css's box, in the top layer: placed by script, so the popover's own inset and margin go. */
 .gh-prism-tooltip[popover] {
   inset: auto;
   margin: 0;
-  padding: 4px 8px;
   overflow: visible;
   border: 0;
-  border-radius: var(--borderRadius-medium);
-  background: var(--tooltip-bgColor);
-  color: var(--tooltip-fgColor);
-  font-size: var(--text-body-size-small);
-  font-weight: var(--base-text-weight-normal);
-  line-height: var(--text-body-lineHeight-small);
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .gh-prism-tooltip[popover]:popover-open {

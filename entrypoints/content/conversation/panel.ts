@@ -346,13 +346,13 @@ function mountPanel(
 
   const checks = hideableIconButton(
     doc,
-    "gh-prism-conversation-checks",
+    "gh-prism-conversation-checks gh-prism-name-tipped",
     "Jump to checks",
     CHECKLIST,
   );
   const sidebar = hideableIconButton(
     doc,
-    "gh-prism-conversation-sidebar",
+    "gh-prism-conversation-sidebar gh-prism-name-tipped",
     "Jump to reviewers, labels, and projects",
     PEOPLE_ICON,
   );
@@ -423,7 +423,7 @@ function hideableIconButton(
   const button = el(
     doc,
     "button",
-    `${className} gh-prism-conversation-tool tw:relative ${INVISIBLE_ICON_BUTTON} tw:size-[var(--control-small-size,28px)] tw:[font:inherit]`,
+    `${className} gh-prism-conversation-tool ${INVISIBLE_ICON_BUTTON} tw:size-[var(--control-small-size,28px)] tw:[font:inherit]`,
     icon(doc, path, {}),
   );
   button.type = "button";

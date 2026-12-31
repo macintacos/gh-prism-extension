@@ -1,7 +1,8 @@
 /**
  * gh-prism's code owners button, which opens the code owner details dialog for the whole pull
- * request. Its base look and tooltip live in `ui/pr-owners.css`, which each host's sheet
- * `@import`s and places with its own rule; on Files changed that is `ui/pr-owners-toolbar.css`.
+ * request. Its base look lives in `ui/pr-owners.css`, which imports its tooltip, and which each
+ * host's sheet `@import`s and places with its own rule; on Files changed that is
+ * `ui/pr-owners-toolbar.css`.
  */
 
 import type { OwnedPullRequest } from "@/utils/github/code-owners";
@@ -20,7 +21,7 @@ export type PrOwnersOptions = Omit<OwnersDialogContent, "summary" | "teams">;
 
 /** gh-prism's code owners button, named and tool-tipped by its label. */
 export function prOwnersButton(doc: Document): HTMLButtonElement {
-  const button = el(doc, "button", CLASS, icon(doc, SHIELD_LOCK, {}));
+  const button = el(doc, "button", `${CLASS} gh-prism-name-tipped`, icon(doc, SHIELD_LOCK, {}));
   button.type = "button";
   button.setAttribute("aria-label", "Code owners");
   button.setAttribute("aria-haspopup", "dialog");

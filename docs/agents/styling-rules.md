@@ -45,6 +45,11 @@ targets are in [`github-rules.md`](github-rules.md).
   a hand-written rule more specific than the partial's, such as
   `.gh-prism-commit-column > .gh-prism-mark`, never a utility: utilities are unlayered
   single classes, and the partial is imported after them, so its base rules win a tie.
+- **Draw a tooltip with a class from
+  [`ui/tooltip.css`](../../entrypoints/content/ui/tooltip.css), and `@import` that partial
+  in the control's sheet.** The class also positions the control, so the tooltip is placed
+  against it. Its rules sit in `:where()`, so any class rule in that sheet adjusts them,
+  whichever sheet mounts last.
 - **`@source` every module whose classes land on elements the sheet styles.** Tailwind
   generates only the classes it finds in those sources. A module whose classes land in
   other sheets has no sheet of its own, so every caller's sheet `@source`s it:

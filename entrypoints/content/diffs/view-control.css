@@ -50,7 +50,7 @@
 }
 
 /* Structural's prism is the mark's glyph, lit by the segment: taking no pointer, it never runs the
-   mark's own hover or tooltip. */
+   mark's own hover. */
 .gh-prism-diff-view-segment .gh-prism-mark {
   pointer-events: none;
 }

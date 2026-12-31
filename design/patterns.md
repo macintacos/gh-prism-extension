@@ -168,14 +168,19 @@ these marks.
 
 ## Tooltips
 
-A tooltip copies Primer's. It is an `::after` on the control that shows the control's
-`aria-label`, on `--tooltip-bgColor`, at the small body size, and it fades in over 120 ms
-on hover and focus. It opens toward the inside of the sidebar or the page, so it never
-clips at an edge. `sidebar/side.css`, `sidebar/report.css`, `commit/step-links.css`,
-`commit/message-view.css`, `conversation/panel.css`, `ui/mark.css`, `ui/pr-owners.css`,
-and `ui/tooltip.css` hold the eight in use. `ui/tooltip.css` holds the commit guide's,
-which show the control's `data-tip` rather than its `aria-label`. The code owners button
-beside a Reviewers heading sits near the sidebar's inline end, so
+A tooltip copies Primer's. It is an `::after` on the control, on `--tooltip-bgColor`, at
+the small body size, and it fades in over 120 ms on hover and focus. `ui/tooltip.css`
+draws all but those in the top layer, below, and a control asks for one with a class:
+
+- `gh-prism-name-tipped` shows the control's `aria-label`, on one line, and adds the keys
+  that press it when `aria-keyshortcuts` names them, unless the control is
+  `aria-disabled`.
+- `gh-prism-tipped` shows the control's `data-tip`, wrapped at 240px, and nothing without
+  one. The commit guide's controls use it.
+
+A tooltip opens toward the inside of the sidebar or the page, so it never clips at an
+edge. Each control's own sheet sets the side it opens from. The code owners button beside
+a Reviewers heading sits near the sidebar's inline end, so
 `conversation/reviewer-files.css` overrides `ui/pr-owners.css`'s tooltip for it to open
 leftward from the button's end. Only the mark's opens on hover alone, since the mark takes
 no focus. Inside the header counter's tooltips, and each file header's counter's, which
@@ -192,21 +197,21 @@ keyboard-focused. `ui/place.ts` places it 6px below the pill or counter, start-a
 above it where the viewport has no room below. `header/diffstat-view.ts` builds it and
 hides it from assistive technology, because each pill's hidden words already say the same.
 
-The owner filter icons' tooltips (§ Owner identities) look the same but sit in the top
-layer, because their surfaces scroll, and an `::after` there would widen the scroller's
-overflow even while hidden. Each surface holds one `popover="manual"` tooltip that reads
-the hovered or keyboard-focused icon's `data-tooltip`. When the pointer leaves an icon
-while another holds keyboard focus, the tooltip shows the focused icon's text again. The
-same tooltip shows an owner link's full name, as the link shows it, when its name is cut
-off (§ Truncated names), measured as `scrollWidth > clientWidth` when it would show. It
-never shows for a name that fits. The member search toggle (§ Dialogs) always shows its
-`data-tooltip` through it, as the filter icons do. `ui/place.ts` places it 4px below the
-icon, start-aligned, or above it where the viewport has no room below. It is hidden from
-assistive technology, because the icon's `aria-label` already says the same.
-`ui/owner-identity.ts` builds it. The whole pull request's reviewer eye (§ Dialogs) shares
-this tooltip but opens it on hover alone, since the eye takes no focus. Its hidden words,
-which join the owner heading's accessible name, say the same as the tooltip, so keyboard
-and screen-reader users lose nothing.
+The owner filter icons' tooltips (§ Owner identities) take their box from `ui/tooltip.css`
+but sit in the top layer, because their surfaces scroll, and an `::after` there would
+widen the scroller's overflow even while hidden. Each surface holds one `popover="manual"`
+tooltip that reads the hovered or keyboard-focused icon's `data-tooltip`. When the pointer
+leaves an icon while another holds keyboard focus, the tooltip shows the focused icon's
+text again. The same tooltip shows an owner link's full name, as the link shows it, when
+its name is cut off (§ Truncated names), measured as `scrollWidth > clientWidth` when it
+would show. It never shows for a name that fits. The member search toggle (§ Dialogs)
+always shows its `data-tooltip` through it, as the filter icons do. `ui/place.ts` places
+it 4px below the icon, start-aligned, or above it where the viewport has no room below. It
+is hidden from assistive technology, because the icon's `aria-label` already says the
+same. `ui/owner-identity.ts` builds it. The whole pull request's reviewer eye (§ Dialogs)
+shares this tooltip but opens it on hover alone, since the eye takes no focus. Its hidden
+words, which join the owner heading's accessible name, say the same as the tooltip, so
+keyboard and screen-reader users lose nothing.
 
 A control that takes a key names it in its tooltip, after the action's name, and sets
 `aria-keyshortcuts`, so assistive technology announces the key. Five sets of controls take

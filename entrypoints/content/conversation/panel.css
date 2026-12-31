@@ -13,6 +13,7 @@
    overview, section[data-overview-sidebar-item][aria-label="Reviewers"] and
    [data-component="SplitPageLayout.Content"]. */
 @import "../ui/tailwind.css" prefix(tw);
+@import "../ui/tooltip.css";
 @import "../ui/column-width.css";
 @import "../ui/mark.css";
 @import "../ui/keycap.css";
@@ -30,32 +31,9 @@ section[class*="toolbar__"]:has(> .gh-prism-conversation-button)
   margin-inline-start: auto;
 }
 
-/* Primer's tooltip, opening rightward from the toolbar's start. */
+/* Its tooltip opens rightward from the toolbar's start. */
 .gh-prism-conversation-button::after {
-  content: attr(aria-label) " (" attr(aria-keyshortcuts) ")";
-  position: absolute;
-  top: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
-  padding: 4px 8px;
-  border-radius: var(--borderRadius-medium);
-  background: var(--tooltip-bgColor);
-  color: var(--tooltip-fgColor);
-  font-size: var(--text-body-size-small);
-  font-weight: var(--base-text-weight-normal);
-  line-height: var(--text-body-lineHeight-small);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 120ms ease-out,
-    visibility 120ms;
-}
-
-.gh-prism-conversation-button:is(:hover, :focus-visible)::after {
-  opacity: 1;
-  visibility: visible;
 }
 
 /* GitHub isolates its app, portal root included, so nothing outside could stack between its
@@ -132,35 +110,9 @@ section[class*="toolbar__"]:has(> .gh-prism-conversation-button)
   display: inline-grid;
 }
 
-/* Primer's tooltip, opening below the header and inward from the control's end. */
+/* Their tooltips open inward from the control's end. */
 :is(.gh-prism-conversation-checks, .gh-prism-conversation-sidebar)::after {
-  content: attr(aria-label);
-  position: absolute;
-  top: calc(100% + 4px);
   inset-inline-end: 0;
-  z-index: 1;
-  padding: 4px 8px;
-  border-radius: var(--borderRadius-medium);
-  background: var(--tooltip-bgColor);
-  color: var(--tooltip-fgColor);
-  font-size: var(--text-body-size-small);
-  font-weight: var(--base-text-weight-normal);
-  line-height: var(--text-body-lineHeight-small);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 120ms ease-out,
-    visibility 120ms;
-}
-
-:is(.gh-prism-conversation-checks, .gh-prism-conversation-sidebar):is(
-    :hover,
-    :focus-visible
-  )::after {
-  opacity: 1;
-  visibility: visible;
 }
 
 .gh-prism-conversation-pin[aria-pressed="true"] {
@@ -256,8 +208,7 @@ section[class*="toolbar__"]:has(> .gh-prism-conversation-button)
 @media (prefers-reduced-motion: reduce) {
   .gh-prism-conversation,
   .gh-prism-conversation:not([hidden]),
-  .gh-prism-conversation-frame,
-  .gh-prism-conversation-button::after {
+  .gh-prism-conversation-frame {
     transition: none;
   }
 

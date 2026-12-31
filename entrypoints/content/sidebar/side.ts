@@ -242,7 +242,7 @@ export function dockSidebar(
   const button = el(
     doc,
     "button",
-    `gh-prism-side-switch tw:relative ${INVISIBLE_ICON_BUTTON} tw:size-[var(--control-small-size,28px)] tw:[font:inherit]`,
+    `gh-prism-side-switch gh-prism-name-tipped ${INVISIBLE_ICON_BUTTON} tw:size-[var(--control-small-size,28px)] tw:[font:inherit]`,
     icon(doc, ARROW_SWITCH, {}),
   );
   button.type = "button";

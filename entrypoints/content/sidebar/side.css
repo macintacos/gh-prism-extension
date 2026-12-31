@@ -8,6 +8,7 @@
    filter row's pr-lg-3, a pull request's diffComparisonViewer container (this sheet names a
    commit's), and PageLayout's --region-order-pane-end custom property. */
 @import "../ui/tailwind.css" prefix(tw);
+@import "../ui/tooltip.css";
 @import "../ui/keycap.css";
 @import "../ui/column-width.css";
 @source "./side.ts";
@@ -158,32 +159,9 @@ section[class*="toolbar__"]:has([class*="MobileTreeToggle"]) .gh-prism-side-swit
   }
 }
 
-/* Primer's tooltip, opening toward the page's middle. */
+/* Its tooltip opens toward the page's middle. */
 .gh-prism-side-switch::after {
-  content: attr(aria-label);
-  position: absolute;
-  top: calc(100% + 4px);
   inset-inline-start: 0;
-  z-index: 100;
-  padding: 4px 8px;
-  border-radius: var(--borderRadius-medium);
-  background: var(--tooltip-bgColor);
-  color: var(--tooltip-fgColor);
-  font-size: var(--text-body-size-small);
-  font-weight: var(--base-text-weight-normal);
-  line-height: var(--text-body-lineHeight-small);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 120ms ease-out,
-    visibility 120ms;
-}
-
-.gh-prism-side-switch:is(:hover, :focus-visible)::after {
-  opacity: 1;
-  visibility: visible;
 }
 
 [data-gh-prism-glide] [class*="PageLayout-PaneWrapper"]:has(:is(#pr-file-tree, #diff_file_tree)) {
@@ -308,11 +286,5 @@ section[class*="toolbar__"]:has([class*="MobileTreeToggle"]) .gh-prism-side-swit
     & [aria-controls="diff_file_tree"] svg {
       scale: -1 1;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gh-prism-side-switch::after {
-    transition: none;
   }
 }

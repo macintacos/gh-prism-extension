@@ -49,7 +49,7 @@ export function showReportLink(
   const link = el(
     doc,
     "a",
-    "gh-prism-report tw:relative tw:inline-grid tw:shrink-0 tw:place-content-center tw:size-[var(--control-medium-size,32px)] tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-fg-muted tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2",
+    "gh-prism-report gh-prism-name-tipped tw:inline-grid tw:shrink-0 tw:place-content-center tw:size-[var(--control-medium-size,32px)] tw:rounded-medium tw:[border:var(--borderWidth-thin,1px)_solid_var(--button-default-borderColor-rest)] tw:bg-[var(--button-default-bgColor-rest)] tw:text-fg-muted tw:hover:bg-[var(--button-default-bgColor-hover)] tw:active:bg-[var(--button-default-bgColor-active)] tw:focus-visible:outline-2 tw:focus-visible:outline-focus-outline tw:focus-visible:outline-offset-2",
     icon(doc, REPORT_ICON, {}),
   );
   link.href = reportUrl(isPublicRepo(doc, repo) ? diffUrl : undefined, version);
