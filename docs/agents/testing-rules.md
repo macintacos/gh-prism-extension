@@ -151,12 +151,15 @@ tests stand in for are in [`github-rules.md`](github-rules.md).
   view. Which alignment the click lands on depends on the machine's speed, so the sidebar
   can stay put locally and move on CI. [`e2e/smoke.e2e.ts`](../../e2e/smoke.e2e.ts)'s
   "ticking a box doesn't scroll the sidebar" awaits the animations' `finished` first.
-- **Scroll a test's setup with `behavior: "instant"` when its fixture's `html` scrolls
-  smoothly.** A plain `scrollBy(x, y)` or `scrollTo` then animates. Firefox's `scrollY`
-  can hold still for two frames mid-animation, which passes Playwright's stability check,
-  so a hover rests the pointer on a line that scrolls away before the press.
-  [`e2e/click-to-comment.e2e.ts`](../../e2e/click-to-comment.e2e.ts)'s "holding a drag at
-  the window's bottom edge…" scrolls its start line into place this way.
+- **Give a fixture's `html` smooth scrolling only in the test that checks it, and only
+  once the page is where the test wants it.** Otherwise a glide that an earlier step
+  started, such as a menu that closes and focuses its button, moves lines under the
+  pointer. Even an instant scroll during the glide lands off by the glide's next frames,
+  so the test passes on a fast machine and fails on a slow one. Playwright's stability
+  check doesn't catch it, because Firefox's `scrollY` can hold still for two frames
+  mid-glide. [`e2e/click-to-comment.e2e.ts`](../../e2e/click-to-comment.e2e.ts)'s "holding
+  a drag at the window's bottom edge…" adds the style after it scrolls its start line into
+  place.
 - **Don't retry a `hover()` to wait for the content script.** A routed fixture's markup is
   hoverable before gh-prism starts, and a second `hover()` at the same point sends no
   `pointerover`, so a `toPass` around it never recovers. `followHoverIntent` opens a card

@@ -55,10 +55,10 @@ const TEXT_INNER = ":is(.diff-text-inner, [data-diff-text-inner])";
 /**
  * The fixture loads no GitHub sheet, so this stands in for the rules that fit a table to its file
  * and position a code cell and the "+" it hangs (the engine.rs data-cell twins carry the "+"
- * GitHub left on R22), and for its smooth-scrolling `html`.
+ * GitHub left on R22).
  */
 const FIT_TABLES =
-  '<style>html { scroll-behavior: smooth; } .width-full { width: 100%; } [class*="tableLayoutFixed"] { table-layout: fixed; } td:is(.diff-text-cell, [data-diff-cell="text"]) { position: relative; } [class*="addCommentButton__"] { position: absolute; }</style>';
+  '<style>.width-full { width: 100%; } [class*="tableLayoutFixed"] { table-layout: fixed; } td:is(.diff-text-cell, [data-diff-cell="text"]) { position: relative; } [class*="addCommentButton__"] { position: absolute; }</style>';
 
 /** `kind`'s page with its captured toolbar, gear and all, and one split diff table. */
 function pageBody(kind: Kind): string {
@@ -200,8 +200,12 @@ const marked = (page: Page) =>
     );
 const selected = (page: Page) => page.evaluate(() => getSelection()?.toString() ?? "");
 
-/** Presses on `from`, moves to `to`, and runs `held` before releasing. */
+/**
+ * Presses on `from`, moves to `to`, and runs `held` before releasing. Centres `from` first: a drag
+ * near the window's top or bottom scrolls the page, which moves the range.
+ */
 async function drag(page: Page, from: Locator, to: Locator, held = async () => {}) {
+  await from.evaluate((cell) => cell.scrollIntoView({ block: "center", behavior: "instant" }));
   await hoverLine(from);
   await page.mouse.down();
   await to.hover();
@@ -358,10 +362,10 @@ for (const kind of PR_KINDS)
       await addFile(page, ANCHOR, "diff-0b7f");
       await turnOn(page);
       const start = line(page, 4);
-      // FIT_TABLES' html scrolls smoothly, and a press mid-scroll lands on a line with no "+".
-      await start.evaluate((cell) =>
-        window.scrollBy({ top: cell.getBoundingClientRect().top - 560, behavior: "instant" }),
-      );
+      await start.evaluate((cell) => window.scrollBy(0, cell.getBoundingClientRect().top - 560));
+      // GitHub's html scrolls smoothly. Turned on only once the line is in place, because a page
+      // still gliding moves the line under the pointer.
+      await page.addStyleTag({ content: "html { scroll-behavior: smooth; }" });
       await hoverLine(start);
       const box = await start.boundingBox();
       if (!box) throw new Error("no start line");
