@@ -790,9 +790,11 @@ on a private one.
   press brings that hydration on itself: on a pull request, every press in the first 0.9 s
   after the control mounted had it replaced 50 to 110 ms later, even with `<react-app>`
   already `loaded`. Left alone, GitHub hydrated the toolbar about 1.3 s after the control
-  mounted (Chromium 159, signed in, 2026-12-31). At 500px wide on a pull request the
-  wrapper hides the gear and such a node with it (`offsetParent === null`), and "More
-  options" shows instead (Chromium 157, signed in, 2026-11-10).
+  mounted (Chromium 159, signed in, 2026-12-31). A tap brings the same swap on, but its
+  `click` still fires, on the re-mounted node, so the guard leaves touch alone (Chromium
+  156, signed in, 2026-12-31). At 500px wide on a pull request the wrapper hides the gear
+  and such a node with it (`offsetParent === null`), and "More options" shows instead
+  (Chromium 157, signed in, 2026-11-10).
 - **Expect the toolbar never to wrap.** An extra child that doesn't fit overflows the page
   sideways rather than starting a second row, so a node added to it must hide itself when
   the row has no room (Chromium 157, signed in, 2026-11-10).
@@ -908,7 +910,7 @@ on a private one.
   9. Insert a node before the gear as the page loads, and watch it with a
      `MutationObserver` until the page settles. On a pull request, load again, press the
      node within 0.9 s of its mounting, hold, and time its replacement against the load
-     with no press.
+     with no press. Repeat with a touch, and read which node its `click` lands on.
   10. With GitHub's scripts delayed 3 s, click the gear before the page hydrates, then
       read its `aria-expanded` and look for a Layout menu a second later.
   11. On the commit, read the gear's `getBoundingClientRect().x` every frame across

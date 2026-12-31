@@ -132,7 +132,7 @@ export function showGuideToolbar(
   };
 
   // An early press makes GitHub hydrate the toolbar at once, swapping the control out before the
-  // release, so no click fires.
+  // release, so a mouse press fires no click.
   for (const part of TOOLBAR_PARTS) {
     guard(controls[part], part, () => {
       // click() alone moves no focus, and the guide keeps focus on the control that has it.

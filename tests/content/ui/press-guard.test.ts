@@ -79,6 +79,22 @@ describe("pressGuard", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it("leaves a touch to the click it fires on the re-mounted control", () => {
+    const guard = pressGuard(document, visit.signal);
+    const onPress = vi.fn();
+    const touch = { bubbles: true, pointerType: "touch" };
+    const first = button();
+    guard(first, "unified", onPress);
+
+    first.dispatchEvent(new PointerEvent("pointerdown", touch));
+    first.remove();
+    const second = button();
+    guard(second, "unified", onPress);
+    second.dispatchEvent(new PointerEvent("pointerup", touch));
+
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
   it("forgets a press released anywhere else", () => {
     const guard = pressGuard(document, visit.signal);
     const onPress = vi.fn();

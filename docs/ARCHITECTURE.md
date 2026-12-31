@@ -850,8 +850,10 @@ a commit's own page, which needs the diff itself. With Structural mode on, a ret
 that page after the background has stopped downloads the diff again.
 
 **A press on the button.** A press on a toolbar GitHub hasn't hydrated yet replaces the
-button before the release, so no click fires. `guide.ts` builds one `pressGuard` for each
-visit, and `toolbar.ts` wires the button and the introduction's badge to it.
+button before the release, so a mouse press fires no click. `guide.ts` builds one
+`pressGuard` for each visit, and `toolbar.ts` wires the button and the introduction's
+badge to it. The guard leaves touch alone, because a tap's click reaches the re-mounted
+button.
 
 **Remembering.** Browser sync carries the choice and whether the reader has seen the
 introduction. While the sidebar's onboarding shows, the introduction's badge waits as a
@@ -1608,14 +1610,15 @@ any wait once its page aborts. GitHub's toolbar never wraps, so the control hide
 the toolbar has no room for it. It measures that on mount, on a toolbar resize, and on a
 child-list change in a pull request's toolbar, which sits outside the diffs. It moves its
 resize observer, and on a pull request its child-list observer, to a replacement toolbar.
-Hydration can re-mount the control between `pointerdown` and `pointerup`, so no click
-fires: a `pressGuard` from
+Hydration can re-mount the control between `pointerdown` and `pointerup`, so a mouse press
+fires no click: a `pressGuard` from
 [`ui/press-guard.ts`](../entrypoints/content/ui/press-guard.ts), which `index.ts` builds
 once per visit for this control, keeps the press and runs it on a release over the
 re-mounted segment of the same view once the original has left the page; a release or
-cancel anywhere else forgets it. A commit-filtered pull request page, or one showing the
-commit guide, shows Structural disabled. Hovering or focusing the Structural segment opens
-the Structural popover, with the segment's `aria-description` and a link to the Structural
+cancel anywhere else forgets it. It leaves touch alone, because a tap's click reaches the
+re-mounted control. A commit-filtered pull request page, or one showing the commit guide,
+shows Structural disabled. Hovering or focusing the Structural segment opens the
+Structural popover, with the segment's `aria-description` and a link to the Structural
 diffs doc; [`diffs/structural-intro.ts`](../entrypoints/content/diffs/structural-intro.ts)
 builds it through `followHoverIntent` from
 [`ui/hover-intent.ts`](../entrypoints/content/ui/hover-intent.ts).
