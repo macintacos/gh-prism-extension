@@ -1,5 +1,9 @@
-/** Wires `node` to run `onPress` when a press began on an earlier control of the same `key`. */
-export type PressGuard = (node: HTMLElement, key: string, onPress: () => void) => void;
+/**
+ * Wires `node` to run `onPress` when a press began on an earlier control of the same `key`: a
+ * symbol the control's module creates once, so the re-mounted control has the same one and no
+ * other module's control can.
+ */
+export type PressGuard = (node: HTMLElement, key: symbol, onPress: () => void) => void;
 
 /**
  * For the whole of `visit`, a guard for presses the page re-mounts their control under: GitHub's
@@ -8,7 +12,7 @@ export type PressGuard = (node: HTMLElement, key: string, onPress: () => void) =
  * A press is forgotten once the pointer is released, cancelled, or pressed again anywhere.
  */
 export function pressGuard(doc: Document, visit: AbortSignal): PressGuard {
-  let pressed: { key: string; node: HTMLElement } | undefined;
+  let pressed: { key: symbol; node: HTMLElement } | undefined;
   const forget = () => (pressed = undefined);
   // After the node's own pointerup, which bubbles up to here.
   doc.addEventListener("pointerup", forget, { signal: visit });

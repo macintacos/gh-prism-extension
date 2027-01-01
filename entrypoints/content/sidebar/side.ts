@@ -223,6 +223,8 @@ function resizeOverlay(
   );
 }
 
+const PRESS_KEY = Symbol("side");
+
 /**
  * Docks the sidebar on `choice.side` and adds the switch just after GitHub's tree toggle, until
  * `signal` aborts. A click docks it on the other side, records that in `choice`, and `save`s it.
@@ -263,7 +265,7 @@ export function dockSidebar(
   button.addEventListener("click", switchSides);
   // An early press makes GitHub hydrate the toolbar and swap the button mid-press, and then a
   // mouse press fires no click.
-  guard(button, "side", switchSides);
+  guard(button, PRESS_KEY, switchSides);
 
   const cap = keycap(doc, "\\", { shift: false });
   cap.classList.add("gh-prism-tree-key");

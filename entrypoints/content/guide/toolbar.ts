@@ -67,6 +67,11 @@ function retryButton(doc: Document, retry: () => void): HTMLButtonElement {
 
 const TIP = "Read this pull request one commit at a time, oldest first";
 
+const PRESS_KEYS: Readonly<Record<ToolbarPart, symbol>> = {
+  button: Symbol("guide button"),
+  about: Symbol("guide about"),
+};
+
 /**
  * Puts the guide's button, which calls `press`, and `about` beside it in `page`'s toolbar, until
  * `signal` aborts. `guard` is the visit's, so a press outlives the page that started it.
@@ -134,7 +139,7 @@ export function showGuideToolbar(
   // An early press makes GitHub hydrate the toolbar at once, swapping the control out before the
   // release, so a mouse press fires no click.
   for (const part of TOOLBAR_PARTS) {
-    guard(controls[part], part, () => {
+    guard(controls[part], PRESS_KEYS[part], () => {
       // click() alone moves no focus, and the guide keeps focus on the control that has it.
       focus(part);
       controls[part].click();
