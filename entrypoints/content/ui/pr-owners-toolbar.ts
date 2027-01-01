@@ -11,6 +11,7 @@ import type { OwnersDialogContent } from "./owners-dialog";
 import { openPrOwners, PR_OWNERS, PR_OWNERS_KIND, prOwnersButton } from "./pr-owners";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
 import css from "./pr-owners-toolbar.css?inline";
+import type { PressGuard } from "./press-guard";
 
 const TOOLBAR_BUTTON = `${PR_OWNERS}:not([${PR_OWNERS_KIND}])`;
 
@@ -24,26 +25,7 @@ export interface PrOwnersReads {
   filter?: OwnersDialogContent["filter"];
 }
 
-/** Wires `button` to call `open` on a press the page re-mounted it under. */
-export type PrOwnersPressGuard = (button: HTMLElement, open: () => void) => void;
-
-/**
- * For the whole of `visit`, a guard that opens a wired button on a press the page re-mounted it
- * under; the press is forgotten once the pointer is released or cancelled anywhere.
- */
-export function prOwnersPressGuard(doc: Document, visit: AbortSignal): PrOwnersPressGuard {
-  let pressed: HTMLElement | undefined;
-  // After the button's own pointerup, which bubbles up to here.
-  const forget = () => (pressed = undefined);
-  doc.addEventListener("pointerup", forget, { signal: visit });
-  doc.addEventListener("pointercancel", forget, { signal: visit });
-  return (button, open) => {
-    button.addEventListener("pointerdown", () => (pressed = button));
-    button.addEventListener("pointerup", () => {
-      if (pressed && !pressed.isConnected) open();
-    });
-  };
-}
+const PRESS_KEY = Symbol("owners");
 
 /**
  * Once `codeOwners` and `prReviewers` settle, puts the code owners button in `page`'s toolbar row,
@@ -54,12 +36,7 @@ export function prOwnersPressGuard(doc: Document, visit: AbortSignal): PrOwnersP
 export function showPrOwnersButton(
   page: FilesPage,
   signal: AbortSignal,
-  {
-    codeOwners,
-    prReviewers,
-    guard,
-    ...dialogOptions
-  }: PrOwnersReads & { guard: PrOwnersPressGuard },
+  { codeOwners, prReviewers, guard, ...dialogOptions }: PrOwnersReads & { guard: PressGuard },
 ): void {
   void Promise.all([codeOwners, prReviewers]).then(([owners, reviewers]) => {
     const ownership = { codeOwners: owners, prReviewers: reviewers };
@@ -75,8 +52,9 @@ export function showPrOwnersButton(
         signal,
       });
     button.addEventListener("click", open);
-    // Hydrating the toolbar on a press can swap the button mid-press, and then no click fires.
-    guard(button, open);
+    // An early press makes GitHub hydrate the toolbar and swap the button mid-press, and then a
+    // mouse press fires no click.
+    guard(button, PRESS_KEY, open);
 
     // A DOM clone of the toolbar, such as a restored snapshot, can carry an earlier button.
     for (const stale of doc.querySelectorAll(TOOLBAR_BUTTON)) stale.remove();
