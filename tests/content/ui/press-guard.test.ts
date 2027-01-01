@@ -95,14 +95,42 @@ describe("pressGuard", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it("forgets a press released anywhere else", () => {
+  it.each([
+    ["right press", { button: 2 }, (control: Element) => control],
+    ["touch", { pointerType: "touch" }, (control: Element) => control],
+    ["press elsewhere on the page", {}, () => document.body],
+  ])(
+    "forgets a press whose release never reached the page at the next %s",
+    (_name, nextPress, pressTarget) => {
+      const guard = pressGuard(document, visit.signal);
+      const onPress = vi.fn();
+      const first = button();
+      guard(first, "unified", onPress);
+
+      down(first);
+      first.remove();
+      const second = button();
+      guard(second, "unified", onPress);
+      pressTarget(second).dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, ...nextPress }),
+      );
+      second.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, ...nextPress }));
+
+      expect(onPress).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["released", "pointerup"],
+    ["cancelled", "pointercancel"],
+  ])("forgets a press %s anywhere else", (_name, type) => {
     const guard = pressGuard(document, visit.signal);
     const onPress = vi.fn();
     const first = button();
     guard(first, "unified", onPress);
 
     down(first);
-    up(document.body);
+    document.body.dispatchEvent(new PointerEvent(type, { bubbles: true }));
     first.remove();
     const second = button();
     guard(second, "unified", onPress);

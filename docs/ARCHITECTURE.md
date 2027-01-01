@@ -1615,11 +1615,11 @@ fires no click: a `pressGuard` from
 [`ui/press-guard.ts`](../entrypoints/content/ui/press-guard.ts), which `index.ts` builds
 once per visit for this control and the sidebar's side switch, keeps the press and runs it
 on a release over the re-mounted segment of the same view, or the re-mounted switch, once
-the original has left the page; a release or cancel anywhere else forgets it. It leaves
-touch alone, because a tap's click reaches the re-mounted control. A commit-filtered pull
-request page, or one showing the commit guide, shows Structural disabled. Hovering or
-focusing the Structural segment opens the Structural popover, with the segment's
-`aria-description` and a link to the Structural diffs doc;
+the original has left the page; a release or cancel anywhere else, or a new press, forgets
+it. It leaves touch alone, because a tap's click reaches the re-mounted control. A
+commit-filtered pull request page, or one showing the commit guide, shows Structural
+disabled. Hovering or focusing the Structural segment opens the Structural popover, with
+the segment's `aria-description` and a link to the Structural diffs doc;
 [`diffs/structural-intro.ts`](../entrypoints/content/diffs/structural-intro.ts) builds it
 through `followHoverIntent` from
 [`ui/hover-intent.ts`](../entrypoints/content/ui/hover-intent.ts).
