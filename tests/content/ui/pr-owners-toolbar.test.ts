@@ -15,6 +15,7 @@ import {
   prOwnersPressGuard,
   showPrOwnersButton,
 } from "../../../entrypoints/content/ui/pr-owners-toolbar";
+import { pressGuard } from "../../../entrypoints/content/ui/press-guard";
 import {
   type PrCodeOwners,
   type PrReviewer,
@@ -93,7 +94,10 @@ function show(
   prReviewers?: Promise<readonly PrReviewer[] | undefined>,
   signal = visit.signal,
 ) {
-  const conversation = showConversationButton(page(), signal, panel);
+  const conversation = showConversationButton(page(), signal, {
+    panel,
+    guard: pressGuard(document, visit.signal),
+  });
   if (!conversation) throw new Error("fixture has no toolbar");
   showOwners(codeOwners, prReviewers, signal);
   return conversation;
@@ -108,7 +112,10 @@ function showSandbox(fetchFn: typeof fetch) {
     teamMembers,
     signal: visit.signal,
   });
-  showConversationButton(page(), visit.signal, panel);
+  showConversationButton(page(), visit.signal, {
+    panel,
+    guard: pressGuard(document, visit.signal),
+  });
   showPrOwnersButton(page(), visit.signal, {
     codeOwners,
     prReviewers,
@@ -168,7 +175,10 @@ describe("showPrOwnersButton", () => {
     showOwners();
     await settled();
 
-    const conversation = showConversationButton(page(), visit.signal, panel);
+    const conversation = showConversationButton(page(), visit.signal, {
+      panel,
+      guard: pressGuard(document, visit.signal),
+    });
 
     expect(conversation?.nextElementSibling).toBe(ownersButton());
   });

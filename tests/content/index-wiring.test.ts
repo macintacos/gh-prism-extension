@@ -1941,6 +1941,21 @@ describe("content script", () => {
       const pinnedAttribute = () =>
         document.documentElement.getAttribute("data-gh-prism-conversation");
       const turn = (on: boolean) => fakeBrowser.storage.sync.set({ conversationPanel: on });
+      const CONVERSATION_BUTTON = ".gh-prism-conversation-button";
+
+      /** Sends the toolbar button now matching `selector` a mouse pointer event. */
+      function pointer(type: "pointerdown" | "pointerup", selector: string) {
+        const button = document.querySelector(selector);
+        if (!button) throw new Error(`no ${selector}`);
+        button.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      }
+
+      /** Swaps GitHub's sidebar for a copy, so the visit mounts its page, and its buttons, anew. */
+      async function remountPage() {
+        const sidebar = byId("pr-file-tree");
+        sidebar.replaceWith(sidebar.cloneNode(true));
+        await afterMutations();
+      }
 
       beforeEach(mountConversationButtonFixture);
 
@@ -1997,6 +2012,17 @@ describe("content script", () => {
         });
         (conversationButtons()[0] as HTMLElement).click();
         expect(shownPanel()?.hidden).toBe(true);
+      });
+
+      it("opens the panel on a mouse press the page re-mounts the button under", async () => {
+        await run();
+        await afterMutations();
+        pointer("pointerdown", CONVERSATION_BUTTON);
+
+        await remountPage();
+        pointer("pointerup", CONVERSATION_BUTTON);
+
+        expect(shownPanel()?.hidden).toBe(false);
       });
 
       it("closes the panel open over the page when turned off, and reopens it when turned on", async () => {

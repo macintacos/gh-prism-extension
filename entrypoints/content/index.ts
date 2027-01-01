@@ -473,7 +473,7 @@ export default defineContentScript({
                 // The visit's mount, registered first, built this turn-on's panel; none if that
                 // order breaks.
                 if (!panel) return;
-                showConversationButton(page, whileOn, panel);
+                showConversationButton(page, whileOn, { panel, guard: toolbarGuard });
                 followRightPanel(document, panel.refit, { signal: whileOn });
               });
             if (prOwnersGuard)
