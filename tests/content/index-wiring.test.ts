@@ -1941,6 +1941,31 @@ describe("content script", () => {
       const pinnedAttribute = () =>
         document.documentElement.getAttribute("data-gh-prism-conversation");
       const turn = (on: boolean) => fakeBrowser.storage.sync.set({ conversationPanel: on });
+      const CONVERSATION_BUTTON = ".gh-prism-conversation-button";
+      const OWNERS_BUTTON = ".gh-prism-pr-owners";
+      const ownersDialog = () => document.querySelector("dialog.gh-prism-owners-dialog");
+
+      /** Gives the pull request a code owner, so its toolbar shows the code owners button. */
+      function stubOwnedFile() {
+        vi.mocked(readCodeOwners).mockResolvedValue(
+          new Map([["src/app.ts", { owners: [{ token: "@o/web" }], ownedByViewer: false }]]),
+        );
+        vi.mocked(readReviewersWithTeams).mockResolvedValue([]);
+      }
+
+      /** Sends the toolbar button now matching `selector` a mouse pointer event. */
+      function pointer(type: "pointerdown" | "pointerup", selector: string) {
+        const button = document.querySelector(selector);
+        if (!button) throw new Error(`no ${selector}`);
+        button.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      }
+
+      /** Swaps GitHub's sidebar for a copy, so the visit mounts its page, and its buttons, anew. */
+      async function remountPage() {
+        const sidebar = byId("pr-file-tree");
+        sidebar.replaceWith(sidebar.cloneNode(true));
+        await afterMutations();
+      }
 
       beforeEach(mountConversationButtonFixture);
 
@@ -1999,6 +2024,48 @@ describe("content script", () => {
         expect(shownPanel()?.hidden).toBe(true);
       });
 
+      it("opens the panel on a mouse press the page re-mounts the button under", async () => {
+        await run();
+        await afterMutations();
+        pointer("pointerdown", CONVERSATION_BUTTON);
+
+        await remountPage();
+        pointer("pointerup", CONVERSATION_BUTTON);
+
+        expect(shownPanel()?.hidden).toBe(false);
+      });
+
+      it("opens the code owners dialog on a mouse press the page re-mounts the button under", async () => {
+        stubOwnedFile();
+        await run();
+        await afterMutations();
+        pointer("pointerdown", OWNERS_BUTTON);
+
+        await remountPage();
+        pointer("pointerup", OWNERS_BUTTON);
+
+        expect(ownersDialog()).not.toBeNull();
+      });
+
+      it.each([
+        ["Conversation", "code owners", CONVERSATION_BUTTON, OWNERS_BUTTON],
+        ["code owners", "Conversation", OWNERS_BUTTON, CONVERSATION_BUTTON],
+      ])(
+        "opens nothing on a press from the %s button released on a re-mounted %s button",
+        async (_from, _to, pressed, released) => {
+          stubOwnedFile();
+          await run();
+          await afterMutations();
+          pointer("pointerdown", pressed);
+
+          await remountPage();
+          pointer("pointerup", released);
+
+          expect(shownPanel()?.hidden).not.toBe(false);
+          expect(ownersDialog()).toBeNull();
+        },
+      );
+
       it("closes the panel open over the page when turned off, and reopens it when turned on", async () => {
         await run();
         await afterMutations();
@@ -2016,10 +2083,7 @@ describe("content script", () => {
       });
 
       it("keeps the code owners button in the toolbar row while the panel is off", async () => {
-        vi.mocked(readCodeOwners).mockResolvedValue(
-          new Map([["src/app.ts", { owners: [{ token: "@o/web" }], ownedByViewer: false }]]),
-        );
-        vi.mocked(readReviewersWithTeams).mockResolvedValue([]);
+        stubOwnedFile();
         const row = () => {
           const page = findFilesPage(document);
           const toolbar = page && findFilesToolbar(page);

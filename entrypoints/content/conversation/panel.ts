@@ -25,6 +25,7 @@ import { el, icon, isEditable, PEOPLE_ICON, X_ICON } from "../ui/dom";
 import { followLink } from "../ui/follow-link";
 import { shiftBackslashButton } from "../ui/key-button";
 import { prismMark } from "../ui/mark";
+import type { PressGuard } from "../ui/press-guard";
 import { toggleKeyInit, toggleKeyOf } from "../ui/toggle-keys";
 import { CONVERSATION_ESCAPE, CONVERSATION_KEY, isFrameMessage } from "./frame-messages";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
@@ -163,7 +164,6 @@ export function conversationPanel(
   let view: PanelView | undefined;
   let frame: HTMLIFrameElement | undefined;
   let button: HTMLElement | undefined;
-  let pressedButton: HTMLElement | undefined;
   let open = false;
 
   const syncExpanded = () => button?.setAttribute("aria-expanded", String(open));
@@ -270,11 +270,6 @@ export function conversationPanel(
     },
     attach(next) {
       button = next;
-      // Hydrating the toolbar on a press can swap the button mid-press, and then no click fires.
-      next.addEventListener("pointerdown", () => (pressedButton = next));
-      next.addEventListener("pointerup", () => {
-        if (pressedButton && !pressedButton.isConnected) panel.toggle();
-      });
       next.setAttribute("aria-controls", PANEL_ID);
       syncExpanded();
     },
@@ -296,10 +291,6 @@ export function conversationPanel(
     dismiss,
     visit,
   );
-  // After each button's own pointerup, so a press released elsewhere is forgotten.
-  const forgetPress = () => (pressedButton = undefined);
-  doc.addEventListener("pointerup", forgetPress, { signal: visit });
-  doc.addEventListener("pointercancel", forgetPress, { signal: visit });
   followFrameMessages(doc, () => frame, dismiss, visit);
   doc.addEventListener(
     "keydown",
@@ -667,6 +658,8 @@ function followFrameMessages(
   );
 }
 
+const PRESS_KEY = Symbol("conversation");
+
 /**
  * The toolbar's Conversation button for `panel`, first in the toolbar row, removed when `signal`
  * aborts, or `undefined` without the row, where there's nowhere to put it.
@@ -674,7 +667,7 @@ function followFrameMessages(
 export function showConversationButton(
   page: FilesPage,
   signal: AbortSignal,
-  panel: ConversationPanel,
+  { panel, guard }: { panel: ConversationPanel; guard: PressGuard },
 ): HTMLButtonElement | undefined {
   const toolbar = findFilesToolbar(page);
   if (!toolbar) return undefined;
@@ -686,7 +679,11 @@ export function showConversationButton(
     label: panel.name,
     path: COMMENT_DISCUSSION,
   });
-  button.addEventListener("click", () => panel.toggle());
+  const toggle = () => panel.toggle();
+  button.addEventListener("click", toggle);
+  // An early press makes GitHub hydrate the toolbar and swap the button mid-press, and then a
+  // mouse press fires no click.
+  guard(button, PRESS_KEY, toggle);
 
   // A DOM clone of the toolbar, such as a restored snapshot, can carry an earlier button.
   for (const stale of doc.querySelectorAll(CONVERSATION_BUTTON)) stale.remove();

@@ -15,6 +15,7 @@ import {
   findFilesPage,
   followRightPanel,
 } from "../../../entrypoints/content/files-page";
+import { type PressGuard, pressGuard } from "../../../entrypoints/content/ui/press-guard";
 import type { PrRef } from "../../../utils/github/pr-ref";
 import overviewChrome from "../../fixtures/conversation-overview-chrome.html?raw";
 import fixture from "../../fixtures/files-page.html?raw";
@@ -33,6 +34,7 @@ const headOk = () =>
 
 // Every relayed key reaches each open panel's listeners, so a test's panel must end with it.
 const visits: AbortController[] = [];
+let guard: PressGuard;
 
 const closed = (): ConversationChoice => ({ open: false, pinned: false, width: 300 });
 
@@ -73,7 +75,7 @@ function mountButton(
   panel: ReturnType<typeof setup>["panel"],
   signal = new AbortController().signal,
 ) {
-  showConversationButton(page(), signal, panel);
+  showConversationButton(page(), signal, { panel, guard });
   return button();
 }
 
@@ -106,6 +108,9 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue(frameWindow);
   document.body.innerHTML = fixture;
+  const visit = new AbortController();
+  visits.push(visit);
+  guard = pressGuard(document, visit.signal);
 });
 
 afterEach(() => {
@@ -207,41 +212,28 @@ describe("the button's expanded state", () => {
 
 describe("a press the page re-mounts the button under", () => {
   // GitHub hydrates the toolbar on the first press and re-renders it, so the press starts on one
-  // button and ends on its replacement, and the browser fires no click.
-  it("opens the panel when released on the replacement", () => {
+  // button and ends on its replacement. The browser then fires a click for a tap, but none for a
+  // mouse press.
+  function pressAcrossRemount(pointerType: "mouse" | "touch") {
     const { panel } = setup();
     const first = new AbortController();
-    mountButton(panel, first.signal)?.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true }),
-    );
+    const press = { bubbles: true, pointerType };
+    mountButton(panel, first.signal)?.dispatchEvent(new PointerEvent("pointerdown", press));
 
     first.abort();
-    mountButton(panel)?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    const replacement = mountButton(panel);
+    replacement?.dispatchEvent(new PointerEvent("pointerup", press));
+    return replacement;
+  }
+
+  it("opens the panel when a mouse is released on the replacement", () => {
+    pressAcrossRemount("mouse");
 
     expect(shown()).toBe(true);
   });
 
-  it("forgets a press released elsewhere", () => {
-    const { panel } = setup();
-    const first = new AbortController();
-    mountButton(panel, first.signal)?.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true }),
-    );
-    document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-
-    first.abort();
-    mountButton(panel)?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-
-    expect(shown()).toBe(false);
-  });
-
-  it("still opens the panel once for a press on an unchanged button", () => {
-    const { panel } = setup();
-    const control = mountButton(panel);
-
-    control?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    control?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-    control?.click();
+  it("opens the panel, and leaves it open, when a tap ends on the replacement", () => {
+    pressAcrossRemount("touch")?.click();
 
     expect(shown()).toBe(true);
   });

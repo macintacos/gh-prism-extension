@@ -217,6 +217,12 @@ function controlOf(doc: Document, offersStructural: boolean): DiffViewControl {
 const isDrawn = (control: DiffViewControl, win: Window): boolean =>
   !control.list.hidden && win.getComputedStyle(control.list).display !== "none";
 
+const PRESS_KEYS: Readonly<Record<DiffView, symbol>> = {
+  unified: Symbol("unified"),
+  split: Symbol("split"),
+  structural: Symbol("structural"),
+};
+
 /**
  * The Unified, Split, and Structural control before `page`'s layout gear, re-mounted when GitHub
  * re-renders the toolbar, until `signal` aborts. Shows nothing while the gear is missing, drops its
@@ -374,7 +380,7 @@ export function showDiffViewControl(
     for (const view of VIEWS) {
       const segment = control.segments[view];
       segment.addEventListener("click", () => void press(view));
-      guard(segment, view, () => void press(view));
+      guard(segment, PRESS_KEYS[view], () => void press(view));
     }
     gear.before(control.name, control.list);
     fitToToolbar();

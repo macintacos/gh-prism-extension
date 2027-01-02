@@ -10,11 +10,8 @@ import {
   findFilesToolbar,
 } from "../../../entrypoints/content/files-page";
 import { prOwnersButton } from "../../../entrypoints/content/ui/pr-owners";
-import {
-  type PrOwnersPressGuard,
-  prOwnersPressGuard,
-  showPrOwnersButton,
-} from "../../../entrypoints/content/ui/pr-owners-toolbar";
+import { showPrOwnersButton } from "../../../entrypoints/content/ui/pr-owners-toolbar";
+import { type PressGuard, pressGuard } from "../../../entrypoints/content/ui/press-guard";
 import {
   type PrCodeOwners,
   type PrReviewer,
@@ -53,7 +50,7 @@ const panel: ConversationPanel = {
 };
 
 let visit: AbortController;
-let guard: PrOwnersPressGuard;
+let guard: PressGuard;
 
 function page(): FilesPage {
   const found = findFilesPage(document);
@@ -65,7 +62,8 @@ const ownersButtons = () => [
   ...document.querySelectorAll<HTMLButtonElement>(".gh-prism-pr-owners"),
 ];
 const ownersButton = () => ownersButtons()[0];
-const dialog = () => document.querySelector<HTMLDialogElement>("dialog.gh-prism-owners-dialog");
+const dialogs = () => document.querySelectorAll<HTMLDialogElement>("dialog.gh-prism-owners-dialog");
+const dialog = () => dialogs()[0];
 const closeDialog = () =>
   dialog()?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
 
@@ -93,7 +91,7 @@ function show(
   prReviewers?: Promise<readonly PrReviewer[] | undefined>,
   signal = visit.signal,
 ) {
-  const conversation = showConversationButton(page(), signal, panel);
+  const conversation = showConversationButton(page(), signal, { panel, guard });
   if (!conversation) throw new Error("fixture has no toolbar");
   showOwners(codeOwners, prReviewers, signal);
   return conversation;
@@ -108,7 +106,7 @@ function showSandbox(fetchFn: typeof fetch) {
     teamMembers,
     signal: visit.signal,
   });
-  showConversationButton(page(), visit.signal, panel);
+  showConversationButton(page(), visit.signal, { panel, guard });
   showPrOwnersButton(page(), visit.signal, {
     codeOwners,
     prReviewers,
@@ -135,7 +133,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   document.body.innerHTML = fixture;
   visit = new AbortController();
-  guard = prOwnersPressGuard(document, visit.signal);
+  guard = pressGuard(document, visit.signal);
 });
 
 afterEach(() => {
@@ -168,7 +166,7 @@ describe("showPrOwnersButton", () => {
     showOwners();
     await settled();
 
-    const conversation = showConversationButton(page(), visit.signal, panel);
+    const conversation = showConversationButton(page(), visit.signal, { panel, guard });
 
     expect(conversation?.nextElementSibling).toBe(ownersButton());
   });
@@ -253,55 +251,38 @@ describe("showPrOwnersButton", () => {
     expect(dialog()?.textContent).toContain("src/app.ts");
     closeDialog();
 
-    expect(dialog()).toBeNull();
+    expect(dialogs()).toHaveLength(0);
     expect(document.activeElement).toBe(ownersButton());
   });
 
   describe("a press the page re-mounts the button under", () => {
     // GitHub hydrates the toolbar on the first press and re-renders it, so the press starts on one
-    // button and ends on its replacement, and the browser fires no click.
-    it("opens the dialog when released on the replacement", async () => {
+    // button and ends on its replacement. The browser then fires a click for a tap, but none for a
+    // mouse press.
+    async function pressAcrossRemount(pointerType: "mouse" | "touch") {
+      const press = { bubbles: true, pointerType };
       const first = new AbortController();
       show(undefined, undefined, first.signal);
       await settled();
-      ownersButton()?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      ownersButton()?.dispatchEvent(new PointerEvent("pointerdown", press));
 
       first.abort();
       show();
       await settled();
-      ownersButton()?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      ownersButton()?.dispatchEvent(new PointerEvent("pointerup", press));
+    }
 
-      expect(dialog()).not.toBeNull();
+    it("opens the dialog when a mouse is released on the replacement", async () => {
+      await pressAcrossRemount("mouse");
+
+      expect(dialogs()).toHaveLength(1);
     });
 
-    it.each(["pointerup", "pointercancel"])(
-      "forgets a press ended by a %s elsewhere",
-      async (type) => {
-        const first = new AbortController();
-        show(undefined, undefined, first.signal);
-        await settled();
-        ownersButton()?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-        document.body.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+    it("opens one dialog when a tap ends on the replacement", async () => {
+      await pressAcrossRemount("touch");
+      ownersButton()?.click();
 
-        first.abort();
-        show();
-        await settled();
-        ownersButton()?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-
-        expect(dialog()).toBeNull();
-      },
-    );
-
-    it("still opens the dialog once for a press on an unchanged button", async () => {
-      show();
-      await settled();
-      const control = ownersButton();
-
-      control?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      control?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-      control?.click();
-
-      expect(document.querySelectorAll("dialog.gh-prism-owners-dialog")).toHaveLength(1);
+      expect(dialogs()).toHaveLength(1);
     });
   });
 
@@ -315,7 +296,7 @@ describe("showPrOwnersButton", () => {
     ownersButton()?.click();
     await settled();
 
-    expect(dialog()).not.toBeNull();
+    expect(dialogs()).toHaveLength(1);
     expect(fetchFn.mock.calls.length).toBe(requests);
   });
 

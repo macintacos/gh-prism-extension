@@ -1659,7 +1659,8 @@ overlay.
 - **Find Files changed's toolbar row as
   `section[class*="toolbar__"]:has([class*="RegularTreeToggle"])`.** A press on a button
   prepended to it can make React hydrate the toolbar and re-mount the button mid-press, so
-  no `click` fires; `panel.ts`'s `attach` handles the press itself.
+  a mouse press fires no `click`. Wire the button to the visit's `pressGuard`, under a key
+  that is a `Symbol` the button's module creates once.
 - **Expect the toolbar row to space exactly two `[data-component="Stack"]` groups apart
   with `justify-content: space-between`:** the start group holds the tree toggles and All
   commits, the end group the review controls. A third item prepended to the row splits the

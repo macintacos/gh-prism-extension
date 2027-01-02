@@ -111,7 +111,7 @@ import { dockSidebar, type Side, type SideChoice } from "./sidebar/side";
 import type { WhatsNew } from "./sidebar/whats-new";
 import type { ColumnWidthChoice } from "./ui/column-width";
 import { showKeycaps } from "./ui/keycap";
-import { prOwnersPressGuard, showPrOwnersButton } from "./ui/pr-owners-toolbar";
+import { showPrOwnersButton } from "./ui/pr-owners-toolbar";
 import { pressGuard } from "./ui/press-guard";
 import { showHeaderTab, showVisit } from "./visit/land";
 import { watchClassicPages, watchFilesPages, watchHeaderPages } from "./visit/watch";
@@ -352,8 +352,6 @@ export default defineContentScript({
               whileOn.addEventListener("abort", () => (panel = undefined), { once: true });
             });
           }
-          const prOwnersGuard =
-            route.diff.kind === "pr" ? prOwnersPressGuard(document, visit) : undefined;
           const toolbarGuard = pressGuard(document, visit);
           const landHash = hashLanding(document, visit);
           // Built on a page's first use while on, and again if the mode is turned back on in this
@@ -473,16 +471,16 @@ export default defineContentScript({
                 // The visit's mount, registered first, built this turn-on's panel; none if that
                 // order breaks.
                 if (!panel) return;
-                showConversationButton(page, whileOn, panel);
+                showConversationButton(page, whileOn, { panel, guard: toolbarGuard });
                 followRightPanel(document, panel.refit, { signal: whileOn });
               });
-            if (prOwnersGuard)
+            if (route.diff.kind === "pr")
               mountWhileOn(settings.codeOwners, signal, (ownersSignal) => {
                 const { codeOwners, prReviewers } = ownershipFor();
                 showPrOwnersButton(page, ownersSignal, {
                   codeOwners,
                   prReviewers,
-                  guard: prOwnersGuard,
+                  guard: toolbarGuard,
                   teamMembers,
                   teamAvatar,
                   teamRoster,
