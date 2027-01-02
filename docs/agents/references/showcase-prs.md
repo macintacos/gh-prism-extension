@@ -2,7 +2,7 @@
 
 *Audience: coding agents and contributors changing what Structural mode shows.*
 
-The Structural mode showcase is five stacked pull requests on
+The Structural mode showcase is five closed, stacked pull requests on
 `macintacos/gh-prism-sandbox`, from
 <https://github.com/macintacos/gh-prism-sandbox/pull/13> to
 <https://github.com/macintacos/gh-prism-sandbox/pull/18>.
@@ -45,10 +45,11 @@ On a pull request branch, stop after step 2 and put the rewritten entries in tha
 request's description under a `## Showcase` heading. The contributor who merges it runs
 steps 3 and 4 with the merge commit.
 
-Edit only the bodies. Never push to, merge, or rebase a showcase branch, because each pull
-request builds on the one below it and links to them must keep working. When the change
-adds a behaviour the stack has no example of, propose a new example to the user instead of
-adding it yourself.
+Edit only the bodies; GitHub allows that on a closed pull request. Leave the pull requests
+closed. Never push to, merge, rebase, or delete a showcase branch, because each pull
+request builds on the one below it and its diff must keep matching its body. When the
+change adds a behaviour the stack has no example of, propose a new example to the user
+instead of adding it yourself.
 
 Maintenance: the showcase is a node on the documentation map. Adding, removing, or
 renaming it, or this pointer, follows the maintenance rule in

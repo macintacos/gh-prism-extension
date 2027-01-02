@@ -64,7 +64,7 @@ digraph gh_prism_docs_router {
   for people using gh-prism. Shipped builds link to it, so its path never changes. How to
   edit it: [`references/structural-diffs.md`](references/structural-diffs.md). It changes
   with Structural mode's behaviour and with `README.md` § Structural diffs (Beta).
-- **The sandbox showcase pull requests**: five stacked pull requests on
+- **The sandbox showcase pull requests**: five closed, stacked pull requests on
   `macintacos/gh-prism-sandbox`, from
   <https://github.com/macintacos/gh-prism-sandbox/pull/13> to
   <https://github.com/macintacos/gh-prism-sandbox/pull/18>. They are living documentation

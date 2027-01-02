@@ -239,6 +239,11 @@ then decides; and one run on a large virtualized commit page.
 
 ## Sandbox repositories
 
+These docs link to pull requests on two shared sandboxes, `macintacos/gh-prism-sandbox`
+and `excessive-dev/gh-prism-codeowners-sandbox`. Those pull requests are closed. Leave
+them closed: GitHub still serves their pages, diffs, and code owners. Never delete their
+branches, so that a pull request can be reopened if that decision ever changes.
+
 `scripts/create-sandbox.sh <owner>/<repo>` creates a private repository under an account
 you control, with ten open pull requests. Small, large, and complicated survey GitHub's
 Files view on pull requests you own. Four more, one per comment syntax (Python, C-like,
@@ -251,8 +256,8 @@ Python file whose changed blocks GitHub pairs line by line from the top; its bod
 the rows Structural mode should show in Split instead. On `macintacos/gh-prism-sandbox` it
 is <https://github.com/macintacos/gh-prism-sandbox/pull/11>, a number the live check and
 the pairing fixture hard-code. It needs the `gh` CLI signed in. It skips the repository
-and each pull request that already exists, so a rerun picks up where it left off. A pull
-request that failed midway is the exception: fix it by hand.
+and each pull request that already exists, open or closed, so a rerun picks up where it
+left off. A pull request that failed midway is the exception: fix it by hand.
 
 The Structural mode showcase on `macintacos/gh-prism-sandbox` is a stack of five pull
 requests, from <https://github.com/macintacos/gh-prism-sandbox/pull/13> (formatting only),
@@ -270,8 +275,8 @@ against, and says Structural mode was released in gh-prism 1.2.0. Edit the bodie
 gh-prism. When a change to what Structural mode shows reaches `main`, rewrite every entry
 it makes wrong, and set all five bodies' commit to that `main` commit. On a pull request
 branch, draft the rewritten entries under a `## Showcase` heading in its description, and
-push them after the merge. The stack is a public showcase, and links to it must keep
-working, so keep the five pull requests open, and never merge or rebase them. Don't change
+push them after the merge. Never merge or rebase the five pull requests, because each
+builds on the one before and its diff must keep matching its body. Don't change
 `showcase/` in other sandbox work, because the showcase pull requests build on those
 files.
 
@@ -291,8 +296,8 @@ Commits use your GitHub noreply address. Creating the teams needs the `admin:org
 so run `gh auth refresh -s admin:org` first and drop it afterwards with
 `gh auth refresh -r admin:org`. The script pushes through git, so a git credential helper
 without access to the organization makes the pushes fail; `gh auth setup-git` fixes that.
-A rerun skips the repository, the teams, and each pull request that already exists, and
-brings each body up to date.
+A rerun skips the repository, the teams, and each pull request that already exists, open
+or closed, and brings each body up to date.
 
 ## Git hooks
 
