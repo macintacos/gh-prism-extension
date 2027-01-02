@@ -354,7 +354,7 @@ export default defineContentScript({
           }
           const prOwnersGuard =
             route.diff.kind === "pr" ? prOwnersPressGuard(document, visit) : undefined;
-          const diffViewGuard = pressGuard(document, visit);
+          const toolbarGuard = pressGuard(document, visit);
           const landHash = hashLanding(document, visit);
           // Built on a page's first use while on, and again if the mode is turned back on in this
           // visit; never while off.
@@ -429,7 +429,7 @@ export default defineContentScript({
               commit: route.diff.kind === "commit",
               offersStructural: !route.commitFiltered && !guiding,
               search: () => location.search,
-              guard: diffViewGuard,
+              guard: toolbarGuard,
               intro: { choice: introChoice, save: saveIntroDismissed },
             });
             showPrismMenu(page, signal, [
@@ -465,6 +465,7 @@ export default defineContentScript({
                 save: saveSide,
                 overlayWidth,
                 saveOverlayWidth: saveFilesOverlayWidth,
+                guard: toolbarGuard,
               }),
             );
             if (route.diff.kind === "pr")

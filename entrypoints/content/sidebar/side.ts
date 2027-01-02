@@ -22,6 +22,7 @@ import { type ColumnWidthChoice, columnSeparator } from "../ui/column-width";
 import { el, icon } from "../ui/dom";
 import { glide, glides } from "../ui/glide";
 import { keycap } from "../ui/keycap";
+import type { PressGuard } from "../ui/press-guard";
 import { toggleKeyOf } from "../ui/toggle-keys";
 // ?inline: a plain import would ship in the manifest, styling every github.com page.
 import css from "./side.css?inline";
@@ -45,6 +46,8 @@ export interface SideOptions {
   readonly overlayWidth: ColumnWidthChoice;
   /** Remembers a width the overlay's separator picked. */
   readonly saveOverlayWidth: (width: number) => void;
+  /** The visit's, so a press on the switch outlives the page that started it. */
+  readonly guard: PressGuard;
 }
 
 /** Octicons 19.15.0 (MIT, GitHub Inc.): arrow-switch. */
@@ -230,7 +233,7 @@ function resizeOverlay(
 export function dockSidebar(
   page: FilesPage,
   signal: AbortSignal,
-  { choice, save, overlayWidth, saveOverlayWidth }: SideOptions,
+  { choice, save, overlayWidth, saveOverlayWidth, guard }: SideOptions,
 ): void {
   const toggle = findTreeToggle(page);
   if (!toggle) return;
@@ -250,11 +253,17 @@ export function dockSidebar(
     root.dataset.ghPrismSide = side;
     button.setAttribute("aria-label", LABEL[side]);
   };
-  button.addEventListener("click", () => {
+
+  const switchSides = () => {
     choice.side = other(choice.side);
     glide(doc, "switch", () => dock(choice.side));
     save(choice.side);
-  });
+  };
+
+  button.addEventListener("click", switchSides);
+  // An early press makes GitHub hydrate the toolbar and swap the button mid-press, and then a
+  // mouse press fires no click.
+  guard(button, "side", switchSides);
 
   const cap = keycap(doc, "\\", { shift: false });
   cap.classList.add("gh-prism-tree-key");

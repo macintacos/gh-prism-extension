@@ -1040,6 +1040,87 @@ for (const width of [1280, 1440]) {
   });
 }
 
+/** Starts a press on a pull request's `control` with `press`, then rebuilds the page under it. */
+async function rebuildUnder(control: Locator, press: () => Promise<unknown>): Promise<void> {
+  const page = control.page();
+  // The sections landing push the toolbar down, out from under the pointer.
+  const sectionsLanded = () =>
+    expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-diffs", "covered");
+
+  await expect(control).toBeVisible();
+  await sectionsLanded();
+  const pressed = await control.elementHandle();
+  await press();
+
+  // Stands in for the hydration a press brings on: a new tree list mounts the page again.
+  await page.evaluate(() => {
+    const list = document.querySelector('#pr-file-tree ul[role="tree"]');
+    list?.replaceWith(list.cloneNode(true));
+  });
+  await expect.poll(() => pressed?.evaluate((node) => node.isConnected)).toBe(false);
+
+  await sectionsLanded();
+}
+
+/** Presses `control` on a pull request, and releases on the one a rebuilt page puts in its place. */
+async function pressAcrossRebuild(control: Locator): Promise<void> {
+  const { mouse } = control.page();
+  await rebuildUnder(control, async () => {
+    await control.hover();
+    await mouse.down();
+  });
+
+  await control.hover();
+  await mouse.up();
+}
+
+test("the side switch takes a press GitHub rebuilds the toolbar under", async ({
+  context,
+  page,
+}) => {
+  await serve(context, PR_URL, PR_BODY);
+  await page.goto(PR_URL);
+
+  await pressAcrossRebuild(page.getByRole("button", { name: "Move file tree to the left" }));
+
+  await expect(page.locator("html")).toHaveAttribute("data-gh-prism-side", "left");
+  await expect(page.getByRole("button", { name: "Move file tree to the right" })).toBeVisible();
+});
+
+test("a tap GitHub rebuilds the toolbar under switches sides once", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  test.skip(browserName === "firefox", "only CDP sends a touch that lifts after the rebuild");
+  // Without a glide the side changes at once, and no view transition takes the click.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await serve(context, PR_URL, PR_BODY);
+  await page.goto(PR_URL);
+  const control = page.getByRole("button", { name: "Move file tree to the left" });
+  const cdp = await context.newCDPSession(page);
+
+  let pressedBox: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await rebuildUnder(control, async () => {
+    pressedBox = await control.boundingBox();
+    if (!pressedBox) throw new Error("the side switch has no box");
+    // Docking left moves the switch 17px left, and its left edge stays under the finger.
+    const touch = { x: pressedBox.x + 4, y: pressedBox.y + pressedBox.height / 2 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
+  });
+  await expect.poll(() => control.boundingBox()).toEqual(pressedBox);
+
+  // The click follows the release, so a side read before it lands proves nothing.
+  await page.evaluate(() =>
+    addEventListener("click", () => document.documentElement.setAttribute("data-clicked", "")),
+  );
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-clicked");
+
+  await expect(html).toHaveAttribute("data-gh-prism-side", "left");
+});
+
 test("the side switch docks the sidebar on the other side and remembers it", async ({
   context,
   page,
@@ -6131,27 +6212,6 @@ test("the commit guide takes a press GitHub rebuilds the toolbar under", async (
   await serveGuide(context);
   await page.goto(PR_URL);
   const introduction = page.getByRole("dialog", { name: "The commits already tell the story" });
-  // The sections landing push the toolbar down, out from under the pointer.
-  const sectionsLanded = () =>
-    expect(page.locator("html")).not.toHaveAttribute("data-gh-prism-diffs", "covered");
-  const pressAcrossRebuild = async (control: Locator) => {
-    await expect(control).toBeVisible();
-    await sectionsLanded();
-    const pressed = await control.elementHandle();
-    await control.hover();
-    await page.mouse.down();
-
-    // Stands in for the hydration a press brings on: a new tree list mounts the page again.
-    await page.evaluate(() => {
-      const list = document.querySelector('#pr-file-tree ul[role="tree"]');
-      list?.replaceWith(list.cloneNode(true));
-    });
-    await expect.poll(() => pressed?.evaluate((node) => node.isConnected)).toBe(false);
-
-    await sectionsLanded();
-    await control.hover();
-    await page.mouse.up();
-  };
 
   await pressAcrossRebuild(page.getByRole("button", { name: "New: about Commit guide" }));
   await introduction.getByRole("button", { name: "Not now" }).click();

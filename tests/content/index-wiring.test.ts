@@ -883,6 +883,8 @@ describe("content script", () => {
       document,
     ]);
     expect(docked()[1]?.choice).toBe(docked()[0]?.choice);
+    expect(docked()[0]?.guard).toBeTypeOf("function");
+    expect(docked()[1]?.guard).toBe(docked()[0]?.guard);
   });
 
   it("reads the diff afresh on the next visit", async () => {
