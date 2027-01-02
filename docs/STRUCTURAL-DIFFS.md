@@ -53,7 +53,8 @@ the full list. It leaves files in other languages as GitHub draws them.
 ## See it on real pull requests
 
 gh-prism's sandbox repository holds public demo pull requests built to show the
-difference. Install gh-prism first: without it, GitHub shows them as ordinary line diffs.
+difference. They're closed because they are demos that will never merge, but their diffs
+still load. Install gh-prism first: without it, GitHub shows them as ordinary line diffs.
 
 - [The sandbox showcase](https://github.com/macintacos/gh-prism-sandbox/pull/13) is the
   first of five pull requests, each built on the one before. Each description lists all
